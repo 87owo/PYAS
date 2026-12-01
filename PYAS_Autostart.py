@@ -120,6 +120,130 @@ class AutostartMixin:
 })();
 """
 
+    def _run_autostart_launcher_check(self, host, script_path, token):
+        wt = ctypes.wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        security = ctypes.WinDLL("advapi32", use_last_error=True)
+
+        class SidAndAttributes(ctypes.Structure):
+            _fields_ = [("sid", wt.LPVOID), ("attributes", wt.DWORD)]
+
+        class StartupInfo(ctypes.Structure):
+            _fields_ = [
+                ("size", wt.DWORD), ("reserved", wt.LPWSTR), ("desktop", wt.LPWSTR),
+                ("title", wt.LPWSTR), ("x", wt.DWORD), ("y", wt.DWORD),
+                ("width", wt.DWORD), ("height", wt.DWORD), ("columns", wt.DWORD),
+                ("rows", wt.DWORD), ("fill", wt.DWORD), ("flags", wt.DWORD),
+                ("show", wt.WORD), ("reserved_size", wt.WORD), ("reserved_bytes", wt.LPVOID),
+                ("stdin", wt.HANDLE), ("stdout", wt.HANDLE), ("stderr", wt.HANDLE),
+            ]
+
+        class ProcessInfo(ctypes.Structure):
+            _fields_ = [
+                ("process", wt.HANDLE), ("thread", wt.HANDLE),
+                ("process_id", wt.DWORD), ("thread_id", wt.DWORD),
+            ]
+
+        kernel.GetCurrentProcess.restype = wt.HANDLE
+        kernel.CloseHandle.argtypes = [wt.HANDLE]
+        kernel.LocalFree.argtypes = [wt.HANDLE]
+        kernel.LocalFree.restype = wt.HANDLE
+        kernel.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
+        kernel.WaitForSingleObject.restype = wt.DWORD
+        kernel.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
+        kernel.TerminateProcess.argtypes = [wt.HANDLE, wt.UINT]
+        security.OpenProcessToken.argtypes = [wt.HANDLE, wt.DWORD, ctypes.POINTER(wt.HANDLE)]
+        security.ConvertStringSidToSidW.argtypes = [wt.LPCWSTR, ctypes.POINTER(wt.LPVOID)]
+        security.GetTokenInformation.argtypes = [
+            wt.HANDLE, ctypes.c_int, wt.LPVOID, wt.DWORD, ctypes.POINTER(wt.DWORD),
+        ]
+        security.GetSidSubAuthorityCount.argtypes = [wt.LPVOID]
+        security.GetSidSubAuthorityCount.restype = ctypes.POINTER(ctypes.c_ubyte)
+        security.GetSidSubAuthority.argtypes = [wt.LPVOID, wt.DWORD]
+        security.GetSidSubAuthority.restype = ctypes.POINTER(wt.DWORD)
+        security.GetLengthSid.argtypes = [wt.LPVOID]
+        security.GetLengthSid.restype = wt.DWORD
+        security.CreateRestrictedToken.argtypes = [
+            wt.HANDLE, wt.DWORD, wt.DWORD, ctypes.POINTER(SidAndAttributes),
+            wt.DWORD, wt.LPVOID, wt.DWORD, wt.LPVOID, ctypes.POINTER(wt.HANDLE),
+        ]
+        security.SetTokenInformation.argtypes = [wt.HANDLE, ctypes.c_int, wt.LPVOID, wt.DWORD]
+        security.CreateProcessAsUserW.argtypes = [
+            wt.HANDLE, wt.LPCWSTR, wt.LPWSTR, wt.LPVOID, wt.LPVOID, wt.BOOL,
+            wt.DWORD, wt.LPVOID, wt.LPCWSTR, ctypes.POINTER(StartupInfo),
+            ctypes.POINTER(ProcessInfo),
+        ]
+
+        current = wt.HANDLE()
+        restricted = wt.HANDLE()
+        administrators = wt.LPVOID()
+        medium = wt.LPVOID()
+        process = ProcessInfo()
+        try:
+            token_access = 0x0001 | 0x0002 | 0x0008 | 0x0080
+            if not security.OpenProcessToken(kernel.GetCurrentProcess(), token_access, ctypes.byref(current)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            if not security.ConvertStringSidToSidW("S-1-5-32-544", ctypes.byref(administrators)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            if not security.ConvertStringSidToSidW("S-1-16-8192", ctypes.byref(medium)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            disabled = SidAndAttributes(administrators, 0)
+            disable_max_privilege = 0x0001
+            lua_token = 0x0004
+            if not security.CreateRestrictedToken(
+                current, disable_max_privilege | lua_token, 1, ctypes.byref(disabled),
+                0, None, 0, None, ctypes.byref(restricted),
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            token_integrity_level = 25
+            size = wt.DWORD()
+            security.GetTokenInformation(restricted, token_integrity_level, None, 0, ctypes.byref(size))
+            if ctypes.get_last_error() != 122 or not size.value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            label = ctypes.create_string_buffer(size.value)
+            if not security.GetTokenInformation(
+                restricted, token_integrity_level, label, size, ctypes.byref(size),
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            label_sid = SidAndAttributes.from_buffer(label).sid
+            authority = security.GetSidSubAuthorityCount(label_sid).contents.value - 1
+            level = security.GetSidSubAuthority(label_sid, authority).contents.value
+            if level > 0x2000:
+                integrity = SidAndAttributes(medium, 0x00000020)
+                if not security.SetTokenInformation(
+                    restricted, token_integrity_level, ctypes.byref(integrity),
+                    ctypes.sizeof(integrity) + security.GetLengthSid(medium),
+                ):
+                    raise ctypes.WinError(ctypes.get_last_error())
+
+            arguments = [host, "//B", "//Nologo", "//E:JScript", script_path, "--check", token]
+            command = ctypes.create_unicode_buffer(subprocess.list2cmdline(arguments))
+            startup = StartupInfo()
+            startup.size = ctypes.sizeof(startup)
+            startup.desktop = r"winsta0\default"
+            if not security.CreateProcessAsUserW(
+                restricted, host, command, None, None, False, 0,
+                None, os.path.dirname(host), ctypes.byref(startup), ctypes.byref(process),
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            wait_status = kernel.WaitForSingleObject(process.process, 15000)
+            if wait_status == 0x00000102:
+                kernel.TerminateProcess(process.process, 1)
+                raise TimeoutError("The silent logon launcher check timed out")
+            if wait_status != 0:
+                raise ctypes.WinError(ctypes.get_last_error())
+            exit_code = wt.DWORD()
+            if not kernel.GetExitCodeProcess(process.process, ctypes.byref(exit_code)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return exit_code.value
+        finally:
+            for handle in (process.thread, process.process, restricted.value, current.value):
+                if handle:
+                    kernel.CloseHandle(handle)
+            for sid in (medium.value, administrators.value):
+                if sid:
+                    kernel.LocalFree(sid)
+
     def _set_registry_autostart(self, enable):
         run_key = r"Software\Microsoft\Windows\CurrentVersion\Run"
         value_name = "PYAS_Security"
@@ -151,18 +275,14 @@ class AutostartMixin:
                 if temporary is not None:
                     os.unlink(temporary)
             token = uuid.uuid4().hex
-            result = self._run_windows_tool(
-                ("wscript.exe",),
-                ["//B", "//Nologo", "//E:JScript", script_path, "--check", token],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
-            )
+            exit_code = self._run_autostart_launcher_check(host, script_path, token)
             try:
                 with open(check_path, "r", encoding="utf-16") as status_file:
                     status = json.load(status_file)
             except (OSError, ValueError) as error:
                 raise OSError("The silent logon launcher did not produce a check result") from error
             if (
-                result is None or result.returncode != 0 or status.get("ok") is not True
+                exit_code != 0 or status.get("ok") is not True
                 or status.get("mode") != "check" or status.get("token") != token
                 or status.get("taskName") != "PYAS_Security_ATS_" + sid
             ):

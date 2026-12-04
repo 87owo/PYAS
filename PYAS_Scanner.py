@@ -244,6 +244,7 @@ class ScannerMixin(CloudQueueMixin):
             "arabic_switch": f"تم العثور على {count} فيروسات، تم فحص {scanned} ملفات، الوقت {elapsed} ثانية",
             "russian_switch": f"Найдено {count} вирусов, проверено {scanned} файлов, время {elapsed}с",
             "slovenian_switch": f"Najdenih {count} virusov, skeniranih {scanned} datotek, čas {elapsed}s",
+            "german_switch": f"{count} Viren gefunden, {scanned} Dateien gescannt, Dauer {elapsed}s",
         }
 
     def _is_scan_cancel_requested(self):
@@ -734,6 +735,7 @@ class ScannerMixin(CloudQueueMixin):
             "arabic_switch": f"الفيروسات المتبقية {remaining}، تم حذف {len(deleted_paths)} ملفات.",
             "russian_switch": f"Осталось вирусов: {remaining}, удалено файлов: {len(deleted_paths)}.",
             "slovenian_switch": f"Preostalih virusov: {remaining}, izbrisanih datotek: {len(deleted_paths)}.",
+            "german_switch": f"Verbleibende Viren: {remaining}, gelöschte Dateien: {len(deleted_paths)}.",
         }
 
         if self._window:

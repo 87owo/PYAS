@@ -244,6 +244,7 @@ class MaintenanceMixin:
                         "arabic_switch": "تسريع",
                         "russian_switch": "Ускорение",
                         "slovenian_switch": "Optimizacija",
+                        "german_switch": "Speicheroptimierung",
                     }
                 )
 
@@ -260,6 +261,7 @@ class MaintenanceMixin:
                         "arabic_switch": f"تم تحرير الذاكرة لـ {optimized_count} من العمليات في الخلفية",
                         "russian_switch": f"Освобождена память {optimized_count} фоновых процессов",
                         "slovenian_switch": f"Sproščen pomnilnik za {optimized_count} procesov v ozadju",
+                        "german_switch": f"Speicher für {optimized_count} Hintergrundprozesse freigegeben",
                     }
                 )
 

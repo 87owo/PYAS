@@ -325,6 +325,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "فتح PYAS",
                 "russian_switch": "Открыть PYAS",
                 "slovenian_switch": "Odpri PYAS",
+                "german_switch": "PYAS öffnen",
             },
             "optimize_mem": {
                 "traditional_switch": "一鍵加速",
@@ -338,6 +339,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "تسريع",
                 "russian_switch": "Ускорение",
                 "slovenian_switch": "Optimizacija",
+                "german_switch": "Speicheroptimierung",
             },
             "check_update": {
                 "traditional_switch": "檢查更新",
@@ -351,6 +353,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "التحقق من التحديثات",
                 "russian_switch": "Проверить обновления",
                 "slovenian_switch": "Preveri posodobitve",
+                "german_switch": "Nach Updates suchen",
             },
             "exit_app": {
                 "traditional_switch": "退出防護",
@@ -364,6 +367,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "خروج من الحماية",
                 "russian_switch": "Выйти из защиты",
                 "slovenian_switch": "Izhod iz zaščite",
+                "german_switch": "Schutz beenden",
             },
         }
         return self._loc(texts.get(key, {}))
@@ -415,6 +419,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                     "arabic_switch": "خطأ",
                     "russian_switch": "Ошибка",
                     "slovenian_switch": "Napaka",
+                    "german_switch": "Fehler",
                 }
             )
 
@@ -431,6 +436,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                     "arabic_switch": "تلميح",
                     "russian_switch": "Подсказка",
                     "slovenian_switch": "Namig",
+                    "german_switch": "Hinweis",
                 }
             )
 
@@ -447,6 +453,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                     "arabic_switch": "فشل التحقق من التحديثات",
                     "russian_switch": "Ошибка проверки обновлений",
                     "slovenian_switch": "Preverjanje posodobitev ni uspelo",
+                    "german_switch": "Updateprüfung fehlgeschlagen",
                 }
             )
 
@@ -463,6 +470,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                     "arabic_switch": "تم العثور على إصدار جديد",
                     "russian_switch": "Найдена новая версия",
                     "slovenian_switch": "Najdena nova različica",
+                    "german_switch": "Neue Version gefunden",
                 }
             )
 
@@ -479,6 +487,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                     "arabic_switch": "أنت تستخدم أحدث إصدار حاليًا",
                     "russian_switch": "Установлена последняя версия",
                     "slovenian_switch": "Trenutno imate najnovejšo različico",
+                    "german_switch": "Bereits auf dem neuesten Stand",
                 }
             )
 
@@ -711,6 +720,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "حماية العمليات",
                 "russian_switch": "Защита процессов",
                 "slovenian_switch": "Zaščita procesov",
+                "german_switch": "Prozessschutz",
             },
             "Process DLL Block": {
                 "traditional_switch": "記憶體防護",
@@ -724,6 +734,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "حماية الذاكرة",
                 "russian_switch": "Защита памяти",
                 "slovenian_switch": "Zaščita pomnilnika",
+                "german_switch": "Speicherschutz",
             },
             "File Block": {
                 "traditional_switch": "檔案防護",
@@ -737,6 +748,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "حماية الملفات",
                 "russian_switch": "Защита файлов",
                 "slovenian_switch": "Zaščita datotek",
+                "german_switch": "Dateischutz",
             },
             "Network Block": {
                 "traditional_switch": "網路防護",
@@ -750,6 +762,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "حماية الشبكة",
                 "russian_switch": "Сетевая защита",
                 "slovenian_switch": "Omrežna zaščita",
+                "german_switch": "Netzwerkschutz",
             },
             "Driver Block": {
                 "traditional_switch": "驅動防護",
@@ -763,6 +776,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "arabic_switch": "حماية برامج التشغيل",
                 "russian_switch": "Защита драйверов",
                 "slovenian_switch": "Zaščita gonilnikov",
+                "german_switch": "Treiberschutz",
             },
         }
 
@@ -779,6 +793,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             "arabic_switch": f"تم إنهاء التهديد: {path}",
             "russian_switch": f"Угроза устранена: {path}",
             "slovenian_switch": f"Grožnja odpravljena: {path}",
+            "german_switch": f"Bedrohung beendet: {path}",
         }
 
         title = self._loc(titles.get(action, {}))

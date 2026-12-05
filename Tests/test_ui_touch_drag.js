@@ -1,0 +1,15 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = process.argv[2] || path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const js = read('Interface/static/js/main.js');
+const html = read('Interface/templates/index.html');
+const css = read('Interface/static/css/style.css');
+assert(!js.includes('pywebviewMoveWindow'), 'Touch dragging must not send browser screen coordinates to window.move');
+assert(!js.includes('installTouchWindowDrag'), 'Legacy pointer coordinate movement must stay removed');
+assert(!html.includes('pywebview-drag-region'), 'Native regions must not also enter pywebview legacy mouse dragging');
+assert.equal((html.match(/pyas-drag-region/g) || []).length, 2);
+assert(css.includes('app-region: drag;'));
+assert(css.includes('app-region: no-drag;'));
+console.log('Native drag regression contracts passed (no JS positioning or legacy mouse drag)');

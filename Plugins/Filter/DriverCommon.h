@@ -11,6 +11,8 @@ constexpr auto PYAS_POOL_TAG = 'SAYP';
 constexpr auto PYAS_OB_ALTITUDE = L"320000.4101";
 constexpr auto PYAS_CONNECTION_MAGIC = 0x53415950;
 constexpr auto PYAS_CONNECTION_VERSION = 1;
+constexpr ULONG PYAS_EVENT_DETAILS_CAPABILITY = 0x00000001;
+constexpr ULONG PYAS_EVENT_DETAILS_SIGNATURE = 0x32594150;
 
 #ifndef PROCESS_TERMINATE
 #define PROCESS_TERMINATE                  (0x0001)
@@ -119,6 +121,35 @@ typedef struct _PYAS_MESSAGE {
     WCHAR Path[MAX_PATH_LEN];
 } PYAS_MESSAGE, * PPYAS_MESSAGE;
 
+typedef struct _PYAS_MESSAGE_V2 {
+    PYAS_MESSAGE Base;
+    ULONG Operations;
+    ULONG Request;
+    ULONG AccessMask;
+    ULONG Signature;
+} PYAS_MESSAGE_V2, * PPYAS_MESSAGE_V2;
+
+typedef enum _PYAS_EVENT_REQUEST {
+    PyasEventOperation = 0,
+    PyasEventRegistryCreateOrOpenKey = 1,
+    PyasEventRegistryOpenKey = 2,
+    PyasEventRegistryDeleteKey = 3,
+    PyasEventRegistrySetValue = 4,
+    PyasEventRegistryDeleteValue = 5,
+    PyasEventRegistryRenameKey = 6,
+    PyasEventRegistryRestoreKey = 7,
+    PyasEventRegistrySetKeySecurity = 8,
+    PyasEventProcessHandleCreate = 9,
+    PyasEventProcessHandleDuplicate = 10,
+    PyasEventThreadHandleCreate = 11,
+    PyasEventThreadHandleDuplicate = 12,
+    PyasEventFileRename = 13,
+    PyasEventFileLink = 14,
+    PyasEventFileCreateOrOpen = 15,
+    PyasEventFileSystemControl = 16,
+    PyasEventDiskDeviceControl = 17
+} PYAS_EVENT_REQUEST;
+
 typedef enum _PYAS_COMMAND {
     PyasCommandAddWhitelist = 1,
     PyasCommandRemoveWhitelist = 2,
@@ -141,11 +172,23 @@ typedef struct _PYAS_CONNECTION_CONTEXT {
     ULONG ProcessId;
 } PYAS_CONNECTION_CONTEXT, * PPYAS_CONNECTION_CONTEXT;
 
+typedef struct _PYAS_CONNECTION_CONTEXT_V2 {
+    PYAS_CONNECTION_CONTEXT Base;
+    ULONG Capabilities;
+} PYAS_CONNECTION_CONTEXT_V2, * PPYAS_CONNECTION_CONTEXT_V2;
+
+static_assert(sizeof(PYAS_MESSAGE) == 2056, "Legacy event size changed");
+static_assert(FIELD_OFFSET(PYAS_MESSAGE_V2, Operations) == sizeof(PYAS_MESSAGE),
+    "Event extension must follow the legacy event");
+static_assert(sizeof(PYAS_MESSAGE_V2) == 2072, "Unexpected extended event size");
+static_assert(sizeof(PYAS_CONNECTION_CONTEXT_V2) == 20, "Unexpected connection context size");
+
 typedef struct _DRIVER_DATA {
     PDRIVER_OBJECT DriverObject;
     PFLT_FILTER FilterHandle;
     PFLT_PORT ServerPort;
     PFLT_PORT ClientPort;
+    PFLT_PORT DetailClientPort;
     PEPROCESS PyasProcess;
     ULONG PyasPid;
     LARGE_INTEGER Cookie;
@@ -343,13 +386,19 @@ BOOLEAN EvaluateThreadRule(
 );
 BOOLEAN EvaluateImageLoadRule(HANDLE ProcessId, PCUNICODE_STRING ImagePath, PIMAGE_INFO ImageInfo, PULONG OutCode, PBOOLEAN OutKill);
 BOOLEAN EvaluateProcessRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, PCUNICODE_STRING CommandLine, PULONG OutCode, PBOOLEAN OutKill);
-BOOLEAN EvaluateFileRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Operation, PVOID WriteBuffer, ULONG WriteLength, PULONG OutCode, PBOOLEAN OutKill);
-BOOLEAN EvaluateRegistryRule(HANDLE ProcessId, PCUNICODE_STRING KeyName, ULONG Operation, PULONG OutCode, PBOOLEAN OutKill);
+BOOLEAN EvaluateFileRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Operation, PVOID WriteBuffer, ULONG WriteLength, PULONG OutCode, PBOOLEAN OutKill, PULONG MatchedOperations);
+BOOLEAN EvaluateRegistryRule(
+    HANDLE ProcessId, PCUNICODE_STRING Path, PCUNICODE_STRING ValueKey, ULONG Operation,
+    PULONG OutCode, PBOOLEAN OutKill, PULONG MatchedOperations
+);
 BOOLEAN EvaluateMemoryRule(HANDLE SourcePid, HANDLE TargetPid, ULONG Operation, PULONG OutCode, PBOOLEAN OutKill);
 BOOLEAN EvaluateProcessHandleRule(HANDLE SourcePid, HANDLE TargetPid, ULONG Operation, PULONG OutCode, PBOOLEAN OutKill);
 
 VOID QueueRuleProcessTermination(HANDLE ProcessId, BOOLEAN Kill);
-NTSTATUS SendMessageToUser(ULONG Code, ULONG Pid, PWCHAR Path, USHORT PathSize);
+NTSTATUS SendMessageToUser(
+    ULONG Code, ULONG Pid, PWCHAR Path, USHORT PathSize, ULONG Operations,
+    PYAS_EVENT_REQUEST Request = PyasEventOperation, ACCESS_MASK AccessMask = 0
+);
 
 FORCEINLINE PVOID PyasAllocate(SIZE_T Size) {
     return ExAllocatePool2(POOL_FLAG_NON_PAGED, Size, PYAS_POOL_TAG);

@@ -112,7 +112,10 @@ static NTSTATUS LoadClientIdentityFromRegistry(PUNICODE_STRING RegistryPath) {
     return Status;
 }
 
-static BOOLEAN IsAuthorizedClientConnection(PVOID ConnectionContext, ULONG SizeOfContext) {
+static BOOLEAN IsAuthorizedClientConnection(
+    PVOID ConnectionContext, ULONG SizeOfContext, PBOOLEAN SupportsDetails
+) {
+    *SupportsDetails = FALSE;
     if (!ConnectionContext || SizeOfContext < sizeof(PYAS_CONNECTION_CONTEXT)) return FALSE;
     if (!GlobalData.ClientImagePath.Buffer || GlobalData.ClientImagePath.Length == 0) return FALSE;
     if (KeGetCurrentIrql() != PASSIVE_LEVEL) return FALSE;
@@ -120,6 +123,14 @@ static BOOLEAN IsAuthorizedClientConnection(PVOID ConnectionContext, ULONG SizeO
     PYAS_CONNECTION_CONTEXT Context = { 0 };
     __try {
         RtlCopyMemory(&Context, ConnectionContext, sizeof(Context));
+        if (Context.Size >= sizeof(PYAS_CONNECTION_CONTEXT_V2) &&
+            SizeOfContext >= sizeof(PYAS_CONNECTION_CONTEXT_V2)) {
+            ULONG Capabilities = 0;
+            RtlCopyMemory(&Capabilities,
+                (PUCHAR)ConnectionContext + FIELD_OFFSET(PYAS_CONNECTION_CONTEXT_V2, Capabilities),
+                sizeof(Capabilities));
+            *SupportsDetails = (Capabilities & PYAS_EVENT_DETAILS_CAPABILITY) != 0;
+        }
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {
         return FALSE;
@@ -228,17 +239,15 @@ static VOID CloseCurrentClientPort() {
     if (InterlockedCompareExchange(&GlobalData.ClientCloseActive, 1, 0) != 0) return;
 
     PFLT_FILTER FilterHandle = NULL;
-    PFLT_PORT ClientPort = NULL;
-
+    PFLT_PORT* Port = NULL;
     KIRQL OldIrql;
     KeAcquireSpinLock(&GlobalData.PortMutex, &OldIrql);
     FilterHandle = GlobalData.FilterHandle;
-    ClientPort = GlobalData.ClientPort;
-    GlobalData.ClientPort = NULL;
+    Port = GlobalData.DetailClientPort ? &GlobalData.DetailClientPort : &GlobalData.ClientPort;
     KeReleaseSpinLock(&GlobalData.PortMutex, OldIrql);
 
-    if (FilterHandle && ClientPort) {
-        FltCloseClientPort(FilterHandle, &ClientPort);
+    if (FilterHandle && *Port) {
+        FltCloseClientPort(FilterHandle, Port);
     }
 
     InterlockedExchange(&GlobalData.ClientCloseActive, 0);
@@ -529,7 +538,10 @@ static NTSTATUS PortConnect(
     UNREFERENCED_PARAMETER(ServerPortCookie);
 
     if (!ConnectionPortCookie) return STATUS_INVALID_PARAMETER;
-    if (!IsAuthorizedClientConnection(ConnectionContext, SizeOfContext)) return STATUS_ACCESS_DENIED;
+    BOOLEAN SupportsDetails = FALSE;
+    if (!IsAuthorizedClientConnection(ConnectionContext, SizeOfContext, &SupportsDetails)) {
+        return STATUS_ACCESS_DENIED;
+    }
     *ConnectionPortCookie = NULL;
 
     if (InterlockedCompareExchange(&GlobalData.PortStopping, 0, 0) != 0) {
@@ -569,11 +581,13 @@ static NTSTATUS PortConnect(
     else if (DriverState != PyasDriverStateRunning && DriverState != PyasDriverStateStopRetry) {
         Status = STATUS_DEVICE_NOT_READY;
     }
-    else if (GlobalData.ClientPort || GlobalData.PyasProcess) {
+    else if (GlobalData.ClientPort || GlobalData.DetailClientPort || GlobalData.PyasProcess ||
+        InterlockedCompareExchange(&GlobalData.ClientCloseActive, 0, 0) != 0) {
         Status = STATUS_DEVICE_BUSY;
     }
     else {
-        GlobalData.ClientPort = ClientPort;
+        if (SupportsDetails) GlobalData.DetailClientPort = ClientPort;
+        else GlobalData.ClientPort = ClientPort;
         GlobalData.PyasProcess = ConnectingProcess;
         *ConnectionPortCookie = ConnectingProcess;
     }

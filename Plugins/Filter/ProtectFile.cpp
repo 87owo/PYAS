@@ -1,13 +1,20 @@
 
 #include "DriverCommon.h"
 
-static BOOLEAN BlockFileOperation(PFLT_CALLBACK_DATA Data, PCUNICODE_STRING Path, ULONG Operation) {
+static BOOLEAN BlockFileOperation(
+    PFLT_CALLBACK_DATA Data, PCUNICODE_STRING Path, ULONG Operation,
+    PYAS_EVENT_REQUEST Request, ACCESS_MASK AccessMask
+) {
     HANDLE Pid = ULongToHandle(FltGetRequestorProcessId(Data));
     ULONG RuleCode = 0;
     BOOLEAN Kill = FALSE;
-    if (!EvaluateFileRule(Pid, Path, Operation, NULL, 0, &RuleCode, &Kill)) return FALSE;
+    ULONG MatchedOperations = 0;
+    if (!EvaluateFileRule(Pid, Path, Operation, NULL, 0, &RuleCode, &Kill, &MatchedOperations)) {
+        return FALSE;
+    }
 
-    SendMessageToUser(RuleCode, (ULONG)(ULONG_PTR)Pid, Path->Buffer, Path->Length);
+    SendMessageToUser(RuleCode, (ULONG)(ULONG_PTR)Pid, Path->Buffer, Path->Length,
+        MatchedOperations, Request, AccessMask);
     QueueRuleProcessTermination(Pid, Kill);
     Data->IoStatus.Status = STATUS_ACCESS_DENIED;
     Data->IoStatus.Information = 0;
@@ -18,7 +25,10 @@ static BOOLEAN CanCheckFileOperation(PFLT_CALLBACK_DATA Data) {
     return Data->RequestorMode == UserMode && KeGetCurrentIrql() <= APC_LEVEL;
 }
 
-static BOOLEAN CheckFileSource(PFLT_CALLBACK_DATA Data, ULONG Operation) {
+static BOOLEAN CheckFileSource(
+    PFLT_CALLBACK_DATA Data, ULONG Operation,
+    PYAS_EVENT_REQUEST Request = PyasEventOperation, ACCESS_MASK AccessMask = 0
+) {
     PFLT_FILE_NAME_INFORMATION NameInfo = NULL;
     NTSTATUS Status = FltGetFileNameInformation(Data,
         FLT_FILE_NAME_NORMALIZED | FLT_FILE_NAME_QUERY_DEFAULT, &NameInfo);
@@ -26,14 +36,15 @@ static BOOLEAN CheckFileSource(PFLT_CALLBACK_DATA Data, ULONG Operation) {
 
     BOOLEAN Blocked = NT_SUCCESS(FltParseFileNameInformation(NameInfo)) &&
         NameInfo->Name.Buffer && NameInfo->Name.Length &&
-        BlockFileOperation(Data, &NameInfo->Name, Operation);
+        BlockFileOperation(Data, &NameInfo->Name, Operation, Request, AccessMask);
     FltReleaseFileNameInformation(NameInfo);
     return Blocked;
 }
 
 static BOOLEAN CheckFileDestination(
     PFLT_CALLBACK_DATA Data, PCFLT_RELATED_OBJECTS FltObjects,
-    HANDLE RootDirectory, PWSTR FileName, ULONG FileNameLength, ULONG Operation
+    HANDLE RootDirectory, PWSTR FileName, ULONG FileNameLength, ULONG Operation,
+    PYAS_EVENT_REQUEST Request
 ) {
     if (!FileNameLength || FileNameLength % sizeof(WCHAR)) return FALSE;
 
@@ -44,7 +55,7 @@ static BOOLEAN CheckFileDestination(
     if (!NT_SUCCESS(Status) || !NameInfo) return FALSE;
 
     BOOLEAN Blocked = NameInfo->Name.Buffer && NameInfo->Name.Length &&
-        BlockFileOperation(Data, &NameInfo->Name, Operation);
+        BlockFileOperation(Data, &NameInfo->Name, Operation, Request, 0);
     FltReleaseFileNameInformation(NameInfo);
     return Blocked;
 }
@@ -77,7 +88,7 @@ FLT_PREOP_CALLBACK_STATUS ProtectFile_PreCreate(
         Operation |= OP_DELETE;
     }
 
-    return Operation && CheckFileSource(Data, Operation) ?
+    return Operation && CheckFileSource(Data, Operation, PyasEventFileCreateOrOpen, DesiredAccess) ?
         FLT_PREOP_COMPLETE : FLT_PREOP_SUCCESS_NO_CALLBACK;
 }
 
@@ -122,12 +133,14 @@ FLT_PREOP_CALLBACK_STATUS ProtectFile_PreSetInfo(
         break;
     }
 
-    if (Operation && CheckFileSource(Data, Operation)) return FLT_PREOP_COMPLETE;
+    PYAS_EVENT_REQUEST Request = Rename ? PyasEventFileRename :
+        (Link ? PyasEventFileLink : PyasEventOperation);
+    if (Operation && CheckFileSource(Data, Operation, Request)) return FLT_PREOP_COMPLETE;
     if (Rename && Parameters.InfoBuffer && Parameters.Length >= FIELD_OFFSET(FILE_RENAME_INFORMATION, FileName)) {
         auto Info = (PFILE_RENAME_INFORMATION)Parameters.InfoBuffer;
         if (Info->FileNameLength <= Parameters.Length - FIELD_OFFSET(FILE_RENAME_INFORMATION, FileName) &&
             CheckFileDestination(Data, FltObjects, Info->RootDirectory, Info->FileName,
-                Info->FileNameLength, OP_RENAME | OP_CREATE | OP_WRITE)) {
+                Info->FileNameLength, OP_RENAME | OP_CREATE | OP_WRITE, Request)) {
             return FLT_PREOP_COMPLETE;
         }
     }
@@ -135,7 +148,7 @@ FLT_PREOP_CALLBACK_STATUS ProtectFile_PreSetInfo(
         auto Info = (PFILE_LINK_INFORMATION)Parameters.InfoBuffer;
         if (Info->FileNameLength <= Parameters.Length - FIELD_OFFSET(FILE_LINK_INFORMATION, FileName) &&
             CheckFileDestination(Data, FltObjects, Info->RootDirectory, Info->FileName,
-                Info->FileNameLength, OP_CREATE | OP_WRITE)) {
+                Info->FileNameLength, OP_CREATE | OP_WRITE, Request)) {
             return FLT_PREOP_COMPLETE;
         }
     }
@@ -184,7 +197,9 @@ FLT_PREOP_CALLBACK_STATUS ProtectFile_FileSystemControl(
     case FSCTL_DUPLICATE_EXTENTS_TO_FILE_EX:
     case FSCTL_SET_REPARSE_POINT:
     case FSCTL_DELETE_REPARSE_POINT:
-        return CheckFileSource(Data, OP_WRITE) ? FLT_PREOP_COMPLETE : FLT_PREOP_SUCCESS_NO_CALLBACK;
+        return CheckFileSource(Data, OP_WRITE, PyasEventFileSystemControl,
+            Data->Iopb->Parameters.FileSystemControl.Common.FsControlCode) ?
+            FLT_PREOP_COMPLETE : FLT_PREOP_SUCCESS_NO_CALLBACK;
     default:
         return FLT_PREOP_SUCCESS_NO_CALLBACK;
     }

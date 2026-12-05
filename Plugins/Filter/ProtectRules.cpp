@@ -2044,13 +2044,17 @@ BOOLEAN EvaluateProcessRule(
     );
 }
 
-BOOLEAN EvaluateFileRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Operation, PVOID WriteBuffer, ULONG WriteLength, PULONG OutCode, PBOOLEAN OutKill) {
+BOOLEAN EvaluateFileRule(
+    HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Operation, PVOID WriteBuffer, ULONG WriteLength,
+    PULONG OutCode, PBOOLEAN OutKill, PULONG MatchedOperations
+) {
     UNREFERENCED_PARAMETER(WriteBuffer);
     UNREFERENCED_PARAMETER(WriteLength);
 
-    if (!OutCode || !OutKill) return FALSE;
+    if (!OutCode || !OutKill || !MatchedOperations) return FALSE;
     *OutCode = 0;
     *OutKill = FALSE;
+    *MatchedOperations = 0;
     if (IsProcessTrusted(ProcessId)) return FALSE;
     PUNICODE_STRING InitiatorPath = NULL;
     GetProcessImageName(ProcessId, &InitiatorPath);
@@ -2073,6 +2077,7 @@ BOOLEAN EvaluateFileRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Op
                 CheckRuleThreshold(Rule, ProcessId)) {
                 *OutCode = Rule->Code;
                 *OutKill = Rule->Kill;
+                *MatchedOperations = Rule->Operations & Operation;
                 SelectedPriority = Rule->Priority;
                 Blocked = TRUE;
             }
@@ -2086,10 +2091,23 @@ BOOLEAN EvaluateFileRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Op
     return Blocked;
 }
 
-BOOLEAN EvaluateRegistryRule(HANDLE ProcessId, PCUNICODE_STRING KeyName, ULONG Operation, PULONG OutCode, PBOOLEAN OutKill) {
-    if (!OutCode || !OutKill) return FALSE;
+static BOOLEAN MatchRegistryTarget(
+    PDYNAMIC_RULE Rule, PCUNICODE_STRING Path, PCUNICODE_STRING ValueKey
+) {
+    if (EvaluateNodeConflict(Rule->Target, Rule->TargetExclude, Path)) return TRUE;
+
+    return ValueKey && Rule->Target && !MatchNodeListAny(Rule->TargetExclude, Path) &&
+        EvaluateNodeConflict(Rule->Target, Rule->TargetExclude, ValueKey);
+}
+
+BOOLEAN EvaluateRegistryRule(
+    HANDLE ProcessId, PCUNICODE_STRING Path, PCUNICODE_STRING ValueKey, ULONG Operation,
+    PULONG OutCode, PBOOLEAN OutKill, PULONG MatchedOperations
+) {
+    if (!OutCode || !OutKill || !MatchedOperations) return FALSE;
     *OutCode = 0;
     *OutKill = FALSE;
+    *MatchedOperations = 0;
     if (IsProcessTrusted(ProcessId)) return FALSE;
     PUNICODE_STRING InitiatorPath = NULL;
     GetProcessImageName(ProcessId, &InitiatorPath);
@@ -2105,12 +2123,13 @@ BOOLEAN EvaluateRegistryRule(HANDLE ProcessId, PCUNICODE_STRING KeyName, ULONG O
             BOOLEAN Match = TRUE;
 
             if (!EvaluateNodeConflict(Rule->Initiator, Rule->InitiatorExclude, InitiatorPath)) Match = FALSE;
-            if (Match && !EvaluateNodeConflict(Rule->Target, Rule->TargetExclude, KeyName)) Match = FALSE;
+            if (Match && !MatchRegistryTarget(Rule, Path, ValueKey)) Match = FALSE;
 
             if (Match && (!Blocked || Rule->Priority > SelectedPriority) &&
                 CheckRuleThreshold(Rule, ProcessId)) {
                 *OutCode = Rule->Code;
                 *OutKill = Rule->Kill;
+                *MatchedOperations = Rule->Operations & Operation;
                 SelectedPriority = Rule->Priority;
                 Blocked = TRUE;
             }
@@ -2189,7 +2208,10 @@ BOOLEAN EvaluateProcessHandleRule(HANDLE SourcePid, HANDLE TargetPid, ULONG Oper
     );
 }
 
-NTSTATUS SendMessageToUser(ULONG Code, ULONG Pid, PWCHAR Path, USHORT PathSize) {
+NTSTATUS SendMessageToUser(
+    ULONG Code, ULONG Pid, PWCHAR Path, USHORT PathSize, ULONG Operations,
+    PYAS_EVENT_REQUEST Request, ACCESS_MASK AccessMask
+) {
     if (KeGetCurrentIrql() > APC_LEVEL) return STATUS_UNSUCCESSFUL;
 
     LONG DriverState = InterlockedCompareExchange(
@@ -2207,12 +2229,22 @@ NTSTATUS SendMessageToUser(ULONG Code, ULONG Pid, PWCHAR Path, USHORT PathSize) 
 
     NTSTATUS status = STATUS_PORT_DISCONNECTED;
 
-    if (GlobalData.ClientPort) {
-        PPYAS_MESSAGE msg = (PPYAS_MESSAGE)PyasAllocate(sizeof(PYAS_MESSAGE));
+    BOOLEAN Detailed = GlobalData.DetailClientPort != NULL;
+    PFLT_PORT* Port = Detailed ? &GlobalData.DetailClientPort : &GlobalData.ClientPort;
+    if (*Port) {
+        ULONG MessageSize = Detailed ? sizeof(PYAS_MESSAGE_V2) : sizeof(PYAS_MESSAGE);
+        PPYAS_MESSAGE msg = (PPYAS_MESSAGE)PyasAllocate(MessageSize);
         if (msg) {
-            RtlZeroMemory(msg, sizeof(*msg));
+            RtlZeroMemory(msg, MessageSize);
             msg->MessageCode = Code;
             msg->ProcessId = Pid;
+            if (Detailed) {
+                auto Details = (PPYAS_MESSAGE_V2)msg;
+                Details->Operations = Operations;
+                Details->Request = Request;
+                Details->AccessMask = AccessMask;
+                Details->Signature = PYAS_EVENT_DETAILS_SIGNATURE;
+            }
 
             if (Path && PathSize > 0) {
                 size_t MaxSize = sizeof(msg->Path) - sizeof(WCHAR);
@@ -2231,7 +2263,7 @@ NTSTATUS SendMessageToUser(ULONG Code, ULONG Pid, PWCHAR Path, USHORT PathSize) 
 
             LARGE_INTEGER timeout;
             timeout.QuadPart = (KeGetCurrentIrql() == PASSIVE_LEVEL) ? -(5 * 10000) : 0;
-            status = FltSendMessage(GlobalData.FilterHandle, &GlobalData.ClientPort, msg, sizeof(PYAS_MESSAGE), NULL, NULL, &timeout);
+            status = FltSendMessage(GlobalData.FilterHandle, Port, msg, MessageSize, NULL, NULL, &timeout);
             PyasFree(msg);
         }
         else {

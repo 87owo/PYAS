@@ -39,6 +39,9 @@ typedef struct _MEMORY_WORK_ITEM {
     HANDLE TargetPid;
     HANDLE ThreadId;
     ULONG RuleCode;
+    ULONG Operations;
+    PYAS_EVENT_REQUEST Request;
+    ACCESS_MASK AccessMask;
     BOOLEAN Kill;
     WCHAR FallbackMessage[64];
 } MEMORY_WORK_ITEM, * PMEMORY_WORK_ITEM;
@@ -218,7 +221,10 @@ static VOID DeliverViolation(PMEMORY_WORK_ITEM Work) {
             Work->RuleCode,
             (ULONG)(ULONG_PTR)Work->SourcePid,
             TargetPath->Buffer,
-            TargetPath->Length
+            TargetPath->Length,
+            Work->Operations,
+            Work->Request,
+            Work->AccessMask
         );
     }
     else {
@@ -228,7 +234,10 @@ static VOID DeliverViolation(PMEMORY_WORK_ITEM Work) {
             Work->RuleCode,
             (ULONG)(ULONG_PTR)Work->SourcePid,
             MessageString.Buffer,
-            MessageString.Length
+            MessageString.Length,
+            Work->Operations,
+            Work->Request,
+            Work->AccessMask
         );
     }
 
@@ -241,7 +250,10 @@ static VOID ReportViolation(
     BOOLEAN Kill,
     HANDLE SourcePid,
     HANDLE TargetPid,
-    PCWSTR FallbackMessage
+    PCWSTR FallbackMessage,
+    ULONG Operations,
+    PYAS_EVENT_REQUEST Request,
+    ACCESS_MASK AccessMask
 ) {
     if (!RuleCode || !SourcePid || !TargetPid || !FallbackMessage) return;
     if (InterlockedCompareExchange(&g_MemoryStopping, 0, 0) != 0) return;
@@ -273,6 +285,9 @@ static VOID ReportViolation(
     Work->SourcePid = SourcePid;
     Work->TargetPid = TargetPid;
     Work->RuleCode = RuleCode;
+    Work->Operations = Operations;
+    Work->Request = Request;
+    Work->AccessMask = AccessMask;
     Work->Kill = Kill;
     RtlStringCchCopyW(Work->FallbackMessage, RTL_NUMBER_OF(Work->FallbackMessage), FallbackMessage);
 
@@ -446,14 +461,21 @@ static OB_PREOP_CALLBACK_STATUS ObjectPreCallbackCore(
 
     *DesiredAccess = OriginalAccess & ~EffectiveDeniedAccess;
 
+    BOOLEAN ProcessObject = ObjectType == PYAS_OBJECT_PROCESS;
+    BOOLEAN Duplicate = OperationInformation->Operation == OB_OPERATION_HANDLE_DUPLICATE;
+    PYAS_EVENT_REQUEST Request = ProcessObject
+        ? (Duplicate ? PyasEventProcessHandleDuplicate : PyasEventProcessHandleCreate)
+        : (Duplicate ? PyasEventThreadHandleDuplicate : PyasEventThreadHandleCreate);
+
     ReportViolation(
         RuleCode,
         Kill,
         SourcePid,
         TargetPid,
-        ObjectType == PYAS_OBJECT_PROCESS
-        ? L"Process_Handle_Access_Denied"
-        : L"Thread_Handle_Access_Denied"
+        ProcessObject ? L"Process_Handle_Access_Denied" : L"Thread_Handle_Access_Denied",
+        ProcessObject ? GetProcessOperations(EffectiveDeniedAccess) : GetThreadOperations(EffectiveDeniedAccess),
+        Request,
+        EffectiveDeniedAccess
     );
 
     return OB_PREOP_SUCCESS;
@@ -530,6 +552,7 @@ static VOID ProcessThreadAnalysis(PMEMORY_WORK_ITEM Work) {
     }
 
     Work->RuleCode = RuleCode;
+    Work->Operations = OP_CREATE_THREAD;
     Work->Kill = Kill;
     RtlStringCchCopyW(
         Work->FallbackMessage,
@@ -632,7 +655,8 @@ static VOID LoadImageNotifyCallback(
             RuleCode,
             (ULONG)(ULONG_PTR)ProcessId,
             FullImageName->Buffer,
-            FullImageName->Length
+            FullImageName->Length,
+            OP_IMAGE_LOAD
         );
         QueueRuleProcessTermination(ProcessId, Kill);
     }

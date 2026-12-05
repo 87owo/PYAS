@@ -285,7 +285,8 @@ VOID ProcessNotifyCallbackEx(
                 RuleCode,
                 (ULONG)(ULONG_PTR)CreatorPid,
                 CreateInfo->ImageFileName->Buffer,
-                CreateInfo->ImageFileName->Length
+                CreateInfo->ImageFileName->Length,
+                OP_EXECUTE
             );
         }
 

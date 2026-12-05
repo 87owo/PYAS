@@ -4,37 +4,45 @@
 static LARGE_INTEGER Cookie;
 constexpr ULONG MAX_REGISTRY_PATH_BYTES = MAXUSHORT - (MAXUSHORT % sizeof(WCHAR));
 
-static BOOLEAN IsWriteAccess(ACCESS_MASK Access) {
-    return (Access & (KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_CREATE_LINK |
-        DELETE | WRITE_DAC | WRITE_OWNER | GENERIC_WRITE | GENERIC_ALL | MAXIMUM_ALLOWED)) != 0;
-}
-
 static BOOLEAN IsValidRegistryName(PCUNICODE_STRING Name) {
     return Name && Name->Length <= Name->MaximumLength &&
         Name->Length % sizeof(WCHAR) == 0 && (Name->Buffer || Name->Length == 0);
 }
 
-static NTSTATUS CheckRegistryRule(PCUNICODE_STRING Path, ULONG Operation) {
+struct REGISTRY_EVENT {
+    ULONG Operations;
+    PYAS_EVENT_REQUEST Request;
+    ACCESS_MASK DesiredAccess;
+};
+
+static NTSTATUS CheckRegistryRule(
+    PCUNICODE_STRING Path, const REGISTRY_EVENT& Event, PCUNICODE_STRING ValueKey = NULL
+) {
     HANDLE Pid = PsGetCurrentProcessId();
     ULONG RuleCode = 0;
     BOOLEAN Kill = FALSE;
 
-    if (!EvaluateRegistryRule(Pid, Path, Operation, &RuleCode, &Kill)) {
+    ULONG MatchedOperations = 0;
+    if (!EvaluateRegistryRule(Pid, Path, ValueKey, Event.Operations, &RuleCode, &Kill, &MatchedOperations)) {
         return STATUS_SUCCESS;
     }
 
-    SendMessageToUser(RuleCode, (ULONG)(ULONG_PTR)Pid, Path->Buffer, Path->Length);
+    SendMessageToUser(RuleCode, (ULONG)(ULONG_PTR)Pid, Path->Buffer, Path->Length,
+        MatchedOperations, Event.Request, Event.DesiredAccess);
     QueueRuleProcessTermination(Pid, Kill);
     return STATUS_ACCESS_DENIED;
 }
 
-static NTSTATUS CheckJoinedRegistryPath(PCUNICODE_STRING Base, PCUNICODE_STRING Suffix, ULONG Operation) {
+static NTSTATUS CheckJoinedRegistryPath(
+    PCUNICODE_STRING Base, PCUNICODE_STRING Suffix, const REGISTRY_EVENT& Event,
+    BOOLEAN MatchValueKey = FALSE
+) {
     if (!IsValidRegistryName(Base) || !IsValidRegistryName(Suffix)) {
         return STATUS_INVALID_PARAMETER;
     }
 
-    if (Suffix->Length == 0) return CheckRegistryRule(Base, Operation);
-    if (Base->Length == 0) return CheckRegistryRule(Suffix, Operation);
+    if (Suffix->Length == 0) return CheckRegistryRule(Base, Event);
+    if (Base->Length == 0) return CheckRegistryRule(Suffix, Event);
 
     BOOLEAN NeedSeparator = Base->Buffer[Base->Length / sizeof(WCHAR) - 1] != L'\\';
     ULONG TotalBytes = (ULONG)Base->Length + Suffix->Length + (NeedSeparator ? sizeof(WCHAR) : 0);
@@ -49,15 +57,15 @@ static NTSTATUS CheckJoinedRegistryPath(PCUNICODE_STRING Base, PCUNICODE_STRING 
     RtlCopyMemory(Tail, Suffix->Buffer, Suffix->Length);
 
     UNICODE_STRING Path = { (USHORT)TotalBytes, (USHORT)TotalBytes, Buffer };
-    NTSTATUS Status = CheckRegistryRule(&Path, Operation);
+    NTSTATUS Status = CheckRegistryRule(&Path, Event, MatchValueKey ? Base : NULL);
     PyasFree(Buffer);
     return Status;
 }
 
-static NTSTATUS CheckRegistryOpen(PVOID RootObject, PCUNICODE_STRING Name, ULONG Operation) {
+static NTSTATUS CheckRegistryCreate(PVOID RootObject, PCUNICODE_STRING Name, const REGISTRY_EVENT& Event) {
     if (!IsValidRegistryName(Name)) return STATUS_INVALID_PARAMETER;
     if (!RootObject || (Name->Length && Name->Buffer[0] == L'\\')) {
-        return CheckRegistryRule(Name, Operation);
+        return CheckRegistryRule(Name, Event);
     }
 
     PCUNICODE_STRING RootName = NULL;
@@ -65,19 +73,21 @@ static NTSTATUS CheckRegistryOpen(PVOID RootObject, PCUNICODE_STRING Name, ULONG
     if (!NT_SUCCESS(Status)) return Status;
     if (!RootName) return STATUS_OBJECT_NAME_NOT_FOUND;
 
-    Status = CheckJoinedRegistryPath(RootName, Name, Operation);
+    Status = CheckJoinedRegistryPath(RootName, Name, Event);
     CmCallbackReleaseKeyObjectIDEx(RootName);
     return Status;
 }
 
-static NTSTATUS CheckRegistryObject(PVOID Object, PCUNICODE_STRING ValueName, ULONG Operation) {
+static NTSTATUS CheckRegistryObject(
+    PVOID Object, PCUNICODE_STRING ValueName, const REGISTRY_EVENT& Event
+) {
     PCUNICODE_STRING KeyName = NULL;
     NTSTATUS Status = CmCallbackGetKeyObjectIDEx(&Cookie, Object, NULL, &KeyName, 0);
     if (!NT_SUCCESS(Status)) return Status;
     if (!KeyName) return STATUS_OBJECT_NAME_NOT_FOUND;
 
-    Status = ValueName ? CheckJoinedRegistryPath(KeyName, ValueName, Operation) :
-        CheckRegistryRule(KeyName, Operation);
+    Status = ValueName ? CheckJoinedRegistryPath(KeyName, ValueName, Event, TRUE) :
+        CheckRegistryRule(KeyName, Event);
     CmCallbackReleaseKeyObjectIDEx(KeyName);
     return Status;
 }
@@ -91,7 +101,7 @@ static NTSTATUS CheckRegistryRename(PREG_RENAME_KEY_INFORMATION Info) {
         return STATUS_OBJECT_NAME_INVALID;
     }
 
-    Status = CheckRegistryRule(KeyName, OP_RENAME | OP_DELETE | OP_WRITE);
+    Status = CheckRegistryRule(KeyName, { OP_RENAME | OP_DELETE | OP_WRITE, PyasEventRegistryRenameKey, 0 });
     if (NT_SUCCESS(Status)) {
         USHORT ParentLength = KeyName->Length;
         while (ParentLength && KeyName->Buffer[ParentLength / sizeof(WCHAR) - 1] != L'\\') {
@@ -99,7 +109,8 @@ static NTSTATUS CheckRegistryRename(PREG_RENAME_KEY_INFORMATION Info) {
         }
 
         UNICODE_STRING Parent = { ParentLength, ParentLength, KeyName->Buffer };
-        Status = CheckJoinedRegistryPath(&Parent, Info->NewName, OP_RENAME | OP_CREATE | OP_WRITE);
+        Status = CheckJoinedRegistryPath(&Parent, Info->NewName,
+            { OP_RENAME | OP_CREATE | OP_WRITE, PyasEventRegistryRenameKey, 0 });
     }
 
     CmCallbackReleaseKeyObjectIDEx(KeyName);
@@ -114,36 +125,35 @@ static NTSTATUS RegistryCallback(PVOID CallbackContext, PVOID Argument1, PVOID A
     REG_NOTIFY_CLASS Class = (REG_NOTIFY_CLASS)(ULONG_PTR)Argument1;
     switch (Class) {
     case RegNtPreCreateKey:
-        return CheckRegistryOpen(NULL, ((PREG_PRE_CREATE_KEY_INFORMATION)Argument2)->CompleteName,
-            OP_CREATE | OP_WRITE);
+        return CheckRegistryCreate(NULL, ((PREG_PRE_CREATE_KEY_INFORMATION)Argument2)->CompleteName,
+            { OP_CREATE, PyasEventRegistryCreateOrOpenKey, 0 });
     case RegNtPreCreateKeyEx: {
         auto Info = (PREG_CREATE_KEY_INFORMATION)Argument2;
-        return CheckRegistryOpen(Info->RootObject, Info->CompleteName, OP_CREATE | OP_WRITE);
+        return CheckRegistryCreate(Info->RootObject, Info->CompleteName,
+            { OP_CREATE, PyasEventRegistryCreateOrOpenKey, Info->DesiredAccess });
     }
     case RegNtPreOpenKey:
+    case RegNtPreOpenKeyEx:
         return STATUS_SUCCESS;
-    case RegNtPreOpenKeyEx: {
-        auto Info = (PREG_OPEN_KEY_INFORMATION)Argument2;
-        if (!IsWriteAccess(Info->DesiredAccess)) return STATUS_SUCCESS;
-        return CheckRegistryOpen(Info->RootObject, Info->CompleteName, OP_CREATE | OP_WRITE);
-    }
     case RegNtPreDeleteKey:
-        return CheckRegistryObject(((PREG_DELETE_KEY_INFORMATION)Argument2)->Object, NULL, OP_DELETE);
+        return CheckRegistryObject(((PREG_DELETE_KEY_INFORMATION)Argument2)->Object, NULL,
+            { OP_DELETE, PyasEventRegistryDeleteKey, 0 });
     case RegNtPreSetValueKey: {
         auto Info = (PREG_SET_VALUE_KEY_INFORMATION)Argument2;
-        return CheckRegistryObject(Info->Object, Info->ValueName, OP_WRITE);
+        return CheckRegistryObject(Info->Object, Info->ValueName, { OP_WRITE, PyasEventRegistrySetValue, 0 });
     }
     case RegNtPreDeleteValueKey: {
         auto Info = (PREG_DELETE_VALUE_KEY_INFORMATION)Argument2;
-        return CheckRegistryObject(Info->Object, Info->ValueName, OP_DELETE);
+        return CheckRegistryObject(Info->Object, Info->ValueName, { OP_DELETE, PyasEventRegistryDeleteValue, 0 });
     }
     case RegNtPreRenameKey:
         return CheckRegistryRename((PREG_RENAME_KEY_INFORMATION)Argument2);
     case RegNtPreRestoreKey:
         return CheckRegistryObject(((PREG_RESTORE_KEY_INFORMATION)Argument2)->Object, NULL,
-            OP_CREATE | OP_WRITE | OP_DELETE);
+            { OP_CREATE | OP_WRITE | OP_DELETE, PyasEventRegistryRestoreKey, 0 });
     case RegNtPreSetKeySecurity:
-        return CheckRegistryObject(((PREG_SET_KEY_SECURITY_INFORMATION)Argument2)->Object, NULL, OP_WRITE);
+        return CheckRegistryObject(((PREG_SET_KEY_SECURITY_INFORMATION)Argument2)->Object, NULL,
+            { OP_WRITE, PyasEventRegistrySetKeySecurity, 0 });
     default:
         return STATUS_SUCCESS;
     }

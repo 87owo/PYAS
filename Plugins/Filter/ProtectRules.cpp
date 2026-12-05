@@ -4,6 +4,8 @@ constexpr auto MAX_TRACKERS = 128;
 constexpr auto TRUST_CACHE_SIZE = 128;
 constexpr auto TRUST_CACHE_TTL_SEC = 300;
 constexpr auto MAX_RULE_FILE_SIZE = 4 * 1024 * 1024;
+constexpr ULONG MAX_LOADED_RULE_BYTES = 16 * 1024 * 1024;
+constexpr auto PROCESS_PATH_CACHE_SIZE = 128;
 
 typedef struct _BEHAVIOR_TRACKER {
     PEPROCESS Process;
@@ -20,6 +22,12 @@ typedef struct _TRUST_CACHE_ENTRY {
     LARGE_INTEGER CacheTime;
 } TRUST_CACHE_ENTRY, * PTRUST_CACHE_ENTRY;
 
+typedef struct _PROCESS_PATH_CACHE_ENTRY {
+    HANDLE ProcessId;
+    LONGLONG ProcessCreateTime;
+    PUNICODE_STRING Path;
+} PROCESS_PATH_CACHE_ENTRY, * PPROCESS_PATH_CACHE_ENTRY;
+
 typedef struct _RULE_TERMINATION_WORK_ITEM {
     LIST_ENTRY Entry;
     PEPROCESS Process;
@@ -28,10 +36,13 @@ typedef struct _RULE_TERMINATION_WORK_ITEM {
 static BEHAVIOR_TRACKER BehaviorTrackers[MAX_TRACKERS];
 static TRUST_CACHE_ENTRY TrustCache[TRUST_CACHE_SIZE];
 static KSPIN_LOCK TrustCacheLock;
+static KSPIN_LOCK ProcessPathCacheLock;
+static PROCESS_PATH_CACHE_ENTRY ProcessPathCache[PROCESS_PATH_CACHE_SIZE];
 static BOOLEAN g_CacheInitialized = FALSE;
 
 static ERESOURCE RuleLock;
 static PDYNAMIC_RULE g_DynamicRules = NULL;
+static ULONG g_LoadedRuleBytes = 0;
 static PRULE_NODE g_ProcessTrustedPaths = NULL;
 static LIST_ENTRY g_TerminationQueue;
 static KSPIN_LOCK g_TerminationLock;
@@ -874,7 +885,7 @@ static BOOLEAN IsValidDynamicRule(PDYNAMIC_RULE Rule) {
     return TRUE;
 }
 
-static VOID ParseDynamicRules(PCHAR JsonContent, ULONG ContentLength) {
+static VOID ParseDynamicRules(PCHAR JsonContent, ULONG ContentLength, PDYNAMIC_RULE* Head) {
     if (!JsonContent || ContentLength == 0) return;
 
     PCHAR Ptr = JsonContent;
@@ -1014,8 +1025,8 @@ static VOID ParseDynamicRules(PCHAR JsonContent, ULONG ContentLength) {
             }
 
             if (IsValidDynamicRule(Rule)) {
-                Rule->Next = g_DynamicRules;
-                g_DynamicRules = Rule;
+                Rule->Next = *Head;
+                *Head = Rule;
             }
             else {
                 FreeDynamicRule(Rule);
@@ -1026,6 +1037,30 @@ static VOID ParseDynamicRules(PCHAR JsonContent, ULONG ContentLength) {
     }
 }
 
+static NTSTATUS AddDynamicRules(PCHAR Buffer, ULONG Size) {
+    KeEnterCriticalRegion();
+    ExAcquireResourceExclusiveLite(&RuleLock, TRUE);
+
+    NTSTATUS Status = STATUS_QUOTA_EXCEEDED;
+    if (Size <= MAX_LOADED_RULE_BYTES - g_LoadedRuleBytes) {
+        PDYNAMIC_RULE Parsed = NULL;
+        ParseDynamicRules(Buffer, Size, &Parsed);
+        Status = STATUS_DATA_ERROR;
+        if (Parsed) {
+            PDYNAMIC_RULE Tail = Parsed;
+            while (Tail->Next) Tail = Tail->Next;
+            Tail->Next = g_DynamicRules;
+            g_DynamicRules = Parsed;
+            g_LoadedRuleBytes += Size;
+            Status = STATUS_SUCCESS;
+        }
+    }
+
+    ExReleaseResourceLite(&RuleLock);
+    KeLeaveCriticalRegion();
+    return Status;
+}
+
 NTSTATUS InitializeRulesEngine() {
     if (g_CacheInitialized) return STATUS_SUCCESS;
 
@@ -1033,6 +1068,8 @@ NTSTATUS InitializeRulesEngine() {
     if (!NT_SUCCESS(Status)) return Status;
 
     KeInitializeSpinLock(&TrustCacheLock);
+    KeInitializeSpinLock(&ProcessPathCacheLock);
+    RtlZeroMemory(ProcessPathCache, sizeof(ProcessPathCache));
     InitializeListHead(&g_TerminationQueue);
     KeInitializeSpinLock(&g_TerminationLock);
     KeInitializeSemaphore(&g_TerminationSemaphore, 0, MAXLONG);
@@ -1058,6 +1095,10 @@ VOID UninitializeRulesEngine() {
     InterlockedExchange(&g_TerminationStopping, 1);
     StopRuleTerminationWorker();
     g_CacheInitialized = FALSE;
+    for (auto& Entry : ProcessPathCache) {
+        PyasFree(Entry.Path);
+        Entry.Path = NULL;
+    }
     ExDeleteResourceLite(&RuleLock);
 }
 
@@ -1211,13 +1252,7 @@ NTSTATUS LoadRulesFromDisk(PUNICODE_STRING RegistryPath) {
 
                 if (NT_SUCCESS(status)) {
                     ((PCHAR)FileBuffer)[FileSize] = '\0';
-                    KeEnterCriticalRegion();
-                    ExAcquireResourceExclusiveLite(&RuleLock, TRUE);
-                    PDYNAMIC_RULE PreviousHead = g_DynamicRules;
-                    ParseDynamicRules((PCHAR)FileBuffer, FileSize);
-                    if (g_DynamicRules == PreviousHead) status = STATUS_DATA_ERROR;
-                    ExReleaseResourceLite(&RuleLock);
-                    KeLeaveCriticalRegion();
+                    status = AddDynamicRules((PCHAR)FileBuffer, FileSize);
                 }
                 PyasFree(FileBuffer);
             }
@@ -1266,13 +1301,7 @@ NTSTATUS LoadRuleFile(PCUNICODE_STRING FilePath) {
 
                 if (NT_SUCCESS(status)) {
                     ((PCHAR)FileBuffer)[FileSize] = '\0';
-                    KeEnterCriticalRegion();
-                    ExAcquireResourceExclusiveLite(&RuleLock, TRUE);
-                    PDYNAMIC_RULE PreviousHead = g_DynamicRules;
-                    ParseDynamicRules((PCHAR)FileBuffer, FileSize);
-                    if (g_DynamicRules == PreviousHead) status = STATUS_DATA_ERROR;
-                    ExReleaseResourceLite(&RuleLock);
-                    KeLeaveCriticalRegion();
+                    status = AddDynamicRules((PCHAR)FileBuffer, FileSize);
                 }
                 PyasFree(FileBuffer);
             }
@@ -1293,6 +1322,7 @@ VOID ClearDynamicRules() {
         CurrentRule = Next;
     }
     g_DynamicRules = NULL;
+    g_LoadedRuleBytes = 0;
 
     KIRQL OldIrql;
     KeAcquireSpinLock(&GlobalData.TrackerMutex, &OldIrql);
@@ -1312,15 +1342,89 @@ VOID UnloadRules() {
     KeLeaveCriticalRegion();
 }
 
+static ULONG ProcessPathCacheIndex(HANDLE ProcessId) {
+    return ((ULONG)(ULONG_PTR)ProcessId >> 2) & (PROCESS_PATH_CACHE_SIZE - 1);
+}
+
+static VOID CacheProcessPath(HANDLE ProcessId, LONGLONG Created, PCUNICODE_STRING Path) {
+    if (!Path || !Path->Buffer || !Path->Length || Path->Length % sizeof(WCHAR) ||
+        Path->Length >= MAX_PATH_LEN * sizeof(WCHAR)) {
+        return;
+    }
+
+    auto Copy = (PUNICODE_STRING)PyasAllocate(sizeof(UNICODE_STRING) + Path->Length + sizeof(WCHAR));
+    if (!Copy) return;
+
+    Copy->Buffer = (PWCHAR)(Copy + 1);
+    Copy->Length = Path->Length;
+    Copy->MaximumLength = Path->Length + sizeof(WCHAR);
+    RtlCopyMemory(Copy->Buffer, Path->Buffer, Path->Length);
+    Copy->Buffer[Copy->Length / sizeof(WCHAR)] = L'\0';
+
+    auto Entry = &ProcessPathCache[ProcessPathCacheIndex(ProcessId)];
+    KIRQL OldIrql;
+    KeAcquireSpinLock(&ProcessPathCacheLock, &OldIrql);
+    PUNICODE_STRING Previous = Entry->Path;
+    Entry->ProcessId = ProcessId;
+    Entry->ProcessCreateTime = Created;
+    Entry->Path = Copy;
+    KeReleaseSpinLock(&ProcessPathCacheLock, OldIrql);
+    PyasFree(Previous);
+}
+
+static NTSTATUS CopyCachedProcessPath(HANDLE ProcessId, LONGLONG Created, PUNICODE_STRING* Path) {
+    auto Entry = &ProcessPathCache[ProcessPathCacheIndex(ProcessId)];
+    KIRQL OldIrql;
+
+    KeAcquireSpinLock(&ProcessPathCacheLock, &OldIrql);
+    BOOLEAN Found = Entry->ProcessId == ProcessId && Entry->ProcessCreateTime == Created && Entry->Path;
+    USHORT Size = Found ? Entry->Path->MaximumLength : 0;
+    KeReleaseSpinLock(&ProcessPathCacheLock, OldIrql);
+    if (!Size) return STATUS_NOT_FOUND;
+
+    auto Copy = (PUNICODE_STRING)PyasAllocate(sizeof(UNICODE_STRING) + Size);
+    if (!Copy) return STATUS_INSUFFICIENT_RESOURCES;
+
+    KeAcquireSpinLock(&ProcessPathCacheLock, &OldIrql);
+    Found = Entry->ProcessId == ProcessId && Entry->ProcessCreateTime == Created &&
+        Entry->Path && Entry->Path->MaximumLength <= Size;
+    if (Found) {
+        Copy->Buffer = (PWCHAR)(Copy + 1);
+        Copy->Length = Entry->Path->Length;
+        Copy->MaximumLength = Size;
+        RtlCopyMemory(Copy->Buffer, Entry->Path->Buffer, Entry->Path->MaximumLength);
+    }
+    KeReleaseSpinLock(&ProcessPathCacheLock, OldIrql);
+
+    if (!Found) {
+        PyasFree(Copy);
+        return STATUS_NOT_FOUND;
+    }
+
+    *Path = Copy;
+    return STATUS_SUCCESS;
+}
+
 NTSTATUS GetProcessImageName(HANDLE ProcessId, PUNICODE_STRING* ImageName) {
-    if (KeGetCurrentIrql() != PASSIVE_LEVEL) return STATUS_UNSUCCESSFUL;
-    PEPROCESS Process = NULL;
+    if (!ImageName) return STATUS_INVALID_PARAMETER;
     *ImageName = NULL;
-    NTSTATUS status = PsLookupProcessByProcessId(ProcessId, &Process);
-    if (!NT_SUCCESS(status)) return status;
-    status = SeLocateProcessImageName(Process, ImageName);
+    if (!ProcessId || KeGetCurrentIrql() > APC_LEVEL) return STATUS_NOT_FOUND;
+
+    PEPROCESS Process = NULL;
+    NTSTATUS Status = PsLookupProcessByProcessId(ProcessId, &Process);
+    if (!NT_SUCCESS(Status)) return Status;
+
+    LONGLONG Created = PsGetProcessCreateTimeQuadPart(Process);
+    if (KeGetCurrentIrql() == PASSIVE_LEVEL) {
+        Status = SeLocateProcessImageName(Process, ImageName);
+        if (NT_SUCCESS(Status)) CacheProcessPath(ProcessId, Created, *ImageName);
+    }
+    else {
+        Status = CopyCachedProcessPath(ProcessId, Created, ImageName);
+    }
+
     ObDereferenceObject(Process);
-    return status;
+    return Status;
 }
 
 BOOLEAN IsProcessTrusted(HANDLE ProcessId) {
@@ -1360,13 +1464,19 @@ BOOLEAN IsProcessTrusted(HANDLE ProcessId) {
         KeReleaseSpinLock(&TrustCacheLock, OldIrql);
     }
 
-    if (KeGetCurrentIrql() != PASSIVE_LEVEL) {
+    PUNICODE_STRING imageFileName = NULL;
+    NTSTATUS status;
+    if (KeGetCurrentIrql() == PASSIVE_LEVEL) {
+        status = SeLocateProcessImageName(Process, &imageFileName);
+        if (NT_SUCCESS(status)) CacheProcessPath(ProcessId, createTime.QuadPart, imageFileName);
+    }
+    else {
+        status = CopyCachedProcessPath(ProcessId, createTime.QuadPart, &imageFileName);
+    }
+    if (!NT_SUCCESS(status) || !imageFileName) {
         ObDereferenceObject(Process);
         return FALSE;
     }
-
-    PUNICODE_STRING imageFileName = NULL;
-    NTSTATUS status = SeLocateProcessImageName(Process, &imageFileName);
     BOOLEAN isTrusted = FALSE;
 
     if (NT_SUCCESS(status) && imageFileName && imageFileName->Buffer) {
@@ -1432,7 +1542,9 @@ static BOOLEAN CheckRuleThreshold(PDYNAMIC_RULE Rule, HANDLE ProcessId) {
         if (Current->Process != NULL) {
             LARGE_INTEGER Diff;
             Diff.QuadPart = Now.QuadPart - Current->LastActivityTime.QuadPart;
-            if (Diff.QuadPart > (Rule->TimeWindow * 10000LL)) IsExpired = TRUE;
+            if (Current->Rule && Diff.QuadPart > (Current->Rule->TimeWindow * 10000LL)) {
+                IsExpired = TRUE;
+            }
         }
         if ((Current->Process == NULL || IsExpired) && !CandidateSlot) CandidateSlot = Current;
     }
@@ -1474,7 +1586,7 @@ static BOOLEAN RiskScoreMatches(PDYNAMIC_RULE Rule, ULONG RiskScore) {
 
 static BOOLEAN GetProcessPath(HANDLE ProcessId, PUNICODE_STRING* Path) {
     if (Path) *Path = NULL;
-    if (!Path || !ProcessId || KeGetCurrentIrql() != PASSIVE_LEVEL) return FALSE;
+    if (!Path || !ProcessId || KeGetCurrentIrql() > APC_LEVEL) return FALSE;
     return NT_SUCCESS(GetProcessImageName(ProcessId, Path)) && *Path && (*Path)->Buffer;
 }
 
@@ -1944,6 +2056,7 @@ BOOLEAN EvaluateFileRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Op
     GetProcessImageName(ProcessId, &InitiatorPath);
 
     BOOLEAN Blocked = FALSE;
+    ULONG SelectedPriority = 0;
     KeEnterCriticalRegion();
     ExAcquireResourceSharedLite(&RuleLock, TRUE);
 
@@ -1956,11 +2069,12 @@ BOOLEAN EvaluateFileRule(HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Op
             if (Match && !EvaluateNodeConflict(Rule->Target, Rule->TargetExclude, TargetPath)) Match = FALSE;
             if (Match && Rule->Extensions && !MatchExtensionList(Rule->Extensions, TargetPath)) Match = FALSE;
 
-            if (Match && CheckRuleThreshold(Rule, ProcessId)) {
+            if (Match && (!Blocked || Rule->Priority > SelectedPriority) &&
+                CheckRuleThreshold(Rule, ProcessId)) {
                 *OutCode = Rule->Code;
                 *OutKill = Rule->Kill;
+                SelectedPriority = Rule->Priority;
                 Blocked = TRUE;
-                break;
             }
         }
         Rule = Rule->Next;
@@ -1981,6 +2095,7 @@ BOOLEAN EvaluateRegistryRule(HANDLE ProcessId, PCUNICODE_STRING KeyName, ULONG O
     GetProcessImageName(ProcessId, &InitiatorPath);
 
     BOOLEAN Blocked = FALSE;
+    ULONG SelectedPriority = 0;
     KeEnterCriticalRegion();
     ExAcquireResourceSharedLite(&RuleLock, TRUE);
 
@@ -1992,11 +2107,12 @@ BOOLEAN EvaluateRegistryRule(HANDLE ProcessId, PCUNICODE_STRING KeyName, ULONG O
             if (!EvaluateNodeConflict(Rule->Initiator, Rule->InitiatorExclude, InitiatorPath)) Match = FALSE;
             if (Match && !EvaluateNodeConflict(Rule->Target, Rule->TargetExclude, KeyName)) Match = FALSE;
 
-            if (Match && CheckRuleThreshold(Rule, ProcessId)) {
+            if (Match && (!Blocked || Rule->Priority > SelectedPriority) &&
+                CheckRuleThreshold(Rule, ProcessId)) {
                 *OutCode = Rule->Code;
                 *OutKill = Rule->Kill;
+                SelectedPriority = Rule->Priority;
                 Blocked = TRUE;
-                break;
             }
         }
         Rule = Rule->Next;
@@ -2017,6 +2133,7 @@ BOOLEAN EvaluateDeviceRule(HANDLE ProcessId, PULONG OutCode, PBOOLEAN OutKill) {
     GetProcessImageName(ProcessId, &InitiatorPath);
 
     BOOLEAN Blocked = FALSE;
+    ULONG SelectedPriority = 0;
     KeEnterCriticalRegion();
     ExAcquireResourceSharedLite(&RuleLock, TRUE);
 
@@ -2027,11 +2144,12 @@ BOOLEAN EvaluateDeviceRule(HANDLE ProcessId, PULONG OutCode, PBOOLEAN OutKill) {
 
             if (!EvaluateNodeConflict(Rule->Initiator, Rule->InitiatorExclude, InitiatorPath)) Match = FALSE;
 
-            if (Match && CheckRuleThreshold(Rule, ProcessId)) {
+            if (Match && (!Blocked || Rule->Priority > SelectedPriority) &&
+                CheckRuleThreshold(Rule, ProcessId)) {
                 *OutCode = Rule->Code;
                 *OutKill = Rule->Kill;
+                SelectedPriority = Rule->Priority;
                 Blocked = TRUE;
-                break;
             }
         }
         Rule = Rule->Next;

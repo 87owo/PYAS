@@ -16,12 +16,17 @@ FLT_PREOP_CALLBACK_STATUS ProtectBoot_PreDeviceControl(PFLT_CALLBACK_DATA Data, 
 
     ULONG IoControlCode = Data->Iopb->Parameters.DeviceIoControl.Common.IoControlCode;
 
-    if (IoControlCode == IOCTL_DISK_SET_DRIVE_LAYOUT_EX ||
+    if (IoControlCode == IOCTL_DISK_SET_DRIVE_LAYOUT ||
+        IoControlCode == IOCTL_DISK_SET_DRIVE_LAYOUT_EX ||
+        IoControlCode == IOCTL_DISK_DELETE_DRIVE_LAYOUT ||
+        IoControlCode == IOCTL_DISK_CREATE_DISK ||
+        IoControlCode == IOCTL_DISK_SET_PARTITION_INFO ||
+        IoControlCode == IOCTL_DISK_SET_PARTITION_INFO_EX ||
         IoControlCode == IOCTL_SCSI_PASS_THROUGH_DIRECT ||
         IoControlCode == IOCTL_DISK_FORMAT_TRACKS ||
         IoControlCode == IOCTL_DISK_FORMAT_TRACKS_EX) {
 
-        HANDLE Pid = PsGetCurrentProcessId();
+        HANDLE Pid = ULongToHandle(FltGetRequestorProcessId(Data));
         ULONG RuleCode = 0;
         BOOLEAN Kill = FALSE;
 
@@ -30,6 +35,7 @@ FLT_PREOP_CALLBACK_STATUS ProtectBoot_PreDeviceControl(PFLT_CALLBACK_DATA Data, 
             SendMessageToUser(RuleCode, (ULONG)(ULONG_PTR)Pid, MsgStr.Buffer, MsgStr.Length);
             QueueRuleProcessTermination(Pid, Kill);
             Data->IoStatus.Status = STATUS_ACCESS_DENIED;
+            Data->IoStatus.Information = 0;
             return FLT_PREOP_COMPLETE;
         }
     }

@@ -241,7 +241,7 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
         if pending["report"]:
             self.write_log(
                 "INFO" if success else "WARN",
-                "File Lock Succeeded" if success else "File Lock Failed",
+                "File Lock",
                 source=file_path, detail=str(error) if error is not None else None, success=success,
             )
 

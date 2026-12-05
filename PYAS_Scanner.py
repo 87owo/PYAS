@@ -424,7 +424,7 @@ class ScannerMixin(CloudQueueMixin):
                 )
                 self.ui_queue.put(js_cmd)
 
-            self.write_log("INFO", "Scan Completed", detail=log_detail)
+            self.write_log("INFO", "Scan Summary", detail=log_detail)
 
     def stop_scan(self):
         with self.lock_virus:

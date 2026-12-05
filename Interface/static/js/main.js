@@ -5,7 +5,7 @@
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    const { dict, langMap } = window.AppI18n;
+    const { dict, langMap, logActionAliases } = window.AppI18n;
 
     const appState = {
         lang: "english_switch",
@@ -109,7 +109,11 @@ document.addEventListener('DOMContentLoaded', () => {
     window.visualViewport?.addEventListener('resize', positionCustomSelect);
     window.visualViewport?.addEventListener('scroll', positionCustomSelect);
 
-    const getMsg = (key) => (dict[appState.lang] || dict["english_switch"])[key] || key;
+    const getMsg = (key) => {
+        const messages = dict[appState.lang] || dict["english_switch"];
+        const labelKey = logActionAliases.get(key) || key;
+        return Object.prototype.hasOwnProperty.call(messages, labelKey) ? messages[labelKey] : key;
+    };
 
     let startupOverlayClosed = false;
     const closeStartupOverlay = () => {

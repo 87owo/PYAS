@@ -158,7 +158,7 @@ class SystemMixin:
                     if f.read(512) != mbr_value:
                         f.seek(0)
                         f.write(mbr_value)
-                        self.write_log("INFO", "MBR Repaired", source=drive_path, operate=True)
+                        self.write_log("INFO", "MBR Repair", source=drive_path, operate=True)
 
             except Exception:
                 log_exception("PYAS_System.SystemMixin.repair_system_mbr:120")

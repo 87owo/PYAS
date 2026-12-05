@@ -32,7 +32,6 @@ if __name__ == "__main__" and _onefile_parent_guard["status"] != "not_applicable
         "Onefile parent window mitigation: %s", _onefile_parent_guard,
     )
 
-import msvcrt
 import winreg
 import pystray
 from PYAS_Tray import RetryingTrayIcon
@@ -88,6 +87,8 @@ PYAS_MESSAGE_QUIT = 4
 PYAS_MESSAGE_DRIVER_UNLOAD = 5
 PYAS_MESSAGE_DRIVER_UNINSTALL = 6
 PYAS_MAINTENANCE_MESSAGE = 0x8000 + 0x501
+PYAS_SHOW_MESSAGE = 0x8000 + 0x502
+MSGFLT_ALLOW = 1
 MSGFLT_REMOVE = 2
 MSGFLT_DISALLOW = 2
 PYAS_MAINTENANCE_COMMANDS = frozenset(
@@ -176,6 +177,15 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 log_exception("MainMixin.send_maintenance_message")
                 return False
 
+        if message_id == PYAS_MESSAGE_SHOW:
+            try:
+                return bool(self.user32.SendMessageTimeoutW(
+                    hwnd, PYAS_SHOW_MESSAGE, 0, None, PYAS_SEND_MESSAGE_FLAGS, timeout, None
+                ))
+            except Exception:
+                log_exception("MainMixin.send_show_message")
+                return False
+
         cds = COPYDATASTRUCT()
         cds.dwData = message_id
         buffer = None
@@ -190,11 +200,11 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             cds.lpData = None
 
         try:
-            return bool(
-                self.user32.SendMessageTimeoutW(
-                    hwnd, WM_COPYDATA, 0, ctypes.byref(cds), PYAS_SEND_MESSAGE_FLAGS, timeout, None
-                )
-            )
+            handled = ctypes.c_size_t()
+            return bool(self.user32.SendMessageTimeoutW(
+                hwnd, WM_COPYDATA, 0, ctypes.byref(cds), PYAS_SEND_MESSAGE_FLAGS, timeout,
+                ctypes.byref(handled),
+            )) and bool(handled.value)
         except Exception:
             log_exception("PYAS._MainMixin.send_existing_window_message:96")
             return False
@@ -643,7 +653,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             if hasattr(self, "virus_lock"):
                 for file_path, (fd, lock_size) in list(self.virus_lock.items()):
                     try:
-                        msvcrt.locking(fd, msvcrt.LK_UNLCK, lock_size)
+                        self._unlock_file_range(fd, lock_size)
                     except Exception:
                         log_exception("PYAS._MainMixin.close:388")
                         pass
@@ -1198,6 +1208,7 @@ class WindowHook:
             self.hwnd = hwnd
 
             self.maintenance_channel_ready = False
+            self.scan_channel_ready = False
 
             try:
                 self.user32.ChangeWindowMessageFilterEx.argtypes = [
@@ -1221,7 +1232,12 @@ class WindowHook:
                     raise OSError("Maintenance message remains allowed by a wider filter")
 
                 self.maintenance_channel_ready = True
-                self.user32.ChangeWindowMessageFilterEx(hwnd, self.WM_COPYDATA, 1, None)
+                self.user32.ChangeWindowMessageFilterEx(hwnd, PYAS_SHOW_MESSAGE, MSGFLT_ALLOW, None)
+                self.user32.ChangeWindowMessageFilter(self.WM_COPYDATA, MSGFLT_REMOVE)
+                filter_info[1] = 0
+                self.scan_channel_ready = bool(self.user32.ChangeWindowMessageFilterEx(
+                    hwnd, self.WM_COPYDATA, MSGFLT_DISALLOW, ctypes.byref(filter_info)
+                )) and filter_info[1] != 3
             except Exception:
                 log_exception("PYAS.WindowHook.hook:732")
                 pass
@@ -1262,6 +1278,11 @@ class WindowHook:
             ).start()
             return 1
 
+        if msg == PYAS_SHOW_MESSAGE:
+            if self.api_ref:
+                threading.Thread(target=self.api_ref.restore_from_tray, daemon=True).start()
+            return 1
+
         if msg == self.WM_COPYDATA:
             try:
                 if not lparam:
@@ -1273,7 +1294,8 @@ class WindowHook:
                     return 0
 
                 if cds.dwData == PYAS_MESSAGE_SCAN and (
-                    not cds.lpData or not 0 < cds.cbData <= 131072
+                    not getattr(self, "scan_channel_ready", False)
+                    or not cds.lpData or not 0 < cds.cbData <= 131072
                 ):
                     return 0
 

@@ -593,7 +593,9 @@ class ScannerMixin(CloudQueueMixin):
                 )
 
                 if proc_key == target_key:
-                    self.kill_process(proc["pid"], expected_path=file_path)
+                    self._kill_process(
+                        proc["pid"], expected_path=file_path, created=proc.get("created")
+                    )
 
             try:
                 os.chmod(file_path, stat.S_IWRITE)
@@ -674,7 +676,7 @@ class ScannerMixin(CloudQueueMixin):
 
                     if path_key in proc_map:
                         for pid in proc_map[path_key]:
-                            self.kill_process(pid, expected_path=path)
+                            self._kill_process(pid, expected_path=path)
 
                     try:
                         os.chmod(path, stat.S_IWRITE)

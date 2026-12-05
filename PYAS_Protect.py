@@ -12,6 +12,7 @@ import ctypes.wintypes
 from PYAS_Popup import build_popup_rule, normalized_path, popup_rule_matches
 from PYAS_WinAPI import (
     FILE_NOTIFY_INFORMATION,
+    INVALID_HANDLE_VALUE,
     LUID,
     MEMORY_BASIC_INFORMATION,
     POINT,
@@ -190,16 +191,21 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
         fd = None
 
         try:
-            fd = os.open(file_path, os.O_RDWR | os.O_BINARY)
+            handle = self.kernel32.CreateFileW(file_path, 0xC0000000, 3, None, 3, 0x80, None)
+            if handle in (None, INVALID_HANDLE_VALUE):
+                raise ctypes.WinError(ctypes.get_last_error())
 
             try:
-                size = os.path.getsize(file_path)
+                fd = msvcrt.open_osfhandle(handle, os.O_RDWR | os.O_BINARY)
             except Exception:
-                log_exception("PYAS_Protect.ProtectMixin._try_lock_file:95")
-                size = 1
+                self.kernel32.CloseHandle(handle)
+                raise
 
-            lock_size = size if size > 0 else 1
-            msvcrt.locking(fd, msvcrt.LK_NBRLCK, lock_size)
+            lock_size = max(1, os.fstat(fd).st_size)
+            low, high = lock_size & 0xFFFFFFFF, lock_size >> 32
+            if not self.kernel32.LockFile(handle, 0, 0, low, high):
+                raise ctypes.WinError(ctypes.get_last_error())
+
             self.virus_lock[file_path] = (fd, lock_size)
             return True, None
         except Exception as e:
@@ -214,8 +220,17 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
 
             return False, e
 
-    def _queue_file_lock(self, file_path):
-        self._schedule_file_task("lock", file_path, self._retry_file_lock, FILE_LOCK_RETRY_SECONDS)
+    def _unlock_file_range(self, fd, lock_size):
+        handle = msvcrt.get_osfhandle(fd)
+        low, high = lock_size & 0xFFFFFFFF, lock_size >> 32
+        if not self.kernel32.UnlockFile(handle, 0, 0, low, high):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def _queue_file_lock(self, file_path, error):
+        if getattr(error, "winerror", None) not in (32, 33):
+            return False
+
+        return self._schedule_file_task("lock", file_path, self._retry_file_lock, FILE_LOCK_RETRY_SECONDS)
 
     def _retry_file_lock(self, file_path):
         if not os.path.isfile(file_path):
@@ -225,10 +240,10 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
             if file_path in self.virus_lock:
                 return
 
-            success, _ = self._try_lock_file(file_path)
+            success, error = self._try_lock_file(file_path)
 
-        if not success:
-            self._queue_file_lock(file_path)
+            if not success and not self._queue_file_lock(file_path, error):
+                self.write_log("WARN", "File Lock Failed", source=file_path, detail=str(error), success=False)
 
     def lock_file(self, target_path, lock, quiet=False):
         if lock:
@@ -257,11 +272,13 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                         failed_locks.append((file_path, error))
 
             for file_path, error in failed_locks:
-                self._queue_file_lock(file_path)
+                deferred = self._queue_file_lock(file_path, error)
 
                 if not quiet:
                     self.write_log(
-                        "INFO", "File Lock Deferred", source=file_path, detail=str(error)
+                        "INFO" if deferred else "WARN",
+                        "File Lock Deferred" if deferred else "File Lock Failed",
+                        source=file_path, detail=str(error), success=False,
                     )
 
             return not failed_locks
@@ -283,7 +300,7 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                 fd, lock_size = self.virus_lock[file_path]
 
                 try:
-                    msvcrt.locking(fd, msvcrt.LK_UNLCK, lock_size)
+                    self._unlock_file_range(fd, lock_size)
                 except Exception as e:
                     log_exception("PYAS_Protect.ProtectMixin.lock_file:170")
 

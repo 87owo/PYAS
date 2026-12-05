@@ -29,8 +29,8 @@ class ProcessMixin:
 
         return path
 
-    def get_exe_info(self, pid):
-        name, file_path = None, None
+    def get_exe_info(self, pid, include_identity=False):
+        name, file_path, created = None, None, None
         h = self.kernel32.OpenProcess(0x1000, False, pid)
 
         if h:
@@ -50,10 +50,19 @@ class ProcessMixin:
                     if file_path:
                         name = os.path.basename(file_path)
 
+                if include_identity:
+                    created = self._process_created(h)
             finally:
                 self.kernel32.CloseHandle(h)
 
-        return name, file_path
+        return (name, file_path, created) if include_identity else (name, file_path)
+
+    def _process_created(self, handle):
+        times = [ctypes.wintypes.FILETIME() for _ in range(4)]
+        if not self.kernel32.GetProcessTimes(handle, *(ctypes.byref(value) for value in times)):
+            return None
+
+        return str((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime)
 
     def get_process_file(self, h_process):
         buf = ctypes.create_unicode_buffer(1024)
@@ -196,10 +205,10 @@ class ProcessMixin:
         result = []
 
         for pid, exe_name in self._enum_processes():
-            name, file_path = None, None
+            name, file_path, created = None, None, None
 
             if pid > 4:
-                name, file_path = self.get_exe_info(pid)
+                name, file_path, created = self.get_exe_info(pid, include_identity=True)
 
             if not name:
                 try:
@@ -208,19 +217,32 @@ class ProcessMixin:
                     log_exception("PYAS_Process.ProcessMixin.get_process_list:140")
                     name = "Unknown"
 
-            result.append({"pid": pid, "name": name, "path": file_path or "None"})
+            result.append({"pid": pid, "name": name, "path": file_path or "None", "created": created})
 
         return result
 
     def get_process_list_pids(self):
         return {pid for pid, _ in self._enum_processes()}
 
-    def kill_process(self, pid, expected_path=None):
+    def kill_process(self, pid, created=None):
+        if type(pid) is not int or not 4 < pid <= 0xFFFFFFFF:
+            return False
+        if not isinstance(created, str) or not created.isascii() or not created.isdecimal():
+            return False
+        if len(created) > 20:
+            return False
+
+        return self._kill_process(pid, created=created)
+
+    def _kill_process(self, pid, expected_path=None, created=None):
         try:
             h = self.kernel32.OpenProcess(PYAS_PROCESS_TERMINATE_ACCESS, False, pid)
 
             if h:
                 try:
+                    if created is not None and self._process_created(h) != created:
+                        return False
+
                     return self._terminate_process_handle(h, pid=pid, expected_path=expected_path)
                 finally:
                     self.kernel32.CloseHandle(h)
@@ -286,10 +308,10 @@ class ProcessMixin:
         exist_process = self.get_process_list_pids()
 
         for pid in exist_process:
-            name, file_path = "Unknown", ""
+            name, file_path, created = "Unknown", "", None
 
             if pid > 4:
-                name, file_path = self.get_exe_info(pid)
+                name, file_path, created = self.get_exe_info(pid, include_identity=True)
             else:
                 name = "System"
 
@@ -319,6 +341,7 @@ class ProcessMixin:
                         "pid": pid,
                         "name": name,
                         "path": file_path or "None",
+                        "created": created,
                         "down": int(down_speed),
                         "up": int(up_speed),
                         "conn": count,

@@ -575,6 +575,15 @@ class WindowsMixin:
             ctypes.c_size_t,
             ctypes.POINTER(ctypes.c_size_t),
         ]
+        self.kernel32.GetProcessTimes.argtypes = (
+            [ctypes.wintypes.HANDLE] + [ctypes.POINTER(ctypes.wintypes.FILETIME)] * 4
+        )
+        self.kernel32.GetProcessTimes.restype = ctypes.wintypes.BOOL
+        self.kernel32.LockFile.argtypes = [ctypes.wintypes.HANDLE] + [ctypes.wintypes.DWORD] * 4
+        self.kernel32.LockFile.restype = ctypes.wintypes.BOOL
+        self.kernel32.UnlockFile.argtypes = self.kernel32.LockFile.argtypes
+        self.kernel32.UnlockFile.restype = ctypes.wintypes.BOOL
+
         self.kernel32.QueryFullProcessImageNameW.restype = ctypes.wintypes.BOOL
         self.kernel32.QueryFullProcessImageNameW.argtypes = [
             ctypes.wintypes.HANDLE,

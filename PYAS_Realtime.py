@@ -48,16 +48,12 @@ class RealtimeMixin:
                         with self.lock_config:
                             should_suspend = self.pyas_config.get("suspend_switch", True)
 
-                        if should_suspend:
-                            self.ntdll.NtSuspendProcess(h)
-
-                            with self.lock_proc:
-                                self.suspended_procs.add(h)
+                        suspended = should_suspend and self._suspend_for_scan(h)
 
                         try:
                             observe_future(
                                 self.proc_pool.submit(
-                                    self.handle_new_process, pid, h, should_suspend
+                                    self.handle_new_process, pid, h, suspended
                                 ),
                                 "RealtimeMixin.handle_new_process",
                             )
@@ -65,7 +61,7 @@ class RealtimeMixin:
                         except Exception:
                             log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread:39")
 
-                            if should_suspend:
+                            if suspended:
                                 self.ntdll.NtResumeProcess(h)
 
                                 with self.lock_proc:
@@ -75,6 +71,16 @@ class RealtimeMixin:
             except Exception as e:
                 log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread:46")
                 self.write_log("WARN", "protect_proc_thread", detail=str(e), success=False)
+
+    def _suspend_for_scan(self, handle):
+        status = self.ntdll.NtSuspendProcess(handle)
+        if status & 0x80000000:
+            return False
+
+        with self.lock_proc:
+            self.suspended_procs.add(handle)
+
+        return True
 
     def handle_new_process(self, pid, h=None, suspended=None):
         if suspended is None:
@@ -88,13 +94,7 @@ class RealtimeMixin:
                 return
 
             if suspended:
-                self.ntdll.NtSuspendProcess(h)
-
-                with self.lock_proc:
-                    if not hasattr(self, "suspended_procs"):
-                        self.suspended_procs = set()
-
-                    self.suspended_procs.add(h)
+                suspended = self._suspend_for_scan(h)
 
         try:
             cmdline = self.get_process_cmdline(h)

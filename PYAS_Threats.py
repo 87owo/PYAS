@@ -195,16 +195,47 @@ class ThreatMixin:
 
         return False
 
-    def extract_list_items(self, paths, dest_dir):
-        if not dest_dir or not os.path.exists(dest_dir):
+    def _listed_extract_sources(self, list_key, paths):
+        with self.lock_config:
+            entries = list(self.pyas_config.get(list_key, []))
+
+        allowed = {}
+        for entry in entries:
+            value = entry.get("file") if isinstance(entry, dict) else entry
+            if isinstance(value, str):
+                path = self.norm_path(value, must_exist=False)
+                if path:
+                    allowed[os.path.normcase(path)] = path
+
+        sources = {}
+        for value in paths:
+            if isinstance(value, str):
+                path = self.norm_path(value, must_exist=False)
+                if path and os.path.normcase(path) in allowed:
+                    sources[os.path.normcase(path)] = allowed[os.path.normcase(path)]
+
+        return list(sources.values())
+
+    def extract_list_items(self, list_key, paths):
+        if list_key not in ("white_list", "quarantine") or not isinstance(paths, (list, tuple)):
             return False
 
+        sources = self._listed_extract_sources(list_key, paths)
+        if not sources:
+            return False
+
+        selected = self.select_folder()
+        if not selected or not os.path.isdir(selected[0]):
+            return False
+
+        dest_dir = os.path.realpath(selected[0])
+        still_listed = set(self._listed_extract_sources(list_key, sources))
         extracted_count = 0
 
-        for raw_path in paths:
-            src = self.norm_path(raw_path, must_exist=True)
-
-            if not src:
+        for src in sources:
+            if src not in still_listed or not os.path.exists(src):
+                continue
+            if self._is_reparse_point(src) or not self.path_equal(src, os.path.realpath(src)):
                 continue
 
             base_name = os.path.basename(src)
@@ -235,9 +266,20 @@ class ThreatMixin:
 
             try:
                 if os.path.isdir(src):
-                    shutil.copytree(src, target_path)
+                    src_root = os.path.normcase(os.path.realpath(src))
+                    dest_root = os.path.normcase(dest_dir)
+                    if dest_root == src_root or dest_root.startswith(src_root.rstrip(os.sep) + os.sep):
+                        continue
+                    shutil.copytree(
+                        src, target_path,
+                        ignore=lambda directory, names: [
+                            name for name in names if self._is_reparse_point(os.path.join(directory, name))
+                        ],
+                    )
                 else:
-                    shutil.copy2(src, target_path)
+                    with open(src, "rb") as source, open(target_path, "xb") as target:
+                        shutil.copyfileobj(source, target)
+                    shutil.copystat(src, target_path)
 
                 extracted_count += 1
                 self.write_log("INFO", "File Extract", source=src, target=target_path, operate=True)

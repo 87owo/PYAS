@@ -1,4 +1,5 @@
 from PYAS_Diagnostics import log_exception, report_log_path
+from PYAS_WindowsPaths import known_folder, machine_data_directory, user_temp_directory, windows_directory
 import os
 import sys
 import time
@@ -22,18 +23,16 @@ class RuntimeMixin:
         self.path_pyas = os.path.dirname(self.file_pyas)
         self.pid_pyas = int(os.getpid())
 
-        self.path_appdata = os.environ.get("APPDATA")
-        self.path_localappdata = os.environ.get("LOCALAPPDATA") or self.path_appdata
-        self.path_name = os.environ.get("USERNAME")
-        self.path_temp = os.environ.get(
-            "TEMP", f"C:\\Users\\{self.path_name}\\AppData\\Local\\Temp"
-        )
-        self.path_config = os.environ.get("ALLUSERSPROFILE", "C:\\ProgramData")
-        self.path_system = os.environ.get("SYSTEMROOT", "C:\\Windows")
-        self.path_user = os.environ.get("USERPROFILE", f"C:\\Users\\{self.path_name}")
-
+        self.path_appdata = known_folder("roaming")
+        self.path_localappdata = known_folder("local")
+        self.path_user = known_folder("profile")
+        self.path_name = os.path.basename(self.path_user)
+        self.path_temp = user_temp_directory()
+        self.path_system = windows_directory()
         self.path_systemp = os.path.join(self.path_system, "Temp")
+        self.path_config = str(machine_data_directory().parent)
         self.file_config = os.path.join(self.path_config, "PYAS", "Config.json")
+        self._validate_machine_config = True
         self.file_log = report_log_path()
         self.path_webview = os.path.join(
             self.path_localappdata or self.path_temp, "PYAS", "WebView2"

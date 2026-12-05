@@ -1,11 +1,11 @@
 from PYAS_Diagnostics import log_exception
+from PYAS_WindowsPaths import find_windows_tool, windows_directory
 import os
 import re
 import io
 import csv
 import json
 import time
-import shutil
 import threading
 import sys
 import pefile
@@ -16,6 +16,7 @@ import subprocess
 import ctypes
 import ctypes.wintypes
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote
 from PYAS_WinAPI import (
     COPYDATASTRUCT,
     ERROR_LOCK_VIOLATION,
@@ -87,28 +88,7 @@ from PYAS_Threats import ThreatMixin
 
 class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin):
     def _find_windows_tool(self, *names):
-        windows_dir = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
-        search_dirs = [
-            os.path.join(windows_dir, "Sysnative"),
-            os.path.join(windows_dir, "System32"),
-            windows_dir,
-        ]
-
-        for name in names:
-            executable_name = name if name.lower().endswith(".exe") else name + ".exe"
-
-            for directory in search_dirs:
-                candidate = os.path.join(directory, executable_name)
-
-                if os.path.isfile(candidate):
-                    return candidate
-
-            candidate = shutil.which(name)
-
-            if candidate:
-                return candidate
-
-        return None
+        return find_windows_tool(*names)
 
     def _run_windows_tool(self, tool_names, arguments, **kwargs):
         executable = self._find_windows_tool(*tool_names)
@@ -116,7 +96,19 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin):
         if not executable:
             return None
 
-        options = {"creationflags": 0x08000000}
+        system = windows_directory(system=True)
+        windows = windows_directory()
+        environment = os.environ.copy()
+        environment.update({
+            "SystemRoot": windows,
+            "WINDIR": windows,
+            "PATH": os.pathsep.join((system, windows)),
+            "PSModulePath": os.pathsep.join((
+                os.path.join(os.path.dirname(executable), "Modules"),
+                os.path.join(system, "WindowsPowerShell", "v1.0", "Modules"),
+            )),
+        })
+        options = {"creationflags": 0x08000000, "cwd": system, "env": environment}
         options.update(kwargs)
 
         try:
@@ -406,8 +398,12 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin):
                 headers={"Accept": "application/vnd.github+json", "User-Agent": "PYAS"},
                 timeout=10,
             ).json()
-            latest = str(j.get("tag_name") or j.get("name") or "").strip()
-            page = j.get("html_url") or "https://github.com/87owo/PYAS/releases"
+            tag = j.get("tag_name")
+            latest = str(tag or j.get("name") or "").strip()
+            page = "https://github.com/87owo/PYAS/releases"
+
+            if isinstance(tag, str) and tag and tag not in (".", ".."):
+                page = f"{page}/tag/{quote(tag, safe='')}"
 
             if latest:
                 if not self.compare_versions(current, latest) and current != latest:

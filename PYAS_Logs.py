@@ -17,7 +17,7 @@ class LogMixin:
         with self.lock_logs:
             pending_logs = list(self.logs_data)
 
-            if os.path.exists(self.file_log):
+            if self.file_log and os.path.exists(self.file_log):
                 try:
                     with open(self.file_log, "r", encoding="utf-8") as f:
                         loaded_logs = json.load(f)
@@ -89,6 +89,8 @@ class LogMixin:
                 self.logs_data = [log for log in self.logs_data if log["id"] not in log_ids]
 
             try:
+                if not self.file_log:
+                    return False
                 if not self.logs_data:
                     if os.path.exists(self.file_log):
                         os.remove(self.file_log)
@@ -133,6 +135,8 @@ class LogMixin:
         with self.lock_logs:
             if not getattr(self, "logs_dirty", False):
                 return True
+            if not self.file_log:
+                return False
 
             try:
                 atomic_write_json(self.file_log, self.logs_data)

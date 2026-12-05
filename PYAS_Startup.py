@@ -9,6 +9,8 @@ import sys
 import tempfile
 import threading
 import uuid
+from urllib.parse import urlsplit
+from PYAS_WindowsPaths import existing_directory_in_profile, user_temp_directory
 from PYAS_Diagnostics import configure_report_logging
 
 
@@ -64,9 +66,44 @@ def bootstrap_startup():
     return log_path
 
 
+def configure_webview_environment():
+    for name in tuple(os.environ):
+        if name.upper().startswith("WEBVIEW2_"):
+            del os.environ[name]
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--proxy-bypass-list=localhost;127.0.0.1"
+
+
+def is_web_url(url):
+    if not isinstance(url, str) or not url or not url.lower().startswith(("http://", "https://")):
+        return False
+    if any(ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in url):
+        return False
+    try:
+        parsed = urlsplit(url)
+        return bool(parsed.hostname and parsed.username is None and parsed.password is None)
+    except ValueError:
+        return False
+
+
+def select_webview_profile(default_path):
+    candidate = os.environ.get("PYAS_WEBVIEW_PROFILE", "")
+    if os.environ.get("PYAS_WEBVIEW_RECOVERY") == "1":
+        for base in (default_path, webview_fallback_profile()):
+            expected_prefix = base + "-Recovery-"
+            if candidate.startswith(expected_prefix):
+                suffix = candidate[len(expected_prefix):]
+                if len(suffix) == 32 and all(character in "0123456789abcdef" for character in suffix):
+                    return candidate
+    return existing_directory_in_profile(candidate) or default_path
+
+
+def webview_fallback_profile():
+    return os.path.join(user_temp_directory(), "PYAS", "WebView2")
+
+
 def prepare_webview_profile(preferred_path):
     logger = logging.getLogger("PYAS.Startup")
-    candidates = [preferred_path, os.path.join(tempfile.gettempdir(), "PYAS", "WebView2")]
+    candidates = [preferred_path, webview_fallback_profile()]
 
     for path in dict.fromkeys(candidates):
         try:

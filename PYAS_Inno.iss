@@ -1,6 +1,6 @@
 #define AppId "{{a7d7bac3-93b8-4630-8308-c7a56bf7fdf4}"
 #define AppName "PYAS"
-#define AppVersion "3.7.5.0"
+#define AppVersion "3.7.6.0"
 #define AppPublisher "PYAS Security"
 #define AppURL "https://github.com/87owo/PYAS"
 #define AppExeName "PYAS.exe"
@@ -54,6 +54,7 @@ Name: "hindi"; MessagesFile: "SetupResources\Hindi.isl"
 Name: "arabic"; MessagesFile: "SetupResources\Arabic.isl"
 Name: "russian"; MessagesFile: "SetupResources\Russian.isl"
 Name: "slovenian"; MessagesFile: "SetupResources\Slovenian.isl"
+Name: "german"; MessagesFile: "SetupResources\German.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -90,28 +91,37 @@ Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(
 english.InstallingVCRuntime=Installing Microsoft Visual C++ Runtime...
 chinesesimplified.InstallingVCRuntime=正在安装 Microsoft Visual C++ 运行库...
 chinesetraditional.InstallingVCRuntime=正在安裝 Microsoft Visual C++ 執行庫...
+german.InstallingVCRuntime=Microsoft Visual C++-Laufzeit wird installiert...
 english.InstallingWebView2Runtime=Installing Microsoft Edge WebView2 Runtime...
 chinesesimplified.InstallingWebView2Runtime=正在安装 Microsoft Edge WebView2 Runtime...
 chinesetraditional.InstallingWebView2Runtime=正在安裝 Microsoft Edge WebView2 Runtime...
+german.InstallingWebView2Runtime=Microsoft Edge WebView2-Laufzeit wird installiert...
 english.Dependencies=Dependencies:
 chinesesimplified.Dependencies=运行环境:
 chinesetraditional.Dependencies=執行環境:
+german.Dependencies=Abhängigkeiten:
 english.InstallWebView2=Install Microsoft Edge WebView2 Runtime
 chinesesimplified.InstallWebView2=安装 Microsoft Edge WebView2 运行环境
 chinesetraditional.InstallWebView2=安裝 Microsoft Edge WebView2 執行環境
+german.InstallWebView2=Microsoft Edge WebView2-Laufzeit installieren
 english.InstallVCRedist=Install Microsoft Visual C++ Runtime
 chinesesimplified.InstallVCRedist=安装 Microsoft Visual C++ 运行库
 chinesetraditional.InstallVCRedist=安裝 Microsoft Visual C++ 執行庫
+german.InstallVCRedist=Microsoft Visual C++-Laufzeit installieren
 english.LegacyVersionDetected=An older version of PYAS was detected. Please uninstall it manually before installing.
 english.QuitFailed=PYAS is still running or did not respond to the exit request. Exit PYAS from its tray menu, then retry Setup.
 chinesesimplified.QuitFailed=PYAS 仍在运行或未响应退出请求。请从托盘菜单退出 PYAS，然后重试安装。
 chinesetraditional.QuitFailed=PYAS 仍在運作或未回應退出請求。請從系統匣選單退出 PYAS，再重試安裝。
+german.QuitFailed=PYAS wird noch ausgeführt oder hat auf die Aufforderung zum Beenden nicht reagiert. Beenden Sie PYAS über das Menü im Infobereich und versuchen Sie es erneut.
 english.DependencyInstallFailed=Required Microsoft runtime installation failed. Setup cannot continue.
+german.DependencyInstallFailed=Die erforderliche Microsoft-Laufzeit konnte nicht installiert werden. Das Setup kann nicht fortgesetzt werden.
 english.WebView2InstallFailed=Microsoft Edge WebView2 Runtime could not be detected. Check your connection or install the Evergreen Runtime manually, then retry Setup.%n%nDetails: %1
 chinesesimplified.WebView2InstallFailed=无法检测到 Microsoft Edge WebView2 运行环境。请检查网络或手动安装 Evergreen 运行环境，然后重试安装。%n%n详细信息：%1
 chinesetraditional.WebView2InstallFailed=無法偵測到 Microsoft Edge WebView2 執行環境。請檢查網路或手動安裝 Evergreen 執行環境，再重試安裝。%n%n詳細資訊：%1
+german.WebView2InstallFailed=Die Microsoft Edge WebView2-Laufzeit wurde nicht gefunden. Prüfen Sie Ihre Internetverbindung oder installieren Sie die Evergreen-Laufzeit manuell. Starten Sie anschließend das Setup erneut.%n%nDetails: %1
 chinesesimplified.LegacyVersionDetected=检测到存在旧版 PYAS。请先手动卸载旧版后，再运行本安装程序。
 chinesetraditional.LegacyVersionDetected=檢測到存在舊版 PYAS。請先手動卸載舊版後，再執行本安裝程式。
+german.LegacyVersionDetected=Eine ältere Version von PYAS wurde erkannt. Bitte deinstallieren Sie diese manuell, bevor Sie mit der Installation fortfahren.
 
 [Code]
 var

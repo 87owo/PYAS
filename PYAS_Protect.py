@@ -106,6 +106,14 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                 if p_norm == wl_norm:
                     return True
 
+                is_directory = item.get("is_dir")
+
+                if is_directory is None:
+                    is_directory = os.path.isdir(wl_norm)
+
+                if not is_directory:
+                    continue
+
                 if not wl_norm.endswith(os.sep):
                     wl_norm += os.sep
 

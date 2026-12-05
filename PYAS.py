@@ -17,6 +17,9 @@ import logging
 from PYAS_Startup import (
     bootstrap_startup,
     check_webview_dependencies,
+    configure_webview_environment,
+    is_web_url,
+    select_webview_profile,
     prepare_webview_profile,
     restart_with_new_webview_profile,
     wait_for_recovery_parent,
@@ -35,6 +38,8 @@ import pystray
 from PYAS_Tray import RetryingTrayIcon
 from PYAS_WindowDrag import enable_native_drag
 import subprocess
+if __name__ == "__main__":
+    configure_webview_environment()
 import webview
 import webbrowser
 import ctypes
@@ -1006,12 +1011,14 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
     def open_website(self):
         try:
-            return webbrowser.open(self.pyas_config.get("api_host"))
+            return self.open_url(self.pyas_config.get("api_host"))
         except Exception:
             log_exception("PYAS._MainMixin.open_website:617")
             return False
 
     def open_url(self, url):
+        if not is_web_url(url):
+            return False
         try:
             return webbrowser.open(url)
         except Exception:
@@ -1405,10 +1412,6 @@ def start_ui():
 
     try:
         wait_for_recovery_parent()
-        arguments = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "")
-        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
-            arguments + " --proxy-bypass-list=localhost;127.0.0.1"
-        ).strip()
         frontend_errors = get_frontend_asset_errors()
 
         if frontend_errors:
@@ -1434,7 +1437,7 @@ def start_ui():
         js_api.file_webview_log = STARTUP_LOG_PATH or js_api.file_webview_log
 
         stage = "profile"
-        preferred_profile = os.environ.get("PYAS_WEBVIEW_PROFILE", js_api.path_webview)
+        preferred_profile = select_webview_profile(js_api.path_webview)
         js_api.path_webview = prepare_webview_profile(preferred_profile)
 
         stage = "runtime"

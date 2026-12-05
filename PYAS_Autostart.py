@@ -1,4 +1,5 @@
 from PYAS_Diagnostics import log_exception
+from PYAS_WindowsPaths import find_windows_tool, known_folder, machine_state_path, read_logon_status
 import os
 import io
 import csv
@@ -14,21 +15,20 @@ from concurrent.futures import ThreadPoolExecutor
 
 
 class AutostartMixin:
-    def _autostart_launcher_paths(self):
-        local = getattr(self, "path_localappdata", None) or os.environ.get("LOCALAPPDATA")
-        if not local:
-            raise OSError("LOCALAPPDATA is unavailable for the logon launcher")
+    def _autostart_launcher_paths(self, sid=None):
+        local = getattr(self, "path_localappdata", None) or known_folder("local")
         directory = os.path.join(local, "PYAS")
         return (
-            os.path.join(directory, "Autostart.js"),
+            machine_state_path("Autostart-" + sid + ".js") if sid else None,
             os.path.join(directory, "AutostartCheck.json"),
             os.path.join(directory, "AutostartStatus.json"),
         )
 
-    def _autostart_launcher_script(self, sid):
+    def _autostart_launcher_script(self, sid, status_directory=None):
         frozen = getattr(sys, "frozen", False)
         values = {
             "taskName": "PYAS_Security_ATS_" + sid,
+            "statusDirectory": status_directory,
             "userSid": sid,
             "executable": self.file_pyas if frozen else sys.executable,
             "launchArguments": "-hide" if frozen else subprocess.list2cmdline([self.file_pyas, "-hide"]),
@@ -39,7 +39,7 @@ class AutostartMixin:
     var check = WScript.Arguments.length > 0 && WScript.Arguments.Item(0) === "--check";
     var token = WScript.Arguments.length > 1 ? WScript.Arguments.Item(1) : "";
     var fso = new ActiveXObject("Scripting.FileSystemObject");
-    var directory = fso.GetParentFolderName(WScript.ScriptFullName);
+    var directory = statusDirectory || fso.GetParentFolderName(WScript.ScriptFullName);
     var path = fso.BuildPath(directory, check ? "AutostartCheck.json" : "AutostartStatus.json");
     var restored = false;
     function getTask(service) {
@@ -83,6 +83,7 @@ class AutostartMixin:
     }
     function report(ok, attempts, error, result) {
         try {
+            if (statusDirectory && !fso.FolderExists(directory)) { fso.CreateFolder(directory); }
             var output = fso.CreateTextFile(path, true, true);
             output.Write('{"mode":' + quote(check ? "check" : "launch") +
                 ',"token":' + quote(token) + ',"taskName":' + quote(taskName) +
@@ -102,7 +103,7 @@ class AutostartMixin:
             if (!task.Enabled) { throw new Error("The PYAS startup task is disabled"); }
             if (!check) { task.Run(""); }
             report(true, attempt, "", task.LastTaskResult);
-            WScript.Quit(0);
+            WScript.Quit(check ? 42 : 0);
             return;
         } catch (failure) {
             if (!check && (failure.number >>> 0) === 0x8004131f) {
@@ -250,15 +251,14 @@ class AutostartMixin:
 
         if enable:
             sid = self._get_autostart_user_sid()
-            host = os.path.join(
-                os.environ.get("SystemRoot") or r"C:\Windows", "System32", "wscript.exe"
-            )
-            script_path, check_path, _ = self._autostart_launcher_paths()
+            host = find_windows_tool("wscript.exe", logon=True)
+            if not host:
+                raise OSError("The silent logon launcher host is unavailable")
+            script_path, _, status_path = self._autostart_launcher_paths(sid)
             command = f'"{host}" //B //Nologo //E:JScript "{script_path}"'
-            if len(command) > 260 or not os.path.isfile(host):
-                raise OSError("The silent logon launcher is unavailable or exceeds 260 characters")
+            if len(command) > 260:
+                raise OSError("The silent logon launcher command exceeds 260 characters")
             directory = os.path.dirname(script_path)
-            os.makedirs(directory, exist_ok=True)
             temporary = None
             try:
                 with tempfile.NamedTemporaryFile(
@@ -266,7 +266,7 @@ class AutostartMixin:
                     suffix=".js", delete=False,
                 ) as output:
                     temporary = output.name
-                    output.write(self._autostart_launcher_script(sid))
+                    output.write(self._autostart_launcher_script(sid, os.path.dirname(status_path)))
                     output.flush()
                     os.fsync(output.fileno())
                 os.replace(temporary, script_path)
@@ -276,17 +276,8 @@ class AutostartMixin:
                     os.unlink(temporary)
             token = uuid.uuid4().hex
             exit_code = self._run_autostart_launcher_check(host, script_path, token)
-            try:
-                with open(check_path, "r", encoding="utf-16") as status_file:
-                    status = json.load(status_file)
-            except (OSError, ValueError) as error:
-                raise OSError("The silent logon launcher did not produce a check result") from error
-            if (
-                exit_code != 0 or status.get("ok") is not True
-                or status.get("mode") != "check" or status.get("token") != token
-                or status.get("taskName") != "PYAS_Security_ATS_" + sid
-            ):
-                raise OSError("Silent logon launcher check failed: " + str(status.get("error", "")))
+            if exit_code != 42:
+                raise OSError(f"Silent logon launcher check failed (exit code {exit_code})")
             return self._reg_write(
                 winreg.HKEY_CURRENT_USER, run_key, value_name, winreg.REG_SZ, command
             )
@@ -307,9 +298,8 @@ class AutostartMixin:
     def initialize_autostart(self):
         try:
             _, _, status_path = self._autostart_launcher_paths()
-            with open(status_path, "r", encoding="utf-16") as status_file:
-                status = json.load(status_file)
-            if status.get("mode") == "launch":
+            status = read_logon_status(status_path)
+            if isinstance(status, dict) and status.get("mode") == "launch":
                 self.write_log(
                     "INFO" if status.get("ok") is True else "WARN",
                     "Autostart Launch", detail=json.dumps(status, ensure_ascii=False),
@@ -407,7 +397,7 @@ class AutostartMixin:
 
             kernel32.CloseHandle(process)
 
-    def _autostart_task_script(self, enable, sid):
+    def _autostart_task_script(self, enable, sid, backup_directory=None):
         executable = self.file_pyas if getattr(sys, "frozen", False) else sys.executable
         arguments = (
             "-hide"
@@ -420,6 +410,7 @@ class AutostartMixin:
             f"$Sid = {quote(sid)}; $Executable = {quote(os.path.normpath(executable))}; "
             f"$Arguments = {quote(arguments)}; $WorkingDirectory = {quote(os.path.dirname(self.file_pyas))}; "
             f"$Enable = {'$true' if enable else '$false'}; "
+            f"$BackupDirectory = {quote(backup_directory or '')}; "
         )
         return (
             values
@@ -446,8 +437,6 @@ function Find-Task($Name) {
     return $null
 }
 function Save-Task($Task) {
-    $BackupDirectory = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'PYAS\StartupTasks'
-    [IO.Directory]::CreateDirectory($BackupDirectory) | Out-Null
     $BackupPath = Join-Path $BackupDirectory ($Task.Name + '-' + [Guid]::NewGuid().ToString('N') + '.xml')
     [IO.File]::WriteAllText($BackupPath, $Task.Xml, [Text.Encoding]::UTF8)
 }
@@ -562,7 +551,8 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                 raise OSError("The previous logon command could not be removed")
             stage = "configure the scheduled task"
             sid = self._get_autostart_user_sid()
-            command = self._autostart_task_script(enable, sid)
+            backup_directory = machine_state_path("StartupTasks", directory=True)
+            command = self._autostart_task_script(enable, sid, backup_directory)
             result = self._run_powershell(
                 command,
                 capture_output=True,
@@ -843,7 +833,22 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
         return items
 
     def manage_startup(self, items, action):
+        if action not in ("enable", "disable", "delete") or not isinstance(items, (list, tuple)):
+            return False
+
+        if not items:
+            return True
+
+        try:
+            available_ids = {item["id"] for item in self.get_startup_list()}
+        except Exception:
+            log_exception("PYAS_Autostart.AutostartMixin.manage_startup")
+            return False
+
         def process_item(item_id):
+            if not isinstance(item_id, str) or item_id not in available_ids:
+                return False
+
             try:
                 parts = item_id.split("|", 3)
                 stype = parts[0]

@@ -4,6 +4,7 @@ import copy
 import json
 import threading
 from PYAS_Storage import atomic_write_json
+from PYAS_WindowsPaths import machine_state_path
 
 
 class ConfigMixin:
@@ -17,17 +18,29 @@ class ConfigMixin:
 
         return text_dict.get(lang, text_dict.get("traditional_switch", ""))
 
+    def _config_storage_path(self):
+        if getattr(self, "_validate_machine_config", False):
+            return machine_state_path("Config.json")
+        return self.file_config
+
     def load_config(self):
         with self.lock_config:
+            try:
+                path = self._config_storage_path()
+            except OSError as error:
+                self.pyas_config = copy.deepcopy(self.pyas_default)
+                log_exception("PYAS_Config.ConfigMixin.load_config")
+                self.write_log("WARN", "load_config", detail=str(error), success=False)
+                return
 
-            if not os.path.exists(self.file_config):
+            if not os.path.exists(path):
                 self.pyas_config = copy.deepcopy(self.pyas_default)
                 self.write_log("INFO", "Config Update", detail="Create default config")
                 self.save_config()
 
             else:
                 try:
-                    with open(self.file_config, "r", encoding="utf-8") as f:
+                    with open(path, "r", encoding="utf-8") as f:
                         data = json.load(f)
                         self.pyas_config = copy.deepcopy(self.pyas_default)
                         self.pyas_config.update(data)
@@ -55,7 +68,19 @@ class ConfigMixin:
     def save_config(self):
         with self.lock_config:
             try:
-                atomic_write_json(self.file_config, self.pyas_config)
+                config = self.pyas_config
+                pending = getattr(self, "_pending_config_update", None)
+
+                if pending is not None:
+                    key, existed, previous_value = pending
+                    config = config.copy()
+
+                    if existed:
+                        config[key] = previous_value
+                    else:
+                        config.pop(key, None)
+
+                atomic_write_json(self._config_storage_path(), config)
                 return True
             except Exception as error:
                 log_exception("PYAS_Config.ConfigMixin.save_config:49")
@@ -63,6 +88,20 @@ class ConfigMixin:
                 return False
 
     def update_config(self, key, value):
+        if key in ("theme", "language"):
+            if not isinstance(value, str):
+                return None
+        elif key in (
+            "first_launch", "process_switch", "suspend_switch", "load_switch",
+            "document_switch", "system_switch", "network_switch", "driver_switch",
+            "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch",
+            "autostart_switch", "context_switch",
+        ):
+            if not isinstance(value, bool):
+                return None
+        else:
+            return None
+
         with self.lock_update:
             with self.lock_config:
                 old_value = self.pyas_config.get(key)
@@ -71,6 +110,8 @@ class ConfigMixin:
                     return value
 
                 defer_driver_disable = key == "driver_switch" and not value
+                pending = (key, key in self.pyas_config, old_value)
+                self._pending_config_update = pending
 
                 if not defer_driver_disable:
                     self.pyas_config[key] = value
@@ -141,8 +182,10 @@ class ConfigMixin:
 
                 with self.lock_config:
                     self.pyas_config[key] = value
+                    self._pending_config_update = None
 
                     if self.save_config() is False:
+                        self._pending_config_update = pending
                         raise OSError("Could not persist configuration")
 
                 self.write_log("INFO", "Config Update", detail=f"[{key}] {old_value} -> {value}")
@@ -189,6 +232,9 @@ class ConfigMixin:
                         pass
 
                 return self.pyas_config.get(key, old_value)
+            finally:
+                with self.lock_config:
+                    self._pending_config_update = None
 
     def get_config(self):
         with self.lock_config:

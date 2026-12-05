@@ -10,6 +10,7 @@ import uuid
 import weakref
 from collections import OrderedDict
 from PYAS_Storage import atomic_write_json
+from PYAS_WindowsPaths import machine_state_path
 from PYAS_Version import VERSION
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -99,7 +100,23 @@ def report_log_path():
         if isinstance(handler, ReportHandler):
             return handler.baseFilename
 
-    return os.path.join(os.environ.get("ALLUSERSPROFILE", "C:\\ProgramData"), "PYAS", "Report.json")
+    for fallback in (False, True):
+        try:
+            return _writable_report_path(fallback)
+        except OSError:
+            continue
+    return None
+
+
+def _writable_report_path(fallback):
+    path = (
+        machine_state_path("Report.json", fallback=True)
+        if fallback else machine_state_path("Report.json")
+    )
+    descriptor, probe = tempfile.mkstemp(prefix=".pyas-log-", dir=os.path.dirname(path))
+    os.close(descriptor)
+    os.unlink(probe)
+    return path
 
 
 class ReportHandler(logging.Handler):
@@ -222,27 +239,18 @@ def configure_report_logging():
         if isinstance(handler, ReportHandler):
             return handler.baseFilename
 
-    directories = [os.environ.get("ALLUSERSPROFILE", "C:\\ProgramData"), tempfile.gettempdir()]
+    path = report_log_path()
+    if path:
+        handler = ReportHandler(path)
 
-    for directory in directories:
-        try:
-            path = os.path.join(directory, "PYAS", "Report.json")
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            descriptor, probe = tempfile.mkstemp(prefix=".pyas-log-", dir=os.path.dirname(path))
-            os.close(descriptor)
-            os.unlink(probe)
-            handler = ReportHandler(path)
+        for name in ("PYAS", "pywebview"):
+            target = logging.getLogger(name)
+            target.setLevel(logging.DEBUG)
+            target.addHandler(handler)
+            target.propagate = False
 
-            for name in ("PYAS", "pywebview"):
-                target = logging.getLogger(name)
-                target.setLevel(logging.DEBUG)
-                target.addHandler(handler)
-                target.propagate = False
-
-            atexit.register(handler.flush)
-            return handler.baseFilename
-        except OSError:
-            continue
+        atexit.register(handler.flush)
+        return handler.baseFilename
 
     logger.addHandler(logging.NullHandler())
     return None

@@ -4,13 +4,14 @@ import threading
 import ctypes
 import ctypes.wintypes
 from PYAS_WinAPI import SHQUERYRBINFO
+from PYAS_WindowsPaths import remove_checked_local_path
 
 
 class MaintenanceMixin:
     def _traverse_delete(self, path):
         deleted = 0
 
-        if not path or not os.path.exists(path):
+        if not path or not os.path.exists(path) or self._is_reparse_point(path):
             return deleted
 
         try:
@@ -30,7 +31,7 @@ class MaintenanceMixin:
                     deleted += self._traverse_delete(file)
 
                     try:
-                        os.rmdir(file)
+                        remove_checked_local_path(file, directory=True)
                     except Exception:
                         log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete:29")
                         pass
@@ -39,9 +40,7 @@ class MaintenanceMixin:
                     if file.lower().endswith((".sys", ".dll", ".exe", ".ini", ".dat")):
                         continue
 
-                    size = os.path.getsize(file)
-                    os.remove(file)
-                    deleted += size
+                    deleted += remove_checked_local_path(file)
 
             except Exception:
                 log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete:40")
@@ -56,14 +55,49 @@ class MaintenanceMixin:
             os.path.join(self.path_system, "SoftwareDistribution", "Download"),
         ]
 
-    def _yield_log_files(self):
-        log_dir = os.path.join(self.path_system, "Logs")
+    def _walk_junk_directory(self, path):
+        if os.path.exists(path) and not self._is_reparse_point(path):
+            for root, directories, files in os.walk(path):
+                directories[:] = [
+                    name for name in directories
+                    if not self._is_reparse_point(os.path.join(root, name))
+                ]
 
-        if os.path.exists(log_dir):
-            for root, _, files in os.walk(log_dir):
-                for file in files:
-                    if file.lower().endswith((".log", ".etl", ".evtx")):
-                        yield os.path.join(root, file)
+                for name in files:
+                    file_path = os.path.join(root, name)
+
+                    if not self._is_reparse_point(file_path):
+                        yield file_path
+
+    def _yield_log_files(self):
+        for path in self._walk_junk_directory(os.path.join(self.path_system, "Logs")):
+            if path.lower().endswith((".log", ".etl", ".evtx")):
+                yield path
+
+    def _selected_junk_path(self, value):
+        if not isinstance(value, str) or not os.path.isabs(value):
+            return None
+
+        path = os.path.normpath(value)
+        drive, tail = os.path.splitdrive(path)
+
+        if len(drive) != 2 or ":" in tail:
+            return None
+
+        normalized = os.path.normcase(path)
+        for root in self._get_junk_dirs():
+            prefix = os.path.normcase(os.path.normpath(root)).rstrip(os.sep) + os.sep
+
+            if normalized.startswith(prefix):
+                return path
+
+        logs = os.path.join(self.path_system, "Logs")
+        prefix = os.path.normcase(logs).rstrip(os.sep) + os.sep
+
+        if normalized.startswith(prefix) and normalized.endswith((".log", ".etl", ".evtx")):
+            return path
+
+        return None
 
     def _get_recycle_bin_size(self):
         try:
@@ -83,18 +117,14 @@ class MaintenanceMixin:
 
         try:
             for path in self._get_junk_dirs():
-                if os.path.exists(path):
-                    for root, _, files in os.walk(path):
-                        for file in files:
-                            if not file.lower().endswith((".sys", ".dll", ".exe", ".ini", ".dat")):
-                                try:
-                                    fp = os.path.join(root, file)
-                                    junk_list.append({"path": fp, "size": os.path.getsize(fp)})
-                                except Exception:
-                                    log_exception(
-                                        "PYAS_Maintenance.MaintenanceMixin.scan_system_junk:83"
-                                    )
-                                    pass
+                for file_path in self._walk_junk_directory(path):
+                    if file_path.lower().endswith((".sys", ".dll", ".exe", ".ini", ".dat")):
+                        continue
+
+                    try:
+                        junk_list.append({"path": file_path, "size": os.path.getsize(file_path)})
+                    except Exception:
+                        log_exception("PYAS_Maintenance.MaintenanceMixin.scan_system_junk:83")
 
             for fp in self._yield_log_files():
                 try:
@@ -129,13 +159,13 @@ class MaintenanceMixin:
 
                         continue
 
-                    if path.lower().endswith((".sys", ".dll", ".exe", ".ini", ".dat")):
+                    path = self._selected_junk_path(path)
+
+                    if not path or path.lower().endswith((".sys", ".dll", ".exe", ".ini", ".dat")):
                         continue
 
                     try:
-                        size = os.path.getsize(path)
-                        os.remove(path)
-                        total_deleted += size
+                        total_deleted += remove_checked_local_path(path)
                     except Exception:
                         log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk:120")
                         pass
@@ -145,9 +175,7 @@ class MaintenanceMixin:
 
                 for fp in self._yield_log_files():
                     try:
-                        size = os.path.getsize(fp)
-                        os.remove(fp)
-                        total_deleted += size
+                        total_deleted += remove_checked_local_path(fp)
                     except Exception:
                         log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk:131")
                         pass

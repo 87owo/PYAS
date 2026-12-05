@@ -7,6 +7,14 @@ from PYAS_Storage import atomic_write_json
 from PYAS_WindowsPaths import machine_state_path
 
 
+STARTUP_LANGUAGES = frozenset((
+    "traditional_switch", "simplified_switch", "english_switch",
+    "japanese_switch", "korean_switch", "french_switch", "spanish_switch",
+    "hindi_switch", "arabic_switch", "russian_switch", "slovenian_switch",
+    "german_switch",
+))
+
+
 class ConfigMixin:
     def _loc(self, text_dict):
         with self.lock_config:
@@ -35,6 +43,12 @@ class ConfigMixin:
 
             if not os.path.exists(path):
                 self.pyas_config = copy.deepcopy(self.pyas_default)
+                args = getattr(self, "args_pyas", ())
+                for flag, language in zip(args, args[1:]):
+                    if flag == "-lang" and language in STARTUP_LANGUAGES:
+                        self.pyas_config["language"] = language
+                        break
+
                 self.write_log("INFO", "Config Update", detail="Create default config")
                 self.save_config()
 

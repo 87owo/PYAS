@@ -66,6 +66,7 @@ Source: "Payload\Engine\*"; DestDir: "{app}\Engine"; Flags: ignoreversion recurs
 Source: "Payload\Interface\*"; DestDir: "{app}\Interface"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Payload\License\*"; DestDir: "{app}\License"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Payload\PYAS.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Payload\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 Source: "Payload\Plugins\*"; DestDir: "{app}\Plugins"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
@@ -80,12 +81,12 @@ Type: files; Name: "{localappdata}\PYAS\AutostartCheck.json"
 Type: files; Name: "{localappdata}\PYAS\AutostartStatus.json"
 
 [Icons]
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Parameters: "-lang {code:GetAppLanguage}"; Tasks: desktopicon
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Parameters: "-lang {code:GetAppLanguage}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runascurrentuser; Check: CanLaunchApp
+Filename: "{app}\{#AppExeName}"; Parameters: "-lang {code:GetAppLanguage}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runascurrentuser; Check: CanLaunchApp
 
 [CustomMessages]
 english.InstallingVCRuntime=Installing Microsoft Visual C++ Runtime...
@@ -146,6 +147,19 @@ function SendMessageTimeout(Wnd: HWND; Msg: Cardinal; WParam, LParam: Longint;
 
 function GetTickCount: Cardinal;
   external 'GetTickCount@kernel32.dll stdcall';
+
+function GetAppLanguage(Param: String): String;
+var
+  Language: String;
+begin
+  Language := ActiveLanguage;
+  if Language = 'chinesesimplified' then
+    Result := 'simplified_switch'
+  else if Language = 'chinesetraditional' then
+    Result := 'traditional_switch'
+  else
+    Result := Language + '_switch';
+end;
 
 function IsValidRuntimeVersion(Version: string): Boolean;
 begin

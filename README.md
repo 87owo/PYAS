@@ -172,6 +172,7 @@ PYAS.exe -hide                Start with the main window hidden
 PYAS.exe -quit                Request the running instance to exit
 PYAS.exe -driver-unload       Unload the active filter driver
 PYAS.exe -driver-uninstall    Stop and remove the driver service
+PYAS.exe -lang <lang_switch>  Launch using the target language
 ```
 
 These commands are primarily intended for installer, shell-menu, and maintenance integration. Administrative rights may be required.

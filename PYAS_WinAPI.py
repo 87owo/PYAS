@@ -88,6 +88,15 @@ class PYAS_FULL_MESSAGE(ctypes.Structure):
     _fields_ = [("Header", FILTER_MESSAGE_HEADER), ("Data", PYAS_MESSAGE)]
 
 
+class PYAS_FULL_MESSAGE_V2(PYAS_FULL_MESSAGE):
+    _fields_ = [
+        ("Operations", ctypes.wintypes.ULONG),
+        ("Request", ctypes.wintypes.ULONG),
+        ("AccessMask", ctypes.wintypes.ULONG),
+        ("Signature", ctypes.wintypes.ULONG),
+    ]
+
+
 class PYAS_USER_MESSAGE(ctypes.Structure):
     _fields_ = [("Command", ctypes.wintypes.ULONG), ("Path", ctypes.wintypes.WCHAR * 1024)]
 
@@ -186,6 +195,8 @@ FILE_SCAN_RETRY_SECONDS = 0.25
 FILE_LOCK_RETRY_SECONDS = 0.5
 PYAS_CONNECTION_MAGIC = 0x53415950
 PYAS_CONNECTION_VERSION = 1
+PYAS_EVENT_DETAILS_CAPABILITY = 0x00000001
+PYAS_EVENT_DETAILS_SIGNATURE = 0x32594150
 PROCESS_VM_READ = 0x0010
 PROCESS_SUSPEND_RESUME = 0x0800
 PYAS_PROCESS_SCAN_ACCESS = (
@@ -207,6 +218,10 @@ class PYAS_CONNECTION_CONTEXT(ctypes.Structure):
         ("Magic", ctypes.wintypes.ULONG),
         ("ProcessId", ctypes.wintypes.ULONG),
     ]
+
+
+class PYAS_CONNECTION_CONTEXT_V2(PYAS_CONNECTION_CONTEXT):
+    _fields_ = [("Capabilities", ctypes.wintypes.ULONG)]
 
 
 class OVERLAPPED(ctypes.Structure):

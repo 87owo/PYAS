@@ -7,7 +7,7 @@ import ctypes
 import ctypes.wintypes
 from PYAS_WinAPI import (
     LUID,
-    PYAS_FULL_MESSAGE,
+    PYAS_FULL_MESSAGE_V2,
     PYAS_USER_MESSAGE,
     SERVICE_STATUS_PROCESS,
     TOKEN_PRIVILEGES,
@@ -19,11 +19,81 @@ from PYAS_WinAPI import (
     HRESULT_IO_PENDING,
     OVERLAPPED,
     PYAS_CONNECTION_CONTEXT,
+    PYAS_CONNECTION_CONTEXT_V2,
     PYAS_CONNECTION_MAGIC,
     PYAS_CONNECTION_VERSION,
+    PYAS_EVENT_DETAILS_CAPABILITY,
+    PYAS_EVENT_DETAILS_SIGNATURE,
     WAIT_OBJECT_0,
     WAIT_TIMEOUT,
 )
+
+
+DRIVER_EVENT_OPERATIONS = {
+    0x00000001: "Write",
+    0x00000002: "Delete",
+    0x00000004: "Create",
+    0x00000008: "Execute",
+    0x00000010: "Rename",
+    0x00000020: "Ioctl",
+    0x00000040: "VmRead",
+    0x00000080: "VmWrite",
+    0x00000100: "Terminate",
+    0x00000200: "SuspendResume",
+    0x00000400: "DuplicateHandle",
+    0x00000800: "SetInformation",
+    0x00001000: "VmOperation",
+    0x00002000: "CreateThread",
+    0x00004000: "SetThreadContext",
+    0x00008000: "SetThreadToken",
+    0x00010000: "CreateProcess",
+    0x00020000: "ImageLoad",
+    0x00040000: "Impersonate",
+}
+
+DRIVER_EVENT_REQUESTS = {
+    1: ("CreateOrOpenKey", "DesiredAccess"),
+    2: ("OpenKey", "DesiredAccess"),
+    3: ("DeleteKey", None),
+    4: ("SetValue", None),
+    5: ("DeleteValue", None),
+    6: ("RenameKey", None),
+    7: ("RestoreKey", None),
+    8: ("SetKeySecurity", None),
+    9: ("CreateProcessHandle", "DeniedAccess"),
+    10: ("DuplicateProcessHandle", "DeniedAccess"),
+    11: ("CreateThreadHandle", "DeniedAccess"),
+    12: ("DuplicateThreadHandle", "DeniedAccess"),
+    13: ("RenameFile", None),
+    14: ("CreateHardLink", None),
+    15: ("CreateOrOpenFile", "DesiredAccess"),
+    16: ("FileSystemControl", "ControlCode"),
+    17: ("DiskDeviceControl", "ControlCode"),
+}
+
+
+def _driver_event_detail(message):
+    if message.Signature != PYAS_EVENT_DETAILS_SIGNATURE:
+        return "Driver protection event"
+
+    remaining = message.Operations
+    operations = []
+    for flag, name in DRIVER_EVENT_OPERATIONS.items():
+        if remaining & flag:
+            operations.append(name)
+            remaining &= ~flag
+    if remaining:
+        operations.append(f"0x{remaining:08X}")
+
+    request, field = DRIVER_EVENT_REQUESTS.get(message.Request, (None, None))
+    rule_operations = ", ".join(operations)
+    if request is None:
+        return rule_operations or "Driver protection event"
+
+    detail = f"{request} (Rule: {rule_operations})" if operations else request
+    if field and message.AccessMask:
+        detail += f" [{field}: 0x{message.AccessMask:08X}]"
+    return detail
 
 
 class DriverMixin:
@@ -408,7 +478,9 @@ class DriverMixin:
             return None
 
     def _connect_driver_port(self, asynchronous=False):
-        context = PYAS_CONNECTION_CONTEXT()
+        context = PYAS_CONNECTION_CONTEXT_V2() if asynchronous else PYAS_CONNECTION_CONTEXT()
+        if asynchronous:
+            context.Capabilities = PYAS_EVENT_DETAILS_CAPABILITY
         context.Size = ctypes.sizeof(context)
         context.Version = PYAS_CONNECTION_VERSION
         context.Magic = PYAS_CONNECTION_MAGIC
@@ -990,7 +1062,7 @@ class DriverMixin:
             return False
 
     def _receive_driver_message(self, port):
-        message = PYAS_FULL_MESSAGE()
+        message = PYAS_FULL_MESSAGE_V2()
         overlapped = OVERLAPPED()
         event_handle = self.kernel32.CreateEventW(None, True, False, None)
 
@@ -1003,7 +1075,7 @@ class DriverMixin:
             status = self.fltlib.FilterGetMessage(
                 port,
                 ctypes.byref(message),
-                ctypes.sizeof(PYAS_FULL_MESSAGE),
+                ctypes.sizeof(message),
                 ctypes.byref(overlapped),
             )
 
@@ -1133,7 +1205,7 @@ class DriverMixin:
                         self.write_log(
                             "BLOCK",
                             "Driver Block",
-                            detail="Driver protection event",
+                            detail=_driver_event_detail(message),
                             pid=pid,
                             source=safe_source,
                             target=target,

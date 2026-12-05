@@ -72,6 +72,7 @@ class RuntimeMixin:
         self.scan_finished = False
 
         self.virus_lock = {}
+        self.pending_file_locks = {}
         self.virus_results = []
 
         self.scan_count = 0

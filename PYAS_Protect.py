@@ -227,23 +227,37 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
             raise ctypes.WinError(ctypes.get_last_error())
 
     def _queue_file_lock(self, file_path, error):
-        if getattr(error, "winerror", None) not in (32, 33):
+        if getattr(error, "winerror", None) not in (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION):
             return False
 
         return self._schedule_file_task("lock", file_path, self._retry_file_lock, FILE_LOCK_RETRY_SECONDS)
 
-    def _retry_file_lock(self, file_path):
-        if not os.path.isfile(file_path):
+    def _finish_file_lock(self, file_path, pending, success, error=None):
+        key = os.path.normcase(file_path)
+        if self.pending_file_locks.get(key) is not pending:
             return
 
+        del self.pending_file_locks[key]
+        if pending["report"]:
+            self.write_log(
+                "INFO" if success else "WARN",
+                "File Lock Succeeded" if success else "File Lock Failed",
+                source=file_path, detail=str(error) if error is not None else None, success=success,
+            )
+
+    def _retry_file_lock(self, file_path):
         with self.lock_file_ops:
+            pending = self.pending_file_locks.get(os.path.normcase(file_path))
+            if pending is None or self.closing:
+                return
+
             if file_path in self.virus_lock:
+                self._finish_file_lock(file_path, pending, True)
                 return
 
             success, error = self._try_lock_file(file_path)
-
-            if not success and not self._queue_file_lock(file_path, error):
-                self.write_log("WARN", "File Lock Failed", source=file_path, detail=str(error), success=False)
+            if success or not self._queue_file_lock(file_path, error):
+                self._finish_file_lock(file_path, pending, success, error)
 
     def lock_file(self, target_path, lock, quiet=False):
         if lock:
@@ -266,28 +280,30 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                     if file_path in self.virus_lock:
                         continue
 
+                    key = os.path.normcase(file_path)
+                    pending = self.pending_file_locks.setdefault(key, {"report": False})
+                    pending["report"] |= not quiet
                     success, error = self._try_lock_file(file_path)
+                    if success:
+                        self._finish_file_lock(file_path, pending, True)
+                    else:
+                        failed_locks.append((file_path, pending, error))
 
-                    if not success:
-                        failed_locks.append((file_path, error))
-
-            for file_path, error in failed_locks:
-                deferred = self._queue_file_lock(file_path, error)
-
-                if not quiet:
-                    self.write_log(
-                        "INFO" if deferred else "WARN",
-                        "File Lock Deferred" if deferred else "File Lock Failed",
-                        source=file_path, detail=str(error), success=False,
-                    )
+            for file_path, pending, error in failed_locks:
+                if not self._queue_file_lock(file_path, error):
+                    with self.lock_file_ops:
+                        self._finish_file_lock(file_path, pending, False, error)
 
             return not failed_locks
 
-        self._cancel_pending_file_tasks("lock", target_path)
-
         with self.lock_file_ops:
+            self._cancel_pending_file_tasks("lock", target_path)
             target_norm = os.path.normcase(target_path)
-            target_dir = target_norm + os.sep
+            target_dir = target_norm.rstrip(os.sep) + os.sep
+            for key in list(self.pending_file_locks):
+                if key == target_norm or key.startswith(target_dir):
+                    del self.pending_file_locks[key]
+
             keys_to_unlock = []
 
             for locked_path in self.virus_lock:

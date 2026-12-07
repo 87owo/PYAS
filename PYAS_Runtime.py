@@ -101,6 +101,7 @@ class RuntimeMixin:
         self.lock_proc = threading.RLock()
         self.lock_net = threading.RLock()
         self.lock_io = threading.RLock()
+        self._init_shredder()
 
         self.pyas_default = {
             "version": VERSION,

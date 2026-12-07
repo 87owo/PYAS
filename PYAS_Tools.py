@@ -84,9 +84,10 @@ from PYAS_Autostart import AutostartMixin
 from PYAS_Process import ProcessMixin
 from PYAS_Maintenance import MaintenanceMixin
 from PYAS_Threats import ThreatMixin
+from PYAS_Shredder import ShredderMixin
 
 
-class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin):
+class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, ShredderMixin):
     def _find_windows_tool(self, *names):
         return find_windows_tool(*names)
 

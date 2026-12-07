@@ -174,6 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
         startup: [{key: 'type', label: 'col_type', flex: 0.5, isI18n: true}, {key: 'name', label: 'col_name', flex: 1.5}, {key: 'status', label: 'col_status', flex: 0.5, isI18n: true}, {key: 'path', label: 'col_path', flex: 3}],
         virus: [{key: 'label', label: 'col_type', flex: 1, isI18n: true}, {key: 'path', label: 'col_path', flex: 3}],
         pathOnly: [{key: 'path', label: 'col_path', flex: 1}],
+        shredder: [{key: 'path', label: 'col_path', flex: 1}],
         fileList: [{key: 'time_str', label: 'col_date', flex: 1.5}, {key: 'path', label: 'col_path', flex: 5}],
         junk: [{key: 'path', label: 'col_path', flex: 3}, {key: 'sizeStr', label: 'col_size', flex: 1}],
         popup: [{key: 'mode', label: 'col_status', flex: 0.7, isI18n: true}, {key: 'exe', label: 'col_prog', flex: 1}, {key: 'class', label: 'col_class', flex: 1}, {key: 'title', label: 'col_title', flex: 2}],
@@ -590,10 +591,17 @@ document.addEventListener('DOMContentLoaded', () => {
         window.pywebview.api.trigger_scan(method);
     };
 
+    const requireCheckedItems = (selectId, count) => {
+        if (count > 0) return true;
+        updateCustomSelectUI(selectId, 'none');
+        window.pywebview?.api.show_alert(getMsg('title_prompt'), getMsg('msg_select_items_first'), 'info');
+        return false;
+    };
+
     const handleVirusActions = (action) => {
         if (!window.pywebview) return;
         const paths = Array.from(appState.virusMap.entries()).filter(([_, checked]) => checked).map(([p]) => p);
-        if (paths.length === 0) return updateCustomSelectUI('scan_method_select', 'none');
+        if (!requireCheckedItems('scan_method_select', paths.length)) return;
 
         const wrapper = document.getElementById('scan_method_select').nextElementSibling;
         if (wrapper) wrapper.style.pointerEvents = 'none';
@@ -748,6 +756,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (targetId === 'startup_window') fetchStartup();
         if (targetId === 'junk_window') fetchJunk();
+        if (targetId === 'shredder_window') refreshShredder();
         if (targetId === 'repair_window') fetchRepair();
 
         if (['whitelist_window', 'quarantine_window', 'popup_window', 'custom_protect_window'].includes(targetId)) refreshConfigLists();
@@ -913,6 +922,73 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    let shredderBusy = false;
+
+    const refreshShredder = async (action = 'list', selected = []) => {
+        const api = window.pywebview?.api;
+        if (!api || shredderBusy) return;
+        shredderBusy = true;
+        const page = document.getElementById('shredder_window');
+        page.setAttribute('aria-busy', 'true');
+        try {
+            const result = await api.manage_shredder(action, selected);
+            if (!result || result.cancelled || result.busy) return;
+            if (result.items) {
+                renderDataGrid('#shredder_window', result.items, cols.shredder, 'id', false);
+            }
+            if (result.failure_count || ['shred', 'unlock'].includes(action)) {
+                const summary = getMsg('shredder_result')
+                    .replace('{done}', result.completed).replace('{failed}', result.failure_count);
+                const failures = result.failures.slice(0, 5);
+                const diagnostic = key => dict[appState.lang]?.[key] ?? dict.english_switch[key];
+                const details = failures.map(item => {
+                    const stageKey = {
+                        add: 'shredder_stage_add', open: 'shredder_stage_open',
+                        streams: 'shredder_stage_streams', overwrite: 'shredder_stage_overwrite',
+                        delete: 'shredder_stage_delete', unlock: 'btn_unlock_item'
+                    }[item.stage];
+                    const stage = stageKey ? diagnostic(stageKey) : '';
+                    const hint = item.winerror === 5 ? diagnostic('shredder_access_denied') :
+                        [32, 33, 1224].includes(item.winerror) ? diagnostic('shredder_file_busy') : '';
+                    const partial = item.overwriting ? diagnostic('shredder_partial') : '';
+                    const restore = item.restore_error ?
+                        diagnostic('shredder_restore_failed').replace('{error}', item.restore_error) : '';
+                    const message = item.file_changed ? diagnostic('shredder_file_changed') : item.message;
+                    return [item.path, [stage, message].filter(Boolean).join(' - '), hint, partial, restore]
+                        .filter(Boolean).join('\n');
+                });
+                if (result.failure_count > failures.length) {
+                    details.push(diagnostic('shredder_more_failures').replace('{count}', result.failure_count - failures.length));
+                }
+                await api.show_alert(getMsg('manage_shredder'), [summary, ...details].join('\n\n'),
+                    result.failure_count ? 'warning' : 'info');
+            }
+        } catch (error) {
+            console.error('File shredder operation failed', error);
+            await api.show_alert(getMsg('manage_shredder'), getMsg('shredder_error'), 'warning');
+        } finally {
+            page.removeAttribute('aria-busy');
+            shredderBusy = false;
+        }
+    };
+
+    document.getElementById('shredder_select')?.addEventListener('change', async (e) => {
+        const action = e.target.value;
+        if (action === 'none' || shredderBusy || !window.pywebview) {
+            updateCustomSelectUI('shredder_select', 'none');
+            return;
+        }
+
+        const selected = getCheckedValues('#shredder_window');
+        if (!['add_file', 'add_path'].includes(action) &&
+            !requireCheckedItems('shredder_select', selected.length)) return;
+        updateCustomSelectUI('shredder_select', 'none');
+        if (action === 'view' && selected.length > 1 && !await window.pywebview.api.show_confirm(
+            getMsg('title_prompt'), getMsg('msg_view_items_confirm')
+        )) return;
+        await refreshShredder(action, selected);
+    });
+
     const viewSelectedItems = async (paths, selectedCount) => {
         try {
             if (selectedCount > 1 && !await window.pywebview.api.show_confirm(
@@ -927,7 +1003,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('taskmgr_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
         const checkedCbs = document.querySelectorAll('#taskmgr_window .manage-list-item input[type="checkbox"]:checked');
-        if (checkedCbs.length === 0 || !window.pywebview) return updateCustomSelectUI('taskmgr_select', 'none');
+        if (val === 'none' || !window.pywebview || !requireCheckedItems('taskmgr_select', checkedCbs.length)) return;
 
         if (val === 'view') {
             const paths = Array.from(checkedCbs).map(cb => cb.dataset.path).filter(p => p && p !== "path_unknown");
@@ -951,7 +1027,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('netmon_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
         const checkedCbs = document.querySelectorAll('#netmon_window .manage-list-item input[type="checkbox"]:checked');
-        if (checkedCbs.length === 0 || !window.pywebview) return updateCustomSelectUI('netmon_select', 'none');
+        if (val === 'none' || !window.pywebview || !requireCheckedItems('netmon_select', checkedCbs.length)) return;
 
         if (val === 'view') {
             const paths = Array.from(checkedCbs).map(cb => cb.dataset.path).filter(p => p && p !== "path_unknown");
@@ -967,36 +1043,33 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('startup_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
         const checked = getCheckedValues('#startup_window');
-        if (checked.length > 0 && window.pywebview) {
-            if (val === 'enable' || val === 'disable') {
-                const widget = document.querySelector('#startup_window .manage-widget');
-                if (widget && widget.gridState && widget.gridState.lastDisplayData) {
-                    widget.gridState.lastDisplayData.forEach(item => {
-                        if (checked.includes(item.id)) item.status = val === 'enable' ? 'status_enabled' : 'status_disabled';
-                    });
-                    widget.renderData();
-                }
+        if (val === 'none' || !window.pywebview || !requireCheckedItems('startup_select', checked.length)) return;
+        if (val === 'enable' || val === 'disable') {
+            const widget = document.querySelector('#startup_window .manage-widget');
+            if (widget && widget.gridState && widget.gridState.lastDisplayData) {
+                widget.gridState.lastDisplayData.forEach(item => {
+                    if (checked.includes(item.id)) item.status = val === 'enable' ? 'status_enabled' : 'status_disabled';
+                });
+                widget.renderData();
             }
-            window.pywebview.api.manage_startup(checked, val).then(fetchStartup);
         }
+        window.pywebview.api.manage_startup(checked, val).then(fetchStartup);
         updateCustomSelectUI('startup_select', 'none');
     });
 
     document.getElementById('junk_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
         const checked = getCheckedValues('#junk_window');
-        if (!window.pywebview) return;
-        
+        if (val === 'none' || !window.pywebview || !requireCheckedItems('junk_select', checked.length)) return;
+
         if (val === 'view') {
             viewSelectedItems(checked, checked.length);
         } else if (val === 'delete') {
-            if (checked.length > 0) {
-                window.pywebview.api.clean_system_junk(checked).then(size => {
-                    window.pywebview.api.show_alert(getMsg("title_prompt"), `${getMsg("msg_cleaned")}${formatSize(size)}`, "info");
-                    appState.junkList = appState.junkList.filter(item => !checked.includes(item.path));
-                    renderDataGrid('#junk_window', appState.junkList, cols.junk, 'path', true);
-                });
-            }
+            window.pywebview.api.clean_system_junk(checked).then(size => {
+                window.pywebview.api.show_alert(getMsg("title_prompt"), `${getMsg("msg_cleaned")}${formatSize(size)}`, "info");
+                appState.junkList = appState.junkList.filter(item => !checked.includes(item.path));
+                renderDataGrid('#junk_window', appState.junkList, cols.junk, 'path', true);
+            });
         }
         updateCustomSelectUI('junk_select', 'none');
     });
@@ -1005,7 +1078,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const val = e.target.value;
         if (val === 'repair') {
             const checked = getCheckedValues('#repair_window');
-            if (checked.length > 0 && window.pywebview) {
+            if (window.pywebview && requireCheckedItems('repair_select', checked.length)) {
                 window.pywebview.api.execute_system_repair(checked).then(() => {
                     window.pywebview.api.show_alert(getMsg("title_prompt"), getMsg("msg_repaired"), "info");
                     renderDataGrid('#repair_window', [], cols.repair, 'id', true);
@@ -1080,20 +1153,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             } else if (val === 'extract') {
                 const checked = getCheckedValues(`#${id}`);
-                if (checked.length > 0) {
+                if (requireCheckedItems(selectId, checked.length)) {
                     window.pywebview.api.extract_list_items(listKey, checked).then(success => {
                         if (success) window.pywebview.api.show_alert(getMsg("title_prompt"), getMsg("msg_extract_success"), "info");
                     });
                 }
             } else if (val === 'remove') {
                 const checked = getCheckedValues(`#${id}`);
-                if (checked.length > 0) {
+                if (requireCheckedItems(selectId, checked.length)) {
                     const remove = id === 'popup_window' ? window.pywebview.api.remove_popup_rules(checked) : window.pywebview.api.remove_list_items(listKey, checked);
                     remove.then(refreshConfigLists);
                 }
             } else if (val === 'quarantine' || val === 'whitelist') {
                 const checked = getCheckedValues(`#${id}`);
-                if (checked.length > 0) {
+                if (requireCheckedItems(selectId, checked.length)) {
                     const targetKey = val === 'quarantine' ? 'quarantine' : 'white_list';
                     window.pywebview.api.manage_named_list(targetKey, checked, 'add').then(() => refreshConfigLists());
                 }
@@ -1105,21 +1178,16 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('log_export_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
         const checked = getCheckedValues('#log_export_window');
+        if (val === 'none' || !window.pywebview || !requireCheckedItems('log_export_select', checked.length)) return;
         if (val === 'export') {
-            if (checked.length === 0) {
-                window.pywebview?.api.show_alert(getMsg("title_prompt"), getMsg("msg_sel_log_export"), "warning");
-            } else {
-                window.pywebview?.api.export_logs(checked).then(res => res && window.pywebview.api.show_alert(getMsg("title_prompt"), getMsg("msg_export_success"), "info"));
-            }
+            window.pywebview.api.export_logs(checked).then(res => res && window.pywebview.api.show_alert(getMsg("title_prompt"), getMsg("msg_export_success"), "info"));
         } else if (val === 'delete') {
-            if (checked.length > 0 && window.pywebview) {
-                window.pywebview.api.show_confirm(getMsg("title_prompt"), getMsg("msg_del_log_confirm")).then(res => {
-                    if (res) window.pywebview.api.clear_logs(checked).then(() => {
-                        window.pywebview.api.get_logs().then(logs => renderDataGrid('#log_export_window', logs.reverse().map(log => ({ time_str: `[${log.time_str}]`, level: log.level, action: log.action, source: log.source || '-', id: log.id })), cols.log, 'id', true));
-                        window.pywebview.api.show_alert(getMsg("title_prompt"), getMsg("msg_log_deleted"), "info");
-                    });
+            window.pywebview.api.show_confirm(getMsg("title_prompt"), getMsg("msg_del_log_confirm")).then(res => {
+                if (res) window.pywebview.api.clear_logs(checked).then(() => {
+                    window.pywebview.api.get_logs().then(logs => renderDataGrid('#log_export_window', logs.reverse().map(log => ({ time_str: `[${log.time_str}]`, level: log.level, action: log.action, source: log.source || '-', id: log.id })), cols.log, 'id', true));
+                    window.pywebview.api.show_alert(getMsg("title_prompt"), getMsg("msg_log_deleted"), "info");
                 });
-            }
+            });
         }
         updateCustomSelectUI('log_export_select', 'none');
     });
@@ -1251,6 +1319,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderDataGrid('#startup_window', [], cols.startup, 'id', false);
     renderDataGrid('#junk_window', [], cols.junk, 'path', true);
     renderDataGrid('#repair_window', [], cols.repair, 'id', true);
+    renderDataGrid('#shredder_window', [], cols.shredder, 'id', false);
     renderDataGrid('#whitelist_window', [], cols.fileList, 'path', false);
     renderDataGrid('#quarantine_window', [], cols.fileList, 'path', false);
     renderDataGrid('#custom_protect_window', [], cols.fileList, 'path', false);

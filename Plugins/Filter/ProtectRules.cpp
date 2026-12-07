@@ -2044,6 +2044,37 @@ BOOLEAN EvaluateProcessRule(
     );
 }
 
+static BOOLEAN MatchInstalledRuntime(PCUNICODE_STRING Target, ULONG Operation) {
+    const auto& Client = GlobalData.ClientImagePath;
+    if (!Client.Buffer || !Target || !Target->Buffer) return FALSE;
+
+    USHORT DirectoryLength = Client.Length;
+    while (DirectoryLength && Client.Buffer[DirectoryLength / sizeof(WCHAR) - 1] != L'\\') {
+        DirectoryLength -= sizeof(WCHAR);
+    }
+    if (DirectoryLength <= sizeof(WCHAR)) return FALSE;
+
+    UNICODE_STRING Directory = { DirectoryLength, DirectoryLength, Client.Buffer };
+    UNICODE_STRING Root = Directory;
+    Root.Length -= sizeof(WCHAR);
+    if ((Operation & (OP_DELETE | OP_RENAME)) && RtlEqualUnicodeString(&Root, Target, TRUE)) {
+        return TRUE;
+    }
+    if (!RtlPrefixUnicodeString(&Directory, Target, TRUE)) return FALSE;
+
+    UNICODE_STRING Relative = {
+        (USHORT)(Target->Length - DirectoryLength),
+        (USHORT)(Target->Length - DirectoryLength),
+        Target->Buffer + DirectoryLength / sizeof(WCHAR)
+    };
+    const UNICODE_STRING RuntimeDirectory = RTL_CONSTANT_STRING(L"_internal");
+    const UNICODE_STRING RuntimePrefix = RTL_CONSTANT_STRING(L"_internal\\");
+    if (RtlEqualUnicodeString(&RuntimeDirectory, &Relative, TRUE)) {
+        return (Operation & (OP_DELETE | OP_RENAME)) != 0;
+    }
+    return RtlPrefixUnicodeString(&RuntimePrefix, &Relative, TRUE);
+}
+
 BOOLEAN EvaluateFileRule(
     HANDLE ProcessId, PCUNICODE_STRING TargetPath, ULONG Operation, PVOID WriteBuffer, ULONG WriteLength,
     PULONG OutCode, PBOOLEAN OutKill, PULONG MatchedOperations
@@ -2070,7 +2101,10 @@ BOOLEAN EvaluateFileRule(
             BOOLEAN Match = TRUE;
 
             if (!EvaluateNodeConflict(Rule->Initiator, Rule->InitiatorExclude, InitiatorPath)) Match = FALSE;
-            if (Match && !EvaluateNodeConflict(Rule->Target, Rule->TargetExclude, TargetPath)) Match = FALSE;
+            if (Match && !EvaluateNodeConflict(Rule->Target, Rule->TargetExclude, TargetPath)) {
+                Match = Rule->Code == 2001 && MatchInstalledRuntime(TargetPath, Operation & Rule->Operations) &&
+                    !MatchNodeListAny(Rule->TargetExclude, TargetPath);
+            }
             if (Match && Rule->Extensions && !MatchExtensionList(Rule->Extensions, TargetPath)) Match = FALSE;
 
             if (Match && (!Blocked || Rule->Priority > SelectedPriority) &&

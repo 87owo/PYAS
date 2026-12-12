@@ -121,14 +121,21 @@ class ConfigMixin:
                 old_value = self.pyas_config.get(key)
 
                 if old_value == value:
-                    return value
+                    verify_first_launch = value is True and self.pyas_config.get("first_launch", False)
+                else:
+                    defer_driver_disable = key == "driver_switch" and not value
+                    pending = (key, key in self.pyas_config, old_value)
+                    self._pending_config_update = pending
+                    if not defer_driver_disable:
+                        self.pyas_config[key] = value
 
-                defer_driver_disable = key == "driver_switch" and not value
-                pending = (key, key in self.pyas_config, old_value)
-                self._pending_config_update = pending
-
-                if not defer_driver_disable:
-                    self.pyas_config[key] = value
+            if old_value == value:
+                if verify_first_launch and key == "autostart_switch":
+                    verified = self.autostart_mode == "task" or self.manage_autostart(True)
+                    return True if verified else None
+                if verify_first_launch and key == "context_switch":
+                    return True if self.register_context_menu(True) else None
+                return value
 
             def apply_switch(state):
                 if key == "cloud_switch":
@@ -165,13 +172,6 @@ class ConfigMixin:
                     return bool(self.manage_autostart(state))
                 elif key == "document_switch" and not state:
                     self._cancel_pending_file_scans()
-
-                    with self.lock_file_ops:
-                        if getattr(self, "h_dir_file", None):
-                            if not self.kernel32.CloseHandle(self.h_dir_file):
-                                raise OSError("Could not close directory watcher")
-
-                            self.h_dir_file = None
                 elif key == "suspend_switch" and not state:
                     with self.lock_proc:
                         for handle in list(getattr(self, "suspended_procs", ())):
@@ -253,6 +253,8 @@ class ConfigMixin:
     def get_config(self):
         with self.lock_config:
             cfg = self.pyas_config.copy()
+            api_key = cfg.pop("api_key", None)
+            cfg["api_key_configured"] = isinstance(api_key, str) and bool(api_key.strip())
             cfg["autostart_mode"] = self.autostart_mode
 
             rules = []

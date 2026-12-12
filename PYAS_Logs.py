@@ -2,6 +2,7 @@ from PYAS_Diagnostics import (
     log_exception,
     create_log_entry,
     is_ui_log_entry,
+    read_report,
     MAX_LOG_ENTRIES,
 )
 import os
@@ -15,17 +16,19 @@ from PYAS_Storage import atomic_write_json
 class LogMixin:
     def load_logs(self):
         with self.lock_logs:
-            pending_logs = list(self.logs_data)
-
-            if self.file_log and os.path.exists(self.file_log):
+            if self.file_log:
                 try:
-                    with open(self.file_log, "r", encoding="utf-8") as f:
-                        loaded_logs = json.load(f)
+                    self._restore_report()
+                except OSError:
+                    self._report_load_failed = True
+                    log_exception("PYAS_Logs.LogMixin.load_logs")
 
-                    self.logs_data = (loaded_logs + pending_logs)[-MAX_LOG_ENTRIES:]
-                except Exception:
-                    log_exception("PYAS_Logs.LogMixin.load_logs:17")
-                    self.logs_data = pending_logs
+    def _restore_report(self):
+        existing = read_report(self.file_log)
+        pending_ids = {entry["id"] for entry in self.logs_data}
+        previous = [entry for entry in existing if entry["id"] not in pending_ids]
+        self.logs_data = (previous + self.logs_data)[-MAX_LOG_ENTRIES:]
+        self._report_load_failed = False
 
     def log_flush_thread(self):
         while not getattr(self, "closing", False):
@@ -139,6 +142,8 @@ class LogMixin:
                 return False
 
             try:
+                if getattr(self, "_report_load_failed", False):
+                    self._restore_report()
                 atomic_write_json(self.file_log, self.logs_data)
                 self.logs_dirty = False
                 return True

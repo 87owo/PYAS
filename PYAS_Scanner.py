@@ -9,73 +9,90 @@ from itertools import islice
 import ctypes
 import ctypes.wintypes
 from PYAS_Tools import MEMORY_BASIC_INFORMATION
+from PYAS_WinAPI import ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, FILE_SCAN_RETRY_SECONDS
 from PYAS_Cloud import CloudQueueMixin
 
 
 class ScannerMixin(CloudQueueMixin):
+    _FILE_SCAN_RETRY_LIMIT = 3
+
+    def _defer_locked_scan(self, task, path, callback, error, attempt):
+        if error in (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION) and attempt < self._FILE_SCAN_RETRY_LIMIT:
+            delay = 0.5 if task == "verify" else FILE_SCAN_RETRY_SECONDS
+            return self._schedule_file_task(
+                task, path, lambda pending: callback(pending, attempt + 1),
+                delay * (2 ** attempt),
+            )
+        return False
+
     def init_engine_thread(self):
+        ready = False
         try:
             self.start_daemon_thread(self.backup_mbr)
             self.start_daemon_thread(self.relock_file)
             self.start_daemon_thread(self.init_whitelist)
             self.start_daemon_thread(self.popup_intercept_thread)
 
-            def log_callback(x):
-                self.write_log("INFO", "Load Engine", source=os.path.basename(x))
+            def log_callback(path):
+                self.write_log("INFO", "Load Engine", source=os.path.basename(path))
 
-            self.heuristic.load_path(self.path_heuristic, callback=log_callback)
-            self.properties.load_path(self.path_properties, callback=log_callback)
-            self.write_log("INFO", "System", detail="Engine Initialization Complete")
-
-            if "-scan" in self.args_pyas:
+            for engine, path in ((self.heuristic, self.path_heuristic),
+                                 (self.properties, self.path_properties)):
                 try:
-                    idx = self.args_pyas.index("-scan")
-                    self.trigger_context_scan(self.args_pyas[idx + 1])
+                    engine.load_path(path, callback=log_callback)
                 except Exception:
-                    log_exception("PYAS_Scanner.ScannerMixin.init_engine_thread:31")
-                    pass
+                    log_exception("PYAS_Scanner.ScannerMixin.init_engine_thread.load")
+
+            engines_loaded = self.heuristic.rules is not None or (
+                self.properties.model is not None and bool(self.properties.feature_order)
+            )
+            if engines_loaded and "-scan" in self.args_pyas:
+                try:
+                    index = self.args_pyas.index("-scan")
+                    self.trigger_context_scan(self.args_pyas[index + 1])
+                except Exception:
+                    log_exception("PYAS_Scanner.ScannerMixin.init_engine_thread.context_scan")
 
             with self.lock_config:
-                first_launch = self.pyas_config.get("first_launch", True)
                 driver_enabled = self.pyas_config.get("driver_switch", False)
                 context_enabled = self.pyas_config.get("context_switch", True)
 
             self.register_context_menu(context_enabled)
 
-            if not first_launch:
+            with self.lock_config:
+                for switch, target in (
+                    ("process_switch", self.protect_proc_thread),
+                    ("document_switch", self.protect_file_thread),
+                    ("system_switch", self.protect_system_thread),
+                    ("network_switch", self.protect_net_thread),
+                ):
+                    if self.pyas_config.get(switch):
+                        self.start_feature_thread(target, switch)
+
+            if driver_enabled and not (
+                self.install_system_driver() and self.start_driver_listener(wait_ready=True)
+            ):
+                self.stop_system_driver()
                 with self.lock_config:
-                    if self.pyas_config.get("process_switch"):
-                        self.start_feature_thread(self.protect_proc_thread, "process_switch")
+                    self.pyas_config["driver_switch"] = False
+                    self.save_config()
+                self.write_log("WARN", "System", detail="Driver Protection Failed to Start", success=False)
 
-                    if self.pyas_config.get("document_switch"):
-                        self.start_feature_thread(self.protect_file_thread, "document_switch")
+            ready = engines_loaded
+        except Exception as error:
+            log_exception("PYAS_Scanner.ScannerMixin.init_engine_thread")
+            self.write_log("WARN", "init_engine_thread", detail=str(error), success=False)
 
-                    if self.pyas_config.get("system_switch"):
-                        self.start_feature_thread(self.protect_system_thread, "system_switch")
-
-                    if self.pyas_config.get("network_switch"):
-                        self.start_feature_thread(self.protect_net_thread, "network_switch")
-
-                if driver_enabled:
-                    if self.install_system_driver() and self.start_driver_listener(wait_ready=True):
-                        pass
-                    else:
-                        self.stop_system_driver()
-
-                        with self.lock_config:
-                            self.pyas_config["driver_switch"] = False
-                            self.save_config()
-
-                        self.write_log(
-                            "WARN",
-                            "System",
-                            detail="Driver Protection Failed to Start",
-                            success=False,
-                        )
-
-        except Exception as e:
-            log_exception("PYAS_Scanner.ScannerMixin.init_engine_thread:72")
-            self.write_log("WARN", "init_engine_thread", detail=str(e), success=False)
+        with self.lock_config:
+            self.engine_ready = ready
+        self.write_log(
+            "INFO" if ready else "WARN", "System",
+            detail="Engine Initialization Complete" if ready else "Engine Initialization Failed",
+            success=ready,
+        )
+        if getattr(self, "_window", None):
+            self.ui_queue.put(f"window.onEngineReady?.({json.dumps(ready)});")
+        return ready
 
     def yield_files(self, targets):
         if isinstance(targets, str):
@@ -105,7 +122,7 @@ class ScannerMixin(CloudQueueMixin):
             return bool(getattr(st, "st_file_attributes", 0) & 0x400)
         except OSError:
             log_exception("PYAS_Scanner.ScannerMixin._is_reparse_point:101")
-            return False
+            return True
 
     def scan_engine(self, file_path):
         with self.lock_config:
@@ -133,7 +150,7 @@ class ScannerMixin(CloudQueueMixin):
 
         return False
 
-    def safe_scan_engine(self, file_path):
+    def safe_scan_engine(self, file_path, *, retry_attempt=0):
         norm_path = self.norm_path(file_path)
 
         if not norm_path:
@@ -142,9 +159,15 @@ class ScannerMixin(CloudQueueMixin):
         gate, error = self._acquire_file_scan_gate(norm_path)
 
         if not gate:
-            self.write_log("WARN", "Scan Deferred", source=norm_path, code=error, success=False)
-            self._schedule_file_task("verify", norm_path, self._retry_verified_scan, 0.5)
-            return self.scan_engine(norm_path)
+            deferred = self._defer_locked_scan(
+                "verify", norm_path, self._retry_verified_scan, error, retry_attempt
+            )
+            self.write_log(
+                "WARN", "Scan Deferred", source=norm_path, code=error,
+                detail="File will be retried" if deferred else "File could not be verified",
+                success=False,
+            )
+            return None
 
         try:
             file_hash = self.calc_file_hash(norm_path)
@@ -207,15 +230,15 @@ class ScannerMixin(CloudQueueMixin):
         finally:
             self.kernel32.CloseHandle(gate)
 
-    def _retry_verified_scan(self, file_path):
+    def _retry_verified_scan(self, file_path, retry_attempt):
         if self.closing or not os.path.isfile(file_path):
             return
 
-        result = self.safe_scan_engine(file_path)
+        result = self.safe_scan_engine(file_path, retry_attempt=retry_attempt)
 
         if result:
             self.manage_named_list(
-                "quarantine", [file_path], action="add", lock_func=self.lock_file
+                "quarantine", [file_path], action="add", lock_func=self._lock_file
             )
             self.write_log(
                 "BLOCK",
@@ -347,7 +370,7 @@ class ScannerMixin(CloudQueueMixin):
                 try:
                     with self.lock_file_ops:
                         if norm_path in self.virus_lock:
-                            self.lock_file(norm_path, False)
+                            self._lock_file(norm_path, False)
                             was_locked = True
 
                     if self.is_in_whitelist(norm_path):
@@ -400,7 +423,7 @@ class ScannerMixin(CloudQueueMixin):
 
                 finally:
                     if was_locked:
-                        self.lock_file(norm_path, True)
+                        self._lock_file(norm_path, True)
 
         finally:
             with self.lock_virus:
@@ -578,7 +601,7 @@ class ScannerMixin(CloudQueueMixin):
         try:
             with self.lock_file_ops:
                 if file_path in self.virus_lock:
-                    self.lock_file(file_path, False)
+                    self._lock_file(file_path, False)
 
             target_key = os.path.normcase(self.norm_path(file_path, must_exist=False) or file_path)
 
@@ -609,7 +632,7 @@ class ScannerMixin(CloudQueueMixin):
             pass
         except Exception as e:
             log_exception("PYAS_Scanner.ScannerMixin._retry_virus_delete:486")
-            self.lock_file(file_path, True, quiet=True)
+            self._lock_file(file_path, True, quiet=True)
             self._queue_virus_delete(file_path)
             self.write_log("INFO", "Virus Delete Deferred", source=file_path, detail=str(e))
             return
@@ -635,6 +658,9 @@ class ScannerMixin(CloudQueueMixin):
         )
 
     def solve_scan(self, file_paths):
+        if not isinstance(file_paths, (list, tuple)) or not file_paths:
+            return []
+
         deleted_paths = []
         proc_map = {}
 
@@ -650,19 +676,26 @@ class ScannerMixin(CloudQueueMixin):
 
         with self.lock_virus:
             deleted_set = set()
+            result_paths = {os.path.normcase(path): path for path in self.virus_results}
+            handled = set()
 
             for raw_path in file_paths:
-
-                path = self.norm_path(raw_path, must_exist=False)
-
-                if not path:
+                if not isinstance(raw_path, str) or not raw_path or "\0" in raw_path:
                     continue
+                normalized = self.norm_path(raw_path, must_exist=False)
+                if not normalized:
+                    continue
+                path_key = os.path.normcase(normalized)
+                path = result_paths.get(path_key)
+                if path is None or path_key in handled:
+                    continue
+                handled.add(path_key)
 
                 current_time = time.time()
 
                 if current_time - last_update >= 0.05:
                     if self._window:
-                        self._window.evaluate_js(
+                        self.ui_queue.put(
                             f"if(window.updateDeleteProgress) window.updateDeleteProgress({json.dumps(path.replace(os.sep, '/'))});"
                         )
 
@@ -670,9 +703,7 @@ class ScannerMixin(CloudQueueMixin):
 
                 try:
                     if path in self.virus_lock:
-                        self.lock_file(path, False)
-
-                    path_key = os.path.normcase(path)
+                        self._lock_file(path, False)
 
                     if path_key in proc_map:
                         for pid in proc_map[path_key]:
@@ -690,7 +721,7 @@ class ScannerMixin(CloudQueueMixin):
                         os.remove(path)
                     except Exception as e:
                         log_exception("PYAS_Scanner.ScannerMixin.solve_scan:544")
-                        self.lock_file(path, True, quiet=True)
+                        self._lock_file(path, True, quiet=True)
                         self._queue_virus_delete(path)
                         self.write_log("INFO", "Virus Delete Deferred", source=path, detail=str(e))
                         continue
@@ -709,7 +740,7 @@ class ScannerMixin(CloudQueueMixin):
 
                 except Exception as e:
                     log_exception("PYAS_Scanner.ScannerMixin.solve_scan:555")
-                    self.lock_file(path, True)
+                    self._lock_file(path, True)
                     self.write_log(
                         "SCAN",
                         "Virus Delete",
@@ -741,7 +772,7 @@ class ScannerMixin(CloudQueueMixin):
         }
 
         if self._window:
-            self._window.evaluate_js(
+            self.ui_queue.put(
                 f"if(window.finishScan) window.finishScan({json.dumps(messages)}, {remaining});"
             )
 

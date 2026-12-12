@@ -1,4 +1,5 @@
 import logging
+import math
 import atexit
 import json
 import os
@@ -15,6 +16,7 @@ from PYAS_Version import VERSION
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 MAX_LOG_ENTRIES = 10000
+MAX_REPORT_BYTES = 64 * 1024 * 1024
 BACKGROUND_DIAGNOSTIC_ACTIONS = frozenset(
     {
         "Scan Engine",
@@ -119,6 +121,50 @@ def _writable_report_path(fallback):
     return path
 
 
+def read_report(path):
+    try:
+        with open(path, "rb") as stream:
+            initial = os.fstat(stream.fileno())
+            data = stream.read(MAX_REPORT_BYTES + 1) if initial.st_size <= MAX_REPORT_BYTES else None
+    except FileNotFoundError:
+        return []
+
+    try:
+        if data is None or len(data) > MAX_REPORT_BYTES:
+            raise ValueError("Report.json exceeds the read limit")
+        rows = json.loads(data.decode("utf-8-sig"))
+        if not isinstance(rows, list):
+            raise ValueError("Report.json must contain a list")
+    except (ValueError, RecursionError):
+        current = os.stat(path)
+        if not os.path.samestat(initial, current) or (
+            initial.st_size, initial.st_mtime_ns
+        ) != (current.st_size, current.st_mtime_ns):
+            raise OSError("Report.json changed during recovery")
+        os.rename(path, f"{path}.invalid-{uuid.uuid4().hex}")
+        return []
+
+    valid = []
+    identifiers = set()
+    for row in reversed(rows):
+        if not isinstance(row, dict) or type(row.get("id")) not in (str, int):
+            continue
+        if row["id"] in identifiers or any(
+            type(value) not in (str, int, float, bool, type(None))
+            or (type(value) is float and not math.isfinite(value))
+            for value in row.values()
+        ):
+            continue
+        if any(row.get(key) is not None and not isinstance(row[key], str) for key in ("level", "action")):
+            continue
+        identifiers.add(row["id"])
+        valid.append(row)
+        if len(valid) == MAX_LOG_ENTRIES:
+            break
+    valid.reverse()
+    return valid
+
+
 class ReportHandler(logging.Handler):
     def __init__(self, path):
         super().__init__()
@@ -184,16 +230,8 @@ class ReportHandler(logging.Handler):
             return True
 
         try:
-            existing = []
-
-            if os.path.exists(self.baseFilename):
-                with open(self.baseFilename, "r", encoding="utf-8") as stream:
-                    existing = json.load(stream)
-
-                if not isinstance(existing, list):
-                    return False
-
-            identifiers = {entry.get("id") for entry in existing if isinstance(entry, dict)}
+            existing = read_report(self.baseFilename)
+            identifiers = {entry["id"] for entry in existing}
             merged = existing + [entry for entry in self.pending if entry["id"] not in identifiers]
             atomic_write_json(self.baseFilename, merged[-MAX_LOG_ENTRIES:])
             return True
@@ -269,10 +307,15 @@ def log_exception(context, level=logging.WARNING):
         return
 
     _local.exceptions = getattr(_local, "exceptions", 0) + 1
-    key = (context, exc_info[0])
     now = time.monotonic()
 
     try:
+        fingerprint = hash(str(exc_info[1]))
+        frame = exc_info[2]
+        while frame is not None:
+            fingerprint = hash((fingerprint, frame.tb_frame.f_code, frame.tb_lineno))
+            frame = frame.tb_next
+        key = (context, exc_info[0], fingerprint)
         with _lock:
             previous, suppressed = _recent.pop(key, (float("-inf"), 0))
 

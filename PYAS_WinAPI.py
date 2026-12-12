@@ -37,6 +37,25 @@ class MIB_TCPROW_OWNER_PID(ctypes.Structure):
     ]
 
 
+class TCP_ESTATS_DATA_ROD(ctypes.Structure):
+    _fields_ = [
+        ("DataBytesOut", ctypes.c_ulonglong),
+        ("DataSegsOut", ctypes.c_ulonglong),
+        ("DataBytesIn", ctypes.c_ulonglong),
+        ("DataSegsIn", ctypes.c_ulonglong),
+        ("SegsOut", ctypes.c_ulonglong),
+        ("SegsIn", ctypes.c_ulonglong),
+        ("SoftErrors", ctypes.wintypes.ULONG),
+        ("SoftErrorReason", ctypes.wintypes.ULONG),
+        ("SndUna", ctypes.wintypes.ULONG),
+        ("SndNxt", ctypes.wintypes.ULONG),
+        ("SndMax", ctypes.wintypes.ULONG),
+        ("ThruBytesAcked", ctypes.c_ulonglong),
+        ("RcvNxt", ctypes.wintypes.ULONG),
+        ("ThruBytesReceived", ctypes.c_ulonglong),
+    ]
+
+
 class FILE_NOTIFY_INFORMATION(ctypes.Structure):
     _fields_ = [
         ("NextEntryOffset", ctypes.wintypes.DWORD),
@@ -174,6 +193,7 @@ class RECT(ctypes.Structure):
 FLT_PORT_FLAG_SYNC_HANDLE = 0x00000001
 HRESULT_IO_PENDING = 0x800703E5
 ERROR_OPERATION_ABORTED = 995
+ERROR_IO_PENDING = 997
 ERROR_NOT_FOUND = 1168
 ERROR_SHARING_VIOLATION = 32
 ERROR_LOCK_VIOLATION = 33
@@ -185,6 +205,8 @@ FILE_SHARE_READ = 0x00000001
 FILE_SHARE_WRITE = 0x00000002
 OPEN_EXISTING = 3
 FILE_ATTRIBUTE_NORMAL = 0x00000080
+FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+FILE_FLAG_OVERLAPPED = 0x40000000
 IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400
 IOCTL_STORAGE_GET_HOTPLUG_INFO = 0x002D0C14
 STORAGE_DEVICE_PROPERTY = 0
@@ -337,8 +359,31 @@ class WindowsMixin:
                 log_exception("PYAS_WinAPI.WindowsMixin.init_windll:323")
                 self.write_log("WARN", "init_windll", detail=str(e), success=False)
 
+        self.iphlpapi.GetExtendedTcpTable.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.wintypes.DWORD), ctypes.wintypes.BOOL,
+            ctypes.wintypes.ULONG, ctypes.c_int, ctypes.wintypes.ULONG,
+        ]
+        self.iphlpapi.GetExtendedTcpTable.restype = ctypes.wintypes.DWORD
+        self.iphlpapi.GetPerTcpConnectionEStats.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.wintypes.ULONG, ctypes.wintypes.ULONG,
+            ctypes.c_void_p, ctypes.wintypes.ULONG, ctypes.wintypes.ULONG,
+            ctypes.c_void_p, ctypes.wintypes.ULONG, ctypes.wintypes.ULONG,
+        ]
+        self.iphlpapi.GetPerTcpConnectionEStats.restype = ctypes.wintypes.ULONG
+        self.iphlpapi.SetPerTcpConnectionEStats.argtypes = [
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p,
+            ctypes.wintypes.ULONG, ctypes.wintypes.ULONG, ctypes.wintypes.ULONG,
+        ]
+        self.iphlpapi.SetPerTcpConnectionEStats.restype = ctypes.wintypes.ULONG
+
         self.user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
         self.user32.FindWindowW.restype = ctypes.wintypes.HWND
+        self.user32.GetForegroundWindow.argtypes = []
+        self.user32.GetForegroundWindow.restype = ctypes.wintypes.HWND
+        self.user32.GetWindowThreadProcessId.argtypes = [
+            ctypes.wintypes.HWND, ctypes.POINTER(ctypes.wintypes.DWORD),
+        ]
+        self.user32.GetWindowThreadProcessId.restype = ctypes.wintypes.DWORD
         self.user32.ShowWindow.argtypes = [ctypes.wintypes.HWND, ctypes.c_int]
         self.user32.ShowWindow.restype = ctypes.wintypes.BOOL
         self.user32.SendMessageTimeoutW.argtypes = [
@@ -544,6 +589,14 @@ class WindowsMixin:
         self.kernel32.CreateEventW.restype = ctypes.wintypes.HANDLE
         self.kernel32.WaitForSingleObject.argtypes = [ctypes.wintypes.HANDLE, ctypes.wintypes.DWORD]
         self.kernel32.WaitForSingleObject.restype = ctypes.wintypes.DWORD
+        self.kernel32.ReadDirectoryChangesW.argtypes = [
+            ctypes.wintypes.HANDLE, ctypes.c_void_p, ctypes.wintypes.DWORD,
+            ctypes.wintypes.BOOL, ctypes.wintypes.DWORD,
+            ctypes.POINTER(ctypes.wintypes.DWORD), ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self.kernel32.ReadDirectoryChangesW.restype = ctypes.wintypes.BOOL
+        self.kernel32.ResetEvent.argtypes = [ctypes.wintypes.HANDLE]
+        self.kernel32.ResetEvent.restype = ctypes.wintypes.BOOL
         self.kernel32.CancelIoEx.argtypes = [ctypes.wintypes.HANDLE, ctypes.c_void_p]
         self.kernel32.CancelIoEx.restype = ctypes.wintypes.BOOL
         self.kernel32.GetOverlappedResult.argtypes = [

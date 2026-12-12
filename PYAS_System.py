@@ -119,7 +119,7 @@ class SystemMixin:
             self.kernel32.CloseHandle(handle)
 
     def backup_mbr(self, max_drives=26):
-        self.mbr_backup = {}
+        snapshot = {}
 
         for drive in range(max_drives):
             if not self._is_internal_physical_drive(drive):
@@ -130,11 +130,13 @@ class SystemMixin:
                     mbr = f.read(512)
 
                     if len(mbr) == 512 and mbr[510:512] == b"\x55\xAA":
-                        self.mbr_backup[drive] = mbr
+                        snapshot[drive] = mbr
 
             except Exception:
                 log_exception("PYAS_System.SystemMixin.backup_mbr:97")
                 continue
+
+        self.mbr_backup = snapshot
 
     def check_system_mbr(self):
         for drive, mbr_value in list(self.mbr_backup.items()):
@@ -284,7 +286,13 @@ class SystemMixin:
                 while True:
                     try:
                         subkey = winreg.EnumKey(reg, i)
+                    except OSError as error:
+                        if getattr(error, "winerror", None) != 259:
+                            log_exception("PYAS_System.SystemMixin.check_system_image.enumerate")
+                        break
+                    i += 1
 
+                    try:
                         with winreg.OpenKey(reg, subkey, 0, winreg.KEY_READ) as sub_reg:
                             for val in ["Debugger", "UseFilter", "GlobalFlag", "MitigationOptions"]:
                                 try:
@@ -294,10 +302,8 @@ class SystemMixin:
                                 except FileNotFoundError:
                                     pass
 
-                        i += 1
                     except OSError:
                         log_exception("PYAS_System.SystemMixin.check_system_image:185")
-                        break
 
         except Exception:
             log_exception("PYAS_System.SystemMixin.check_system_image:188")
@@ -391,26 +397,29 @@ class SystemMixin:
                 while True:
                     try:
                         subkey = winreg.EnumKey(reg, i)
+                    except OSError as error:
+                        if getattr(error, "winerror", None) != 259:
+                            log_exception("PYAS_System.SystemMixin.scan_system_repair.enumerate")
+                        break
+                    i += 1
 
+                    try:
                         with winreg.OpenKey(reg, subkey, 0, winreg.KEY_READ) as sub_reg:
                             for val in ["Debugger", "UseFilter", "GlobalFlag", "MitigationOptions"]:
                                 try:
                                     winreg.QueryValueEx(sub_reg, val)
-                                    items.append(
-                                        {
-                                            "id": f"image|{subkey}",
-                                            "display": "repair_hijack",
-                                            "path": rf"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\{subkey}",
-                                        }
-                                    )
-                                    break
                                 except FileNotFoundError:
-                                    pass
-
-                        i += 1
+                                    continue
+                                items.append(
+                                    {
+                                        "id": f"image|{subkey}",
+                                        "display": "repair_hijack",
+                                        "path": rf"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\{subkey}",
+                                    }
+                                )
+                                break
                     except OSError:
-                        log_exception("PYAS_System.SystemMixin.scan_system_repair:247")
-                        break
+                        log_exception("PYAS_System.SystemMixin.scan_system_repair.read_subkey")
 
         except Exception:
             log_exception("PYAS_System.SystemMixin.scan_system_repair:250")
@@ -476,7 +485,13 @@ class SystemMixin:
                 while True:
                     try:
                         subkey = winreg.EnumKey(reg, i)
+                    except OSError as error:
+                        if getattr(error, "winerror", None) != 259:
+                            log_exception("PYAS_System.SystemMixin.repair_system_image.enumerate")
+                        break
+                    i += 1
 
+                    try:
                         with winreg.OpenKey(reg, subkey, 0, winreg.KEY_ALL_ACCESS) as sub_reg:
                             for val in ["Debugger", "UseFilter", "GlobalFlag", "MitigationOptions"]:
                                 try:
@@ -484,10 +499,8 @@ class SystemMixin:
                                 except FileNotFoundError:
                                     pass
 
-                        i += 1
                     except OSError:
                         log_exception("PYAS_System.SystemMixin.repair_system_image:292")
-                        break
 
         except Exception as e:
             log_exception("PYAS_System.SystemMixin.repair_system_image:295")
@@ -524,38 +537,70 @@ class SystemMixin:
             self.write_log("WARN", "repair_system_wallpaper", detail=str(e), success=False)
 
     def execute_system_repair(self, items):
+        if not isinstance(items, (list, tuple)) or not items or len(items) > 1000:
+            return False
+        if any(not isinstance(item, str) or not item for item in items):
+            return False
+        if not self.lock_system_repair.acquire(blocking=False):
+            return False
+
         try:
-            types = set(item.split("|")[0] for item in items)
+            selected = set(items)
+            current = {item["id"] for item in self.scan_system_repair()}
+            if not selected <= current:
+                return False
 
-            if "mbr" in types:
-                self.repair_system_mbr()
+            categories = {item.partition("|")[0] for item in selected}
+            repairs = {
+                "mbr": ("Master boot record", self.repair_system_mbr),
+                "restrict": ("System policy restrictions", self.repair_system_restrict),
+                "file_type": ("Executable file associations", self.repair_system_file_type),
+                "file_icon": ("Executable file icons", self.repair_system_file_icon),
+                "image": ("Image File Execution Options", self.repair_system_image),
+                "wallpaper": ("Desktop wallpaper", self.repair_system_wallpaper),
+            }
+            if not categories <= repairs.keys():
+                return False
+            actions = [repair for category, repair in repairs.items() if category in categories]
+            if not self._confirm_system_repair([label for label, _ in actions]):
+                return False
+            if self.closing or not selected <= {item["id"] for item in self.scan_system_repair()}:
+                return False
 
-            if "restrict" in types:
-                self.repair_system_restrict()
-
-            if "file_type" in types:
-                self.repair_system_file_type()
-
-            if "file_icon" in types:
-                self.repair_system_file_icon()
-
-            if "image" in types:
-                self.repair_system_image()
-
-            if "wallpaper" in types:
-                self.repair_system_wallpaper()
+            for _, repair in actions:
+                repair()
 
             self.write_log(
-                "INFO", "System Repair", detail=f"Repaired {len(items)} items", operate=True
+                "INFO", "System Repair", detail=f"Requested repair for {len(selected)} findings",
+                operate=True
             )
             return True
-
-        except Exception as e:
-            log_exception("PYAS_System.SystemMixin.execute_system_repair:339")
+        except Exception as error:
+            log_exception("PYAS_System.SystemMixin.execute_system_repair")
             self.write_log(
-                "WARN", "execute_system_repair", detail=str(e), operate=True, success=False
+                "WARN", "execute_system_repair", detail=str(error), operate=True, success=False
             )
             return False
+        finally:
+            self.lock_system_repair.release()
+
+    def _confirm_system_repair(self, categories):
+        prompt = self._loc({
+            "traditional_switch": "要修復以下類別嗎？修復會套用至整個類別。",
+            "simplified_switch": "要修复以下类别吗？修复将应用于整个类别。",
+            "english_switch": "Apply system repairs to each of these categories?",
+            "japanese_switch": "次の各カテゴリにシステム修復を適用しますか？",
+            "korean_switch": "다음 각 범주에 시스템 복구를 적용하시겠습니까?",
+            "french_switch": "Appliquer les réparations système à chacune de ces catégories ?",
+            "spanish_switch": "¿Aplicar reparaciones del sistema a cada una de estas categorías?",
+            "hindi_switch": "क्या इन सभी श्रेणियों पर सिस्टम मरम्मत लागू करें?",
+            "arabic_switch": "هل تريد تطبيق إصلاحات النظام على كل فئة من هذه الفئات؟",
+            "russian_switch": "Применить исправления системы к каждой из этих категорий?",
+            "slovenian_switch": "Ali želite uporabiti popravila sistema za vsako od teh kategorij?",
+            "german_switch": "Systemreparaturen auf jede dieser Kategorien anwenden?",
+        })
+        message = prompt + "\n\n" + "\n".join(categories)
+        return self.user32.MessageBoxW(0, message, "PYAS Security", 0x124) == 6
 
     def protect_system_thread(self):
         while True:

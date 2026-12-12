@@ -9,17 +9,20 @@ import ctypes
 import ctypes.wintypes
 from PYAS_WinAPI import FILE_NOTIFY_INFORMATION, MEMORY_BASIC_INFORMATION
 from PYAS_WinAPI import (
-    ERROR_LOCK_VIOLATION,
-    ERROR_SHARING_VIOLATION,
+    ERROR_IO_PENDING,
     FILE_ATTRIBUTE_NORMAL,
     FILE_SCAN_DEBOUNCE_SECONDS,
-    FILE_SCAN_RETRY_SECONDS,
+    FILE_FLAG_BACKUP_SEMANTICS,
+    FILE_FLAG_OVERLAPPED,
     FILE_SHARE_READ,
     GENERIC_READ,
     INVALID_HANDLE_VALUE,
     OPEN_EXISTING,
+    OVERLAPPED,
     PYAS_PROCESS_NETWORK_ACCESS,
     PYAS_PROCESS_SCAN_ACCESS,
+    WAIT_OBJECT_0,
+    WAIT_TIMEOUT,
 )
 
 
@@ -252,57 +255,77 @@ class RealtimeMixin:
 
         return None
 
-    def protect_file_thread(self):
-        with self.lock_file_ops:
-            if getattr(self, "h_dir_file", None):
-                return
+    def _directory_watch_enabled(self):
+        with self.lock_config:
+            return not self.closing and self.pyas_config.get("document_switch", False)
 
-        hDir = self.kernel32.CreateFileW(
-            self.path_user, 0x0001, 0x00000007, None, 3, 0x02000000, None
+    def _read_directory_changes(self, directory, event, buffer):
+        operation = OVERLAPPED()
+        operation.hEvent = event
+        pending = ctypes.byref(operation)
+        received = ctypes.wintypes.DWORD()
+        if not self.kernel32.ResetEvent(event):
+            raise ctypes.WinError(ctypes.get_last_error())
+        queued = self.kernel32.ReadDirectoryChangesW(
+            directory, buffer, ctypes.sizeof(buffer), True, 0x0000001F, None, pending, None
         )
+        if not queued:
+            error = ctypes.get_last_error()
+            if error != ERROR_IO_PENDING:
+                raise ctypes.WinError(error)
 
-        if not hDir or hDir == -1:
+        completed = False
+        try:
+            while self._directory_watch_enabled():
+                status = self.kernel32.WaitForSingleObject(event, 250)
+                if status == WAIT_OBJECT_0:
+                    completed = True
+                    if not self.kernel32.GetOverlappedResult(directory, pending, ctypes.byref(received), True):
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    return received.value
+                if status != WAIT_TIMEOUT:
+                    raise ctypes.WinError(ctypes.get_last_error())
+            return None
+        finally:
+            if not completed:
+                self.kernel32.CancelIoEx(directory, pending)
+                self.kernel32.GetOverlappedResult(directory, pending, ctypes.byref(received), True)
+
+    def protect_file_thread(self):
+        if not self._directory_watch_enabled():
             return
 
-        with self.lock_file_ops:
-            self.h_dir_file = hDir
+        directory = self.kernel32.CreateFileW(
+            self.path_user, 0x0001, 0x00000007, None, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, None,
+        )
+        if not directory or directory == INVALID_HANDLE_VALUE:
+            return
 
+        event = None
         try:
+            event = self.kernel32.CreateEventW(None, True, False, None)
+            if not event:
+                raise ctypes.WinError(ctypes.get_last_error())
             buffer = ctypes.create_string_buffer(262144)
             temp_prefix = os.path.normcase(self.path_temp)
 
             if not temp_prefix.endswith(os.sep):
                 temp_prefix += os.sep
 
-            while True:
-                with self.lock_config:
-                    if not self.pyas_config.get("document_switch", False):
-                        break
-
+            while self._directory_watch_enabled():
                 try:
-                    bytes_returned = ctypes.wintypes.DWORD()
-                    res = self.kernel32.ReadDirectoryChangesW(
-                        self.h_dir_file,
-                        buffer,
-                        ctypes.sizeof(buffer),
-                        True,
-                        0x0000001F,
-                        ctypes.byref(bytes_returned),
-                        None,
-                        None,
-                    )
-
-                    if not res:
-                        raise OSError(ctypes.get_last_error(), "Directory watcher read failed")
-
-                    if bytes_returned.value == 0:
+                    bytes_returned = self._read_directory_changes(directory, event, buffer)
+                    if bytes_returned is None or not self._directory_watch_enabled():
+                        break
+                    if bytes_returned == 0:
                         self._schedule_file_task(
                             "recovery", self.path_user, lambda _: self._recover_file_tasks(), 0
                         )
                         continue
 
                     for action, raw_filename in iter_file_notifications(
-                        buffer, bytes_returned.value
+                        buffer, bytes_returned
                     ):
                         if raw_filename and action in [1, 3, 5]:
                             file_path = self.norm_path(
@@ -340,15 +363,12 @@ class RealtimeMixin:
                     )
                     time.sleep(0.25)
         finally:
-            with self.lock_file_ops:
-                if getattr(self, "h_dir_file", None):
-                    try:
-                        self.kernel32.CloseHandle(self.h_dir_file)
-                    except Exception:
-                        log_exception("PYAS_Realtime.RealtimeMixin.protect_file_thread:237")
-                        pass
-
-                    self.h_dir_file = None
+            for handle in (event, directory):
+                if handle and not self.kernel32.CloseHandle(handle):
+                    self.write_log(
+                        "WARN", "Directory Watcher", code=ctypes.get_last_error(),
+                        detail="Could not close directory watcher handle", success=False,
+                    )
 
     def _cancel_pending_file_tasks(self, task_name=None, target_path=None):
         scheduler = getattr(self, "file_scheduler", None)
@@ -402,7 +422,7 @@ class RealtimeMixin:
             path = entry.get("file") if isinstance(entry, dict) else entry
 
             if path:
-                self.lock_file(path, True, quiet=True)
+                self._lock_file(path, True, quiet=True)
 
         for file_path, _ in self.yield_files(self.path_user):
             with self.lock_config:
@@ -447,7 +467,7 @@ class RealtimeMixin:
 
         return handle, 0
 
-    def handle_new_file(self, file_path):
+    def handle_new_file(self, file_path, retry_attempt=0):
         try:
             with self.lock_config:
                 if not self.pyas_config.get("document_switch", False):
@@ -456,9 +476,14 @@ class RealtimeMixin:
             gate_handle, error = self._acquire_file_scan_gate(file_path)
 
             if not gate_handle:
-                if error in (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION):
-                    self._queue_file_scan(file_path, FILE_SCAN_RETRY_SECONDS)
-
+                deferred = self._defer_locked_scan(
+                    "scan", file_path, self.handle_new_file, error, retry_attempt
+                )
+                if not deferred:
+                    self.write_log(
+                        "WARN", "Scan Deferred", source=file_path, code=error,
+                        detail="File could not be verified", success=False,
+                    )
                 return
 
             try:
@@ -472,7 +497,7 @@ class RealtimeMixin:
                 if result:
                     if (
                         self.manage_named_list(
-                            "quarantine", [file_path], action="add", lock_func=self.lock_file
+                            "quarantine", [file_path], action="add", lock_func=self._lock_file
                         )
                         > 0
                     ):

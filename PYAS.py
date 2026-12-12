@@ -47,8 +47,10 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler
 from PIL import Image
 from socketserver import ThreadingTCPServer
+from urllib.parse import unquote, urlsplit
 from webview.dom import DOMEventHandler
 from PYAS_Engine import sign_scanner, rule_scanner, pe_scanner, cloud_scanner
+from PYAS_Cloud import cloud_origin
 from PYAS_Protect import ProtectMixin
 from PYAS_Scanner import ScannerMixin
 from PYAS_Tools import (
@@ -76,6 +78,47 @@ from PYAS_Tools import (
 
 
 PYAS_WINDOW_TITLE = "PYAS Security"
+WEBVIEW_API_METHODS = (
+    "add_popup_rule",
+    "capture_popup_window",
+    "check_update",
+    "clean_system_junk",
+    "clear_logs",
+    "execute_system_repair",
+    "export_logs",
+    "extract_list_items",
+    "get_config",
+    "get_logs",
+    "get_process_list",
+    "get_startup_list",
+    "get_traffic_list",
+    "hide_window",
+    "init_ui_ready",
+    "kill_process",
+    "manage_named_list",
+    "manage_shredder",
+    "manage_startup",
+    "minimize",
+    "open_file_location",
+    "open_url",
+    "open_website",
+    "remove_list_items",
+    "remove_popup_rules",
+    "remove_virus_result",
+    "report_ui_error",
+    "reset_config",
+    "scan_system_junk",
+    "scan_system_repair",
+    "select_files",
+    "select_folder",
+    "show_alert",
+    "show_confirm",
+    "solve_scan",
+    "start_scan",
+    "stop_scan",
+    "trigger_scan",
+    "update_config",
+)
 WM_COPYDATA = 0x004A
 SMTO_ABORTIFHUNG = 0x0002
 SMTO_ERRORONEXIT = 0x0020
@@ -641,15 +684,6 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
         self.cloud_cancel_event.set()
 
         with self.lock_file_ops:
-            if getattr(self, "h_dir_file", None):
-                try:
-                    self.kernel32.CloseHandle(self.h_dir_file)
-                except Exception:
-                    log_exception("PYAS._MainMixin.close:380")
-                    pass
-
-                self.h_dir_file = None
-
             if hasattr(self, "virus_lock"):
                 for file_path, (fd, lock_size) in list(self.virus_lock.items()):
                     try:
@@ -706,11 +740,16 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
         with self.lock_config:
             if self.engine_initialized:
-                return
-
+                return self.engine_ready
             self.engine_initialized = True
 
-        self.start_daemon_thread(self.init_engine_thread)
+        try:
+            self.start_daemon_thread(self.init_engine_thread)
+        except Exception:
+            with self.lock_config:
+                self.engine_initialized = False
+            raise
+        return None
 
     def trigger_block_notification(self, action, source, target, code):
         if action not in [
@@ -1021,7 +1060,8 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
     def open_website(self):
         try:
-            return self.open_url(self.pyas_config.get("api_host"))
+            origin = cloud_origin(self.pyas_config.get("api_host"))
+            return bool(origin and self.open_url(origin))
         except Exception:
             log_exception("PYAS._MainMixin.open_website:617")
             return False
@@ -1029,8 +1069,22 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
     def open_url(self, url):
         if not is_web_url(url):
             return False
+        origin = cloud_origin(url)
+        if origin is None:
+            if not url.startswith("https://github.com/87owo/PYAS/releases"):
+                return False
+            parsed = urlsplit(url)
+            release_path = "/87owo/PYAS/releases"
+            tag = parsed.path.removeprefix(release_path + "/tag/")
+            if parsed.query or parsed.fragment or (
+                parsed.path != release_path and (
+                    tag == parsed.path or not tag or "/" in tag or
+                    unquote(tag) in (".", "..")
+                )
+            ):
+                return False
         try:
-            return webbrowser.open(url)
+            return webbrowser.open(origin or url)
         except Exception:
             log_exception("PYAS._MainMixin.open_url:623")
             return False
@@ -1117,8 +1171,9 @@ class WindowHook:
         self.GWLP_WNDPROC = -4
 
         self.RECT = RECT
+        lresult = ctypes.c_ssize_t
         self.WNDPROC = ctypes.WINFUNCTYPE(
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p
+            lresult, ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t
         )
 
         self.user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -1134,15 +1189,15 @@ class WindowHook:
             ctypes.c_void_p,
             ctypes.c_void_p,
             ctypes.c_uint,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-        ], ctypes.c_void_p
+            ctypes.c_size_t,
+            ctypes.c_ssize_t,
+        ], lresult
         self.user32.DefWindowProcW.argtypes, self.user32.DefWindowProcW.restype = [
             ctypes.c_void_p,
             ctypes.c_uint,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-        ], ctypes.c_void_p
+            ctypes.c_size_t,
+            ctypes.c_ssize_t,
+        ], lresult
 
         if ctypes.sizeof(ctypes.c_void_p) == 8:
             self.SetWindowLong, self.GetWindowLong = (
@@ -1479,10 +1534,10 @@ def start_ui():
             y=pos_y,
             frameless=True,
             easy_drag=False,
-            js_api=js_api,
             background_color="#e0e0e0",
             hidden=hide_on_start,
         )
+        window.expose(*(getattr(js_api, name) for name in WEBVIEW_API_METHODS))
 
         if platform.system() == "Windows":
             window_hook = WindowHook(PYAS_WINDOW_TITLE, js_api)

@@ -385,7 +385,8 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
         try:
             val1 = tuple(int(x) for x in re.findall(r"\d+", re.sub(r"^[vV]\s*", "", str(v1))))
             val2 = tuple(int(x) for x in re.findall(r"\d+", re.sub(r"^[vV]\s*", "", str(v2))))
-            return val1 >= val2
+            width = max(len(val1), len(val2))
+            return val1 + (0,) * (width - len(val1)) >= val2 + (0,) * (width - len(val2))
 
         except Exception:
             log_exception("PYAS_Tools.ToolsMixin.compare_versions:259")
@@ -394,11 +395,19 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
     def check_update(self):
         try:
             current = self.pyas_config.get("version", "0.0.0")
-            j = requests.get(
-                "https://api.github.com/repos/87owo/PYAS/releases/latest",
-                headers={"Accept": "application/vnd.github+json", "User-Agent": "PYAS"},
-                timeout=10,
-            ).json()
+            with requests.Session() as session:
+                session.trust_env = False
+                response = session.get(
+                    "https://api.github.com/repos/87owo/PYAS/releases/latest",
+                    headers={"Accept": "application/vnd.github+json", "User-Agent": "PYAS"},
+                    timeout=10,
+                    allow_redirects=False,
+                )
+                if response.status_code != 200:
+                    return {"error": True}
+                j = response.json()
+            if not isinstance(j, dict):
+                return {"error": True}
             tag = j.get("tag_name")
             latest = str(tag or j.get("name") or "").strip()
             page = "https://github.com/87owo/PYAS/releases"
@@ -407,7 +416,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
                 page = f"{page}/tag/{quote(tag, safe='')}"
 
             if latest:
-                if not self.compare_versions(current, latest) and current != latest:
+                if not self.compare_versions(current, latest):
                     return {"has_update": True, "latest": latest, "current": current, "url": page}
 
                 return {"has_update": False, "latest": latest, "current": current, "url": page}

@@ -6,13 +6,20 @@ import time
 import ctypes
 import ctypes.wintypes
 from PYAS_WinAPI import (
-    IO_COUNTERS,
+    TCP_ESTATS_DATA_ROD,
     MIB_TCPROW_OWNER_PID,
     PROCESSENTRY32W,
     PROCESS_BASIC_INFORMATION,
     PYAS_PROCESS_TERMINATE_ACCESS,
     UNICODE_STRING,
 )
+
+
+_AF_INET = 2
+_TCP_TABLE_OWNER_PID_ALL = 5
+_TCP_STATE_ESTABLISHED = 5
+_TCP_ESTATS_DATA = 1
+_ERROR_INSUFFICIENT_BUFFER = 122
 
 
 class ProcessMixin:
@@ -255,102 +262,96 @@ class ProcessMixin:
 
         return False
 
+    def _tcp_rows(self):
+        size = ctypes.wintypes.DWORD()
+        buffer = None
+        for _ in range(3):
+            status = self.iphlpapi.GetExtendedTcpTable(
+                buffer, ctypes.byref(size), True, _AF_INET, _TCP_TABLE_OWNER_PID_ALL, 0
+            )
+            if status == 0 and buffer is not None:
+                offset = ctypes.sizeof(ctypes.wintypes.DWORD)
+                if len(buffer) < offset:
+                    break
+                count = ctypes.wintypes.DWORD.from_buffer(buffer).value
+                count = min(count, (len(buffer) - offset) // ctypes.sizeof(MIB_TCPROW_OWNER_PID))
+                return (MIB_TCPROW_OWNER_PID * count).from_buffer(buffer, offset)
+            if status != _ERROR_INSUFFICIENT_BUFFER or not size.value:
+                break
+            buffer = ctypes.create_string_buffer(size.value)
+        return ()
+
     def get_connections_list(self):
-        connections = set()
-
         try:
-            size = ctypes.wintypes.DWORD()
-
-            if self.iphlpapi.GetExtendedTcpTable(None, ctypes.byref(size), True, 2, 5, 0) != 122:
-                return connections
-
-            buf = ctypes.create_string_buffer(size.value)
-
-            if self.iphlpapi.GetExtendedTcpTable(buf, ctypes.byref(size), True, 2, 5, 0) != 0:
-                return connections
-
-            num_entries = ctypes.cast(buf, ctypes.POINTER(ctypes.wintypes.DWORD)).contents.value
-
-            for i in range(num_entries):
-                row = MIB_TCPROW_OWNER_PID.from_address(
-                    ctypes.addressof(buf)
-                    + ctypes.sizeof(ctypes.wintypes.DWORD)
-                    + i * ctypes.sizeof(MIB_TCPROW_OWNER_PID)
-                )
-                connections.add((row.dwOwningPid, row.dwRemoteAddr, row.dwRemotePort))
-
+            return {
+                (row.dwOwningPid, row.dwRemoteAddr, row.dwRemotePort)
+                for row in self._tcp_rows()
+            }
         except Exception:
-            log_exception("PYAS_Process.ProcessMixin.get_connections_list:179")
-            pass
+            log_exception("PYAS_Process.ProcessMixin.get_connections_list")
+            return set()
 
-        return connections
+    def _tcp_data_counters(self, row):
+        # The owner-PID row starts with the five DWORDs of MIB_TCPROW.
+        native_row = ctypes.byref(row)
+        enabled = ctypes.c_ubyte()
+        counters = TCP_ESTATS_DATA_ROD()
+        args = (native_row, _TCP_ESTATS_DATA, ctypes.byref(enabled), 0, ctypes.sizeof(enabled),
+                None, 0, 0, ctypes.byref(counters), 0, ctypes.sizeof(counters))
+        status = self.iphlpapi.GetPerTcpConnectionEStats(*args)
+        if status or not enabled.value:
+            request = ctypes.c_ubyte(1)
+            if self.iphlpapi.SetPerTcpConnectionEStats(
+                native_row, _TCP_ESTATS_DATA, ctypes.byref(request), 0, ctypes.sizeof(request), 0
+            ):
+                return None
+            if self.iphlpapi.GetPerTcpConnectionEStats(*args) or not enabled.value:
+                return None
+        return counters.DataBytesIn, counters.DataBytesOut
 
     def get_traffic_list(self):
-        conns = self.get_connections_list()
-        conn_map = {}
-
-        for pid, _, _ in conns:
-            conn_map[pid] = conn_map.get(pid, 0) + 1
-
-        current_io = {}
-        current_time = time.time()
-
-        with self.lock_io:
-            time_diff = current_time - self.last_io_time
-
-            if time_diff <= 0:
-                time_diff = 1
-
-            self.last_io_time = current_time
-            old_counters = self.last_io_counters.copy()
+        connections = {}
+        totals = {}
+        incomplete = set()
+        current = {}
+        with self.lock_traffic:
+            now = time.monotonic()
+            previous = self.last_tcp_counters
+            elapsed = now - self.last_tcp_time if self.last_tcp_time is not None else 0
+            for row in self._tcp_rows():
+                pid = row.dwOwningPid
+                peer = (row.dwRemoteAddr, row.dwRemotePort)
+                connections.setdefault(pid, set()).add(peer)
+                if row.dwState != _TCP_STATE_ESTABLISHED:
+                    continue
+                key = (pid, row.dwLocalAddr, row.dwLocalPort, *peer)
+                counters = self._tcp_data_counters(row)
+                if counters is None:
+                    incomplete.add(pid)
+                    continue
+                current[key] = counters
+                before = previous.get(key)
+                if before is None or elapsed <= 0 or any(new < old for new, old in zip(counters, before)):
+                    incomplete.add(pid)
+                    continue
+                down, up = totals.get(pid, (0, 0))
+                totals[pid] = (down + counters[0] - before[0], up + counters[1] - before[1])
+            self.last_tcp_counters = current
+            self.last_tcp_time = now
 
         result = []
-        exist_process = self.get_process_list_pids()
-
-        for pid in exist_process:
-            name, file_path, created = "Unknown", "", None
-
+        for pid in self.get_process_list_pids() & connections.keys():
             if pid > 4:
-                name, file_path, created = self.get_exe_info(pid, include_identity=True)
+                name, path, created = self.get_exe_info(pid, include_identity=True)
             else:
-                name = "System"
-
-            down_speed, up_speed = 0, 0
-            h = self.kernel32.OpenProcess(0x1000, False, pid)
-
-            if h:
-                try:
-                    io = IO_COUNTERS()
-
-                    if self.kernel32.GetProcessIoCounters(h, ctypes.byref(io)):
-                        current_io[pid] = (io.ReadTransferCount, io.WriteTransferCount)
-
-                        if pid in old_counters:
-                            old_read, old_write = old_counters[pid]
-                            down_speed = max(0, (io.ReadTransferCount - old_read) / time_diff)
-                            up_speed = max(0, (io.WriteTransferCount - old_write) / time_diff)
-
-                finally:
-                    self.kernel32.CloseHandle(h)
-
-            count = conn_map.get(pid, 0)
-
-            if count > 0 or down_speed > 0 or up_speed > 0:
-                result.append(
-                    {
-                        "pid": pid,
-                        "name": name,
-                        "path": file_path or "None",
-                        "created": created,
-                        "down": int(down_speed),
-                        "up": int(up_speed),
-                        "conn": count,
-                    }
-                )
-
-        with self.lock_io:
-            self.last_io_counters = current_io
-
+                name, path, created = "System", None, None
+            down, up = None, None
+            if pid in totals and pid not in incomplete:
+                down, up = (int(value / elapsed) for value in totals[pid])
+            result.append({
+                "pid": pid, "name": name, "path": path or "None", "created": created,
+                "down": down, "up": up, "conn": len(connections[pid]),
+            })
         return result
 
     def _terminate_process_handle(self, handle, pid=None, expected_path=None):

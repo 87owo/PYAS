@@ -257,18 +257,25 @@ class PEScanner(PEFeatureMixin):
             outputs = self.model.run(None, {self.input_name: vec})
 
             del raw_data, vec
+            if len(outputs) < 2:
+                raise ValueError("Model did not return class probabilities")
+
             result = outputs[1]
-            prob = 0.0
+            if isinstance(result, list) and len(result) == 1 and isinstance(result[0], dict):
+                value = result[0].get(1, result[0].get("1"))
+            elif (
+                isinstance(result, numpy.ndarray) and result.ndim == 2
+                and result.shape[0] == 1 and result.shape[1] > 1
+            ):
+                value = result[0, 1]
+            else:
+                raise ValueError("Invalid model class-probability output")
 
-            if isinstance(result, list) and len(result) > 0:
-                prob_dict = result[0]
-
-                if hasattr(prob_dict, "get"):
-                    prob = float(prob_dict.get(1, prob_dict.get("1", 0.0)))
-
-            elif isinstance(result, numpy.ndarray):
-                if result.ndim == 2 and result.shape[1] > 1:
-                    prob = float(result[0][1])
+            if not isinstance(value, (int, float, numpy.integer, numpy.floating)) or isinstance(value, bool):
+                raise ValueError("Model did not return a numeric probability for class 1")
+            prob = float(value)
+            if not 0.0 <= prob <= 1.0:
+                raise ValueError("Model probability for class 1 is out of range")
 
             score = int(prob * 100)
 

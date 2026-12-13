@@ -298,6 +298,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (msgs[lang]) progressText.textContent = msgs[lang];
             } catch (e) {}
         }
+        updateHomeProtectionStatus();
+    };
+
+    const updateHomeProtectionStatus = () => {
+        const btn = document.getElementById('home_status_btn');
+        const title = btn?.querySelector('.state-title');
+        if (!btn || !title) return;
+        const keys = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch"];
+        const map = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch", "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
+        const toggles = document.querySelectorAll('.toggle-switch input');
+        const ok = keys.every((key) => toggles[map.indexOf(key)]?.checked !== false);
+        btn.classList.toggle('is-partial', !ok);
+        const titleKey = ok ? 'status_protected' : 'status_partial';
+        title.setAttribute('data-i18n', titleKey);
+        title.textContent = getMsg(titleKey);
     };
 
     const applyTheme = (theme) => {
@@ -926,6 +941,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch { toggle.checked = !e.target.checked; } 
                 finally { toggle.disabled = false; }
             }
+            updateHomeProtectionStatus();
         });
     });
 
@@ -1404,6 +1420,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         toggle.checked = !!cfg[switchMap[index]];
                     }
                 });
+                updateHomeProtectionStatus();
                 stage = 'init_ui_ready';
                 const engineReady = await window.pywebview.api.init_ui_ready();
                 if (!timedOut && typeof engineReady === "boolean") {
@@ -1470,6 +1487,7 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error("PYAS first launch:", error);
         } finally {
             toggles.forEach(toggle => toggle.disabled = false);
+            updateHomeProtectionStatus();
         }
         if (!complete) {
             await api.show_alert(getMsg("title_error"), getMsg("msg_first_launch_incomplete"), "error");

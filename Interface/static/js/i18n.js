@@ -3,6 +3,7 @@ window.AppI18n = {
         "traditional_switch": {
             "app_name": "PYAS Security",
             "status_protected": "此裝置已受到防護",
+            "status_partial": "部分防護已關閉",
             "scan_smart": "智能掃描",
             "scan_smart_desc": "此選項可以快速掃描裝置安全性",
             "log_export": "日誌導出",
@@ -252,6 +253,7 @@ window.AppI18n = {
         "simplified_switch": {
             "app_name": "PYAS Security",
             "status_protected": "此设备已受到防护",
+            "status_partial": "部分防护已关闭",
             "scan_smart": "智能扫描",
             "scan_smart_desc": "此选项可以快速扫描设备安全性",
             "log_export": "日志导出",
@@ -501,6 +503,7 @@ window.AppI18n = {
         "english_switch": {
             "app_name": "PYAS Security",
             "status_protected": "This Device is Protected",
+            "status_partial": "Some Protections Are Off",
             "scan_smart": "Smart Scan",
             "scan_smart_desc": "Quickly scan device security",
             "log_export": "Export Logs",
@@ -750,6 +753,7 @@ window.AppI18n = {
         "japanese_switch": {
             "app_name": "PYAS Security",
             "status_protected": "このデバイスは保護されています",
+            "status_partial": "一部の保護がオフです",
             "scan_smart": "スマートスキャン",
             "scan_smart_desc": "デバイスのセキュリティを迅速にスキャンします",
             "log_export": "ログのエクスポート",
@@ -988,6 +992,7 @@ window.AppI18n = {
         "korean_switch": {
             "app_name": "PYAS Security",
             "status_protected": "이 장치는 보호되고 있습니다",
+            "status_partial": "일부 보호가 꺼져 있습니다",
             "scan_smart": "스마트 스캔",
             "scan_smart_desc": "디바이스 보안을 빠르게 스캔합니다",
             "log_export": "로그 내보내기",
@@ -1226,6 +1231,7 @@ window.AppI18n = {
         "french_switch": {
             "app_name": "PYAS Security",
             "status_protected": "Cet appareil est protégé",
+            "status_partial": "Certaines protections sont désactivées",
             "scan_smart": "Analyse intelligente",
             "scan_smart_desc": "Analyser rapidement la sécurité de l'appareil",
             "log_export": "Exporter les journaux",
@@ -1464,6 +1470,7 @@ window.AppI18n = {
         "spanish_switch": {
             "app_name": "PYAS Security",
             "status_protected": "Este dispositivo está protegido",
+            "status_partial": "Algunas protecciones están desactivadas",
             "scan_smart": "Escaneo inteligente",
             "scan_smart_desc": "Escanear rápidamente la seguridad del dispositivo",
             "log_export": "Exportar registros",
@@ -1702,6 +1709,7 @@ window.AppI18n = {
         "hindi_switch": {
             "app_name": "PYAS Security",
             "status_protected": "यह डिवाइस सुरक्षित है",
+            "status_partial": "कुछ सुरक्षा बंद हैं",
             "scan_smart": "स्मार्ट स्कैन",
             "scan_smart_desc": "डिवाइस सुरक्षा को जल्दी स्कैन करें",
             "log_export": "लॉग निर्यात",
@@ -1940,6 +1948,7 @@ window.AppI18n = {
         "arabic_switch": {
             "app_name": "PYAS Security",
             "status_protected": "هذا الجهاز محمي",
+            "status_partial": "بعض وسائل الحماية متوقفة",
             "scan_smart": "فحص ذكي",
             "scan_smart_desc": "فحص أمان الجهاز بسرعة",
             "log_export": "تصدير السجلات",
@@ -2178,6 +2187,7 @@ window.AppI18n = {
         "russian_switch": {
             "app_name": "PYAS Security",
             "status_protected": "Это устройство защищено",
+            "status_partial": "Часть защиты отключена",
             "scan_smart": "Умное сканирование",
             "scan_smart_desc": "Быстрое сканирование безопасности устройства",
             "log_export": "Экспорт журналов",
@@ -2416,6 +2426,7 @@ window.AppI18n = {
         "slovenian_switch": {
             "app_name": "PYAS Security",
             "status_protected": "Ta naprava je zaščitena",
+            "status_partial": "Nekatera zaščita je izklopljena",
             "scan_smart": "Pametno skeniranje",
             "scan_smart_desc": "Hitro skeniranje varnosti naprave",
             "log_export": "Izvoz dnevnikov",
@@ -2654,6 +2665,7 @@ window.AppI18n = {
         "german_switch": {
             "app_name": "PYAS Security",
             "status_protected": "Dieses Gerät ist geschützt",
+            "status_partial": "Ein Teil des Schutzes ist deaktiviert",
             "scan_smart": "Schnellscan",
             "scan_smart_desc": "Gerätesicherheit schnell überprüfen",
             "log_export": "Protokolle exportieren",

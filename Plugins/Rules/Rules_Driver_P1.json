@@ -23,10 +23,10 @@
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\rundll32.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\rundll32.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\regsvr32.exe",
-                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\regsvr32.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\regsvr32.exe"
             ],
             "InitiatorExclude": [
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "CommandLine": [
                 "*taskkill*PYAS.exe*",
@@ -38,21 +38,21 @@
                 "*wmic*PYAS.exe*call terminate*",
                 "*wmic*PYAS.exe*delete*",
                 "*wmic*msedgewebview2.exe*call terminate*",
-                "*wmic*msedgewebview2.exe*delete*",
+                "*wmic*msedgewebview2.exe*delete*"
             ],
             "Operations": [
-                "Execute",
+                "Execute"
             ],
             "Target": [
                 "*\\taskkill.exe",
                 "*\\cmd.exe",
                 "*\\powershell.exe",
                 "*\\pwsh.exe",
-                "*\\wmic.exe",
+                "*\\wmic.exe"
             ],
             "Priority": 110,
             "FileOpenNameAvailable": true,
-            "SubsystemProcess": false,
+            "SubsystemProcess": false
         },
         {
             "Name": "Self_Antivirus_Protect_Handle",
@@ -80,14 +80,14 @@
                 "*\\cm\\FeverGames\\*\\FeverGamesInstaller.exe",
                 "*\\Davinci\\Resolve.exe",
                 "*\\Huorong\\Sysdiag\\bin\\HRUpdate.exe",
-                "*\\AweSun\\awesun_guard\\64\\awesun_guard.exe",
+                "*\\AweSun\\awesun_guard\\64\\awesun_guard.exe"
             ],
             "Target": [
                 "*\\PYAS.exe",
-                "*\\msedgewebview2.exe",
+                "*\\Microsoft\\Edge*\\Application\\*\\msedgewebview2.exe"
             ],
             "TargetProcessTree": [
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "Operations": [
                 "Terminate",
@@ -95,21 +95,21 @@
                 "DuplicateHandle",
                 "CreateProcess",
                 "SetThreadToken",
-                "Impersonate",
+                "Impersonate"
             ],
             "Priority": 130,
             "InitiatorProcessTreeExclude": [
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "HandleTypes": [
                 "Create",
-                "Duplicate",
+                "Duplicate"
             ],
             "OperationMatch": "Any",
             "MinimumRiskScore": 20,
             "ObjectTypes": [
                 "Process",
-                "Thread",
+                "Thread"
             ]
         },
         {
@@ -118,16 +118,16 @@
             "Kill": false,
             "Category": "Process",
             "Target": [
-                "*\\mountvol.exe",
+                "*\\mountvol.exe"
             ],
             "CommandLine": [
-                "*mountvol* /S*",
+                "*mountvol* /S*"
             ],
             "Operations": [
-                "Execute",
+                "Execute"
             ],
             "Priority": 170,
-            "FileOpenNameAvailable": true,
+            "FileOpenNameAvailable": true
         },
         {
             "Name": "Attack_Command_Block_Destructive_Cmd_Delete",
@@ -135,19 +135,23 @@
             "Kill": true,
             "Category": "Process",
             "Target": [
-                "*\\cmd.exe",
+                "*\\cmd.exe"
             ],
             "CommandLine": [
                 "*rd /s /q C:\\*",
                 "*rmdir /s /q C:\\*",
                 "*del X:\\* /s /f /q*",
                 "*rd /s /q X:\\EFI*",
+                "*del ?:\\ /s /f /q*",
+                "*rd /s /q ?:\\EFI",
+                "*rd /s /q ?:\\EFI\\*",
+                "*rd /s /q ?:\\EFI\""
             ],
             "Operations": [
-                "Execute",
+                "Execute"
             ],
             "Priority": 190,
-            "FileOpenNameAvailable": true,
+            "FileOpenNameAvailable": true
         },
         {
             "Name": "Attack_Command_Block_Forced_OOBE_Sysprep",
@@ -155,19 +159,18 @@
             "Kill": false,
             "Category": "Process",
             "Target": [
-                "*\\sysprep.exe",
+                "*\\sysprep.exe"
             ],
             "CommandLine": [
-                "*sysprep* /oobe*",
                 "*sysprep*/oobe*",
                 "* /oobe* /reboot*",
-                "* /generalize* /oobe*",
+                "* /generalize* /oobe*"
             ],
             "Operations": [
-                "Execute",
+                "Execute"
             ],
             "Priority": 185,
-            "FileOpenNameAvailable": true,
+            "FileOpenNameAvailable": true
         },
         {
             "Name": "Process_Protect_UserWritable_SystemName_Dll_Load",
@@ -190,18 +193,18 @@
                 "\\Device\\HarddiskVolume*\\Users\\*\\Desktop\\*\\regsvr32.exe",
                 "\\Device\\HarddiskVolume*\\ProgramData\\*\\svchost.exe",
                 "\\Device\\HarddiskVolume*\\ProgramData\\*\\rundll32.exe",
-                "\\Device\\HarddiskVolume*\\ProgramData\\*\\regsvr32.exe",
+                "\\Device\\HarddiskVolume*\\ProgramData\\*\\regsvr32.exe"
             ],
             "Target": [
                 "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\*\\*.dll",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Downloads\\*\\*.dll",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Desktop\\*\\*.dll",
-                "\\Device\\HarddiskVolume*\\ProgramData\\*\\*.dll",
+                "\\Device\\HarddiskVolume*\\ProgramData\\*\\*.dll"
             ],
             "Operations": [
-                "ImageLoad",
+                "ImageLoad"
             ],
-            "Priority": 160,
+            "Priority": 160
         },
         {
             "Name": "Attack_Command_Block_Bcdedit",
@@ -209,7 +212,7 @@
             "Kill": false,
             "Category": "Process",
             "Target": [
-                "*\\bcdedit.exe",
+                "*\\bcdedit.exe"
             ],
             "CommandLine": [
                 "* /set {*} device none",
@@ -219,12 +222,20 @@
                 "* /deletevalue {default} device",
                 "* /delete {*} /f",
                 "* /createstore nul >nul 2>&1",
+                "* /createstore nul",
+                "* /set {*} device none\"",
+                "* /set {*} path no\"",
+                "* /deletevalue {bootmgr} path\"",
+                "* /deletevalue {default} osdevice\"",
+                "* /deletevalue {default} device\"",
+                "* /delete {*} /f\"",
+                "* /createstore nul\""
             ],
             "Operations": [
-                "Execute",
+                "Execute"
             ],
             "Priority": 175,
-            "FileOpenNameAvailable": true,
+            "FileOpenNameAvailable": true
         },
         {
             "Name": "Attack_Command_Block_Bootsect",
@@ -232,16 +243,42 @@
             "Kill": false,
             "Category": "Process",
             "Target": [
-                "*\\bootsect.exe",
+                "*\\bootsect.exe"
             ],
             "CommandLine": [
                 "* /nt* ALL /mbr /force",
+                "* /nt* ALL /mbr /force\""
             ],
             "Operations": [
-                "Execute",
+                "Execute"
             ],
             "Priority": 170,
-            "FileOpenNameAvailable": true,
+            "FileOpenNameAvailable": true
+        },
+        {
+            "Name": "Attack_Powershell_Remote_Script",
+            "Code": 1009,
+            "Kill": false,
+            "Category": "Process",
+            "Target": [
+                "*\\powershell.exe",
+                "*\\pwsh.exe"
+            ],
+            "CommandLine": [
+                "*irm *|*iex*",
+                "*irm *|*Invoke-Expression*",
+                "*iwr *|*iex*",
+                "*iwr *|*Invoke-Expression*",
+                "*Invoke-RestMethod *|*iex*",
+                "*Invoke-RestMethod *|*Invoke-Expression*",
+                "*Invoke-WebRequest *|*iex*",
+                "*Invoke-WebRequest *|*Invoke-Expression*"
+            ],
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 150,
+            "FileOpenNameAvailable": true
         },
         {
             "Name": "Self_Antivirus_Protect_File",
@@ -254,7 +291,7 @@
                 "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*\\PYAS_Setup.tmp",
                 "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*\\_unins.tmp",
                 "\\Device\\HarddiskVolume*\\Windows\\explorer.exe",
-                "\\Device\\HarddiskVolume*\\Windows\\System32\\cleanmgr.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cleanmgr.exe"
             ],
             "Target": [
                 "*\\PYAS.exe",
@@ -273,11 +310,12 @@
                 "*\\Interface\\static\\js\\*.js",
                 "*\\Interface\\templates\\*.html",
                 "*\\Plugins\\Filter\\*.sys",
-                "*\\Plugins\\Rules\\*.json",
+                "*\\Plugins\\Rules\\*.json"
             ],
             "Operations": [
                 "Write",
                 "Delete",
+                "Rename"
             ]
         },
         {
@@ -299,7 +337,7 @@
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\ReAgentc.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\WinSxS\\*\\TiWorker.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\UUS\\amd64\\wuaucltcore.exe",
-                "\\Device\\HarddiskVolume*\\$WinREAgent\\Scratch\\*\\DismHost.exe",
+                "\\Device\\HarddiskVolume*\\$WinREAgent\\Scratch\\*\\DismHost.exe"
             ],
             "Target": [
                 "\\Device\\HarddiskVolume*\\bootmgr",
@@ -307,15 +345,16 @@
                 "\\Device\\HarddiskVolume*\\BOOTNXT",
                 "\\Device\\HarddiskVolume*\\EFI\\*",
                 "\\Device\\HarddiskVolume*\\Boot\\*",
-                "\\Device\\HarddiskVolume*\\Recovery\\*",
+                "\\Device\\HarddiskVolume*\\Recovery\\*"
             ],
             "TargetExclude": [
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\Recovery\\ReAgent.xml",
-                "\\Device\\HarddiskVolume*\\Recovery\\OEM\\Logs\\Versions.ini",
+                "\\Device\\HarddiskVolume*\\Recovery\\OEM\\Logs\\Versions.ini"
             ],
             "Operations": [
                 "Write",
                 "Delete",
+                "Rename"
             ]
         },
         {
@@ -324,7 +363,7 @@
             "Kill": false,
             "Category": "File",
             "InitiatorExclude": [
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "Target": [
                 "*\\CON",
@@ -335,19 +374,91 @@
                 "*\\AUX\\*",
                 "*\\NUL",
                 "*\\NUL\\*",
-                "*\\COM?",
-                "*\\COM?\\*",
-                "*\\LPT?",
-                "*\\LPT?\\*",
                 "*\\OSDATA",
                 "*\\OSDATA\\*",
                 "*\\*<*",
                 "*\\*>*",
+                "*\\CON.*",
+                "*\\PRN.*",
+                "*\\AUX.*",
+                "*\\NUL.*",
+                "*\\COM1",
+                "*\\COM1\\*",
+                "*\\COM1.*",
+                "*\\COM2",
+                "*\\COM2\\*",
+                "*\\COM2.*",
+                "*\\COM3",
+                "*\\COM3\\*",
+                "*\\COM3.*",
+                "*\\COM4",
+                "*\\COM4\\*",
+                "*\\COM4.*",
+                "*\\COM5",
+                "*\\COM5\\*",
+                "*\\COM5.*",
+                "*\\COM6",
+                "*\\COM6\\*",
+                "*\\COM6.*",
+                "*\\COM7",
+                "*\\COM7\\*",
+                "*\\COM7.*",
+                "*\\COM8",
+                "*\\COM8\\*",
+                "*\\COM8.*",
+                "*\\COM9",
+                "*\\COM9\\*",
+                "*\\COM9.*",
+                "*\\COM¹",
+                "*\\COM¹\\*",
+                "*\\COM¹.*",
+                "*\\COM²",
+                "*\\COM²\\*",
+                "*\\COM².*",
+                "*\\COM³",
+                "*\\COM³\\*",
+                "*\\COM³.*",
+                "*\\LPT1",
+                "*\\LPT1\\*",
+                "*\\LPT1.*",
+                "*\\LPT2",
+                "*\\LPT2\\*",
+                "*\\LPT2.*",
+                "*\\LPT3",
+                "*\\LPT3\\*",
+                "*\\LPT3.*",
+                "*\\LPT4",
+                "*\\LPT4\\*",
+                "*\\LPT4.*",
+                "*\\LPT5",
+                "*\\LPT5\\*",
+                "*\\LPT5.*",
+                "*\\LPT6",
+                "*\\LPT6\\*",
+                "*\\LPT6.*",
+                "*\\LPT7",
+                "*\\LPT7\\*",
+                "*\\LPT7.*",
+                "*\\LPT8",
+                "*\\LPT8\\*",
+                "*\\LPT8.*",
+                "*\\LPT9",
+                "*\\LPT9\\*",
+                "*\\LPT9.*",
+                "*\\LPT¹",
+                "*\\LPT¹\\*",
+                "*\\LPT¹.*",
+                "*\\LPT²",
+                "*\\LPT²\\*",
+                "*\\LPT².*",
+                "*\\LPT³",
+                "*\\LPT³\\*",
+                "*\\LPT³.*"
             ],
             "Operations": [
                 "Create",
                 "Write",
-                "Rename",
+                "Rename"
             ]
         },
         {
@@ -367,10 +478,10 @@
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\cscript.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cscript.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\mshta.exe",
-                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\mshta.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\mshta.exe"
             ],
             "Target": [
-                "\\Device\\HarddiskVolume*\\Windows\\*",
+                "\\Device\\HarddiskVolume*\\Windows\\*"
             ],
             "TargetExclude": [
                 "\\Device\\HarddiskVolume*\\Windows\\Temp\\*",
@@ -378,14 +489,14 @@
                 "\\Device\\HarddiskVolume*\\Windows\\Prefetch\\*",
                 "\\Device\\HarddiskVolume*\\Windows\\Logs\\*",
                 "\\Device\\HarddiskVolume*\\Windows\\WinSxS\\*",
-                "\\Device\\HarddiskVolume*\\Windows\\servicing\\*",
+                "\\Device\\HarddiskVolume*\\Windows\\servicing\\*"
             ],
             "Operations": [
                 "Delete",
-                "Rename",
+                "Rename"
             ],
             "Threshold": 50,
-            "TimeWindow": 3000,
+            "TimeWindow": 3000
         },
         {
             "Name": "User_Ransom_Protect_File",
@@ -432,22 +543,15 @@
                 "*\\Blender\\blender.exe",
                 "*\\Everything\\es.exe",
                 "*\\Anaconda\\python.exe",
-                "*\\DeepSeek Harness\\DeepSeek Harness.exe",
+                "*\\DeepSeek Harness\\DeepSeek Harness.exe"
             ],
             "Target": [
-                "\\Device\\HarddiskVolume*\\Users\\*",
+                "\\Device\\HarddiskVolume*\\Users\\*"
             ],
             "TargetExclude": [
-                "*\\Documents\\My Games\\*",
-                "*\\Documents\\Tencent Files\\*",
-                "*\\Documents\\WeChat Files\\*",
-                "*\\Documents\\WPS Cloud Files\\*",
-                "*\\Users\\*\\steam\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\User Data\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\*",
-                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Temp\\*",
-                "\\Device\\HarddiskVolume*\\Users\\*\\Local\\Temp\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\cache\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.cache\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.aws\\*",
@@ -462,12 +566,8 @@
                 "\\Device\\HarddiskVolume*\\Users\\*\\.keras\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.matplotlib\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.ssh\\*",
-                "*\\ventoy\\Boot\\*",
-                "*\\AdminRegionConfig.*",
-                "*\\nt_qq\\nt_*\\*",
-                "*\\nt_qq\\global\\nt_*\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Documents\\Tencent Files\\*",
-                "\\Device\\HarddiskVolume*\\Users\\*\\.thumbnails\\large\\*.png",
+                "\\Device\\HarddiskVolume*\\Users\\*\\.thumbnails\\large\\*.png"
             ],
             "Extensions": [
                 ".zip",
@@ -499,15 +599,15 @@
                 ".avi",
                 ".mov",
                 ".wmv",
-                ".mkv",
+                ".mkv"
             ],
             "Operations": [
                 "Write",
                 "Delete",
-                "Rename",
+                "Rename"
             ],
             "Threshold": 10,
-            "TimeWindow": 3000,
+            "TimeWindow": 3000
         },
         {
             "Name": "System_Boot_Protect_Disk_Wiper",
@@ -520,14 +620,13 @@
                 "*\\DiskInfo*.exe",
                 "\\Device\\HarddiskVolume*\\Program Files\\*\\launcher\\ca_launcher.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\diskpart.exe",
-                "\\Device\\HarddiskVolume*\\Windows\\System32\\diskmgmt.msc",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\taskhostw.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\vds.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\format.com",
-                "\\Device\\HarddiskVolume*\\Windows\\System32\\WinSAT.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WinSAT.exe"
             ],
             "Operations": [
-                "Ioctl",
+                "Ioctl"
             ]
         },
         {
@@ -544,7 +643,7 @@
                 "*\\hrkill-*.exe",
                 "*\\Huorong\\Sysdiag\\bin\\HipsDaemon.exe",
                 "*\\360Safe.exe",
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "Target": [
                 "*\\mouclass",
@@ -565,14 +664,14 @@
                 "*\\HideFastUserSwitching",
                 "*\\ShutdownWithoutLogon",
                 "*\\DisableCAD",
-                "*\\BootExecute",
+                "*\\BootExecute"
             ],
             "Operations": [
                 "Write",
                 "Delete",
-                "Create",
+                "Create"
             ],
-            "Priority": 130,
+            "Priority": 130
         },
         {
             "Name": "Registry_Protect_Open_With_Suspicious",
@@ -585,6 +684,7 @@
                 "\\Device\\HarddiskVolume*\\Program Files (x86)\\*",
                 "*\\Huorong\\Sysdiag\\bin\\SysDiag.exe",
                 "*\\PYAS.exe",
+                "*\\Microsoft\\Edge*\\Application\\*\\msedgewebview2.exe"
             ],
             "Target": [
                 "*\\Classes\\.exe",
@@ -595,13 +695,17 @@
                 "*\\Classes\\comfile\\*",
                 "*\\Classes\\batfile\\*",
                 "*\\Classes\\cmdfile\\*",
+                "*\\Classes\\exefile",
+                "*\\Classes\\comfile",
+                "*\\Classes\\batfile",
+                "*\\Classes\\cmdfile"
             ],
             "Operations": [
                 "Write",
                 "Delete",
-                "Create",
+                "Create"
             ],
-            "Priority": 150,
+            "Priority": 150
         },
         {
             "Name": "Registry_Protect_BCD_Suspicious",
@@ -613,18 +717,18 @@
                 "\\Device\\HarddiskVolume*\\$WINDOWS.~BT\\Sources\\SetupHost.exe",
                 "\\Device\\HarddiskVolume*\\ProgramData\\Microsoft\\Windows Defender\\*",
                 "\\Device\\HarddiskVolume*\\ProgramData\\Microsoft\\Windows Defender Advanced Threat Protection\\*",
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "Target": [
                 "\\REGISTRY\\MACHINE\\BCD00000000",
-                "\\REGISTRY\\MACHINE\\BCD00000000\\*",
+                "\\REGISTRY\\MACHINE\\BCD00000000\\*"
             ],
             "Operations": [
                 "Write",
                 "Delete",
-                "Create",
+                "Create"
             ],
-            "Priority": 140,
+            "Priority": 140
         },
         {
             "Name": "Registry_Protect_System_Critical",
@@ -633,7 +737,7 @@
             "Category": "Registry",
             "InitiatorExclude": [
                 "\\Device\\HarddiskVolume*\\Windows\\*",
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "Target": [
                 "*\\EnableLUA",
@@ -692,19 +796,19 @@
                 "*\\NoLockScreen",
                 "*\\NoSRM",
                 "*\\NoInteractiveServices",
-                "*\\NoTheme",
+                "*\\NoTheme"
             ],
             "Operations": [
                 "Write",
                 "Delete",
-                "Create",
+                "Create"
             ],
-            "Priority": 180,
+            "Priority": 180
         },
         {
             "Name": "Registry_Protect_SafeMode_Autostart",
             "Code": 3005,
-            "Kill": true,
+            "Kill": false,
             "Category": "Registry",
             "InitiatorExclude": [
                 "\\Device\\HarddiskVolume*\\Windows\\*",
@@ -715,25 +819,27 @@
                 "*\\Huorong\\Sysdiag\\bin\\HipsDaemon.exe",
                 "*\\Huorong\\Sysdiag\\bin\\HRUpdate.exe",
                 "*\\360Safe.exe",
-                "*\\PYAS.exe",
+                "*\\PYAS.exe"
             ],
             "Target": [
                 "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\Minimal\\*",
                 "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\Network\\*",
                 "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\AlternateShell",
                 "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\AlternateShell\\*",
-                "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\Option",
                 "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\Option\\*",
+                "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\Minimal",
+                "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\Network",
+                "\\REGISTRY\\MACHINE\\SYSTEM\\*ControlSet*\\Control\\SafeBoot\\Option"
             ],
             "TargetExclude": [
-                "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Control\\SafeBoot\\Network\\HipsDaemon",
+                "\\REGISTRY\\MACHINE\\SYSTEM\\ControlSet001\\Control\\SafeBoot\\Network\\HipsDaemon"
             ],
             "Operations": [
                 "Write",
                 "Delete",
-                "Create",
+                "Create"
             ],
-            "Priority": 170,
+            "Priority": 170
         },
         {
             "Name": "Registry_Protect_OOBE_Reset",
@@ -751,7 +857,7 @@
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\oobe\\*",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\svchost.exe",
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\taskhostw.exe",
-                "\\Device\\HarddiskVolume*\\Windows\\explorer.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\explorer.exe"
             ],
             "Target": [
                 "\\REGISTRY\\MACHINE\\SYSTEM\\Setup\\OOBEInProgress",
@@ -765,17 +871,17 @@
                 "\\REGISTRY\\MACHINE\\SYSTEM\\Setup\\Status\\ChildCompletion\\*",
                 "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Setup\\State\\ImageState",
                 "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Setup\\OOBE\\*",
-                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE\\*",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE\\*"
             ],
             "TargetExclude": [
-                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE\\TelemetryCorrelation",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\OOBE\\TelemetryCorrelation"
             ],
             "Operations": [
                 "Write",
                 "Delete",
-                "Create",
+                "Create"
             ],
-            "Priority": 175,
-        },
+            "Priority": 175
+        }
     ]
 }

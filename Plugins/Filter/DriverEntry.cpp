@@ -153,10 +153,10 @@ static BOOLEAN IsAuthorizedClientConnection(
     return Authorized;
 }
 
-static NTSTATUS UnregisterRuntimeCallbacksPass(BOOLEAN WaitWithoutTimeout) {
+static NTSTATUS UnregisterRuntimeCallbacksPass() {
     NTSTATUS Status = STATUS_SUCCESS;
 
-    NTSTATUS MemoryStatus = UninitializeMemoryProtection(WaitWithoutTimeout);
+    NTSTATUS MemoryStatus = UninitializeMemoryProtection();
     if (!NT_SUCCESS(MemoryStatus)) {
         Status = SelectFailure(Status, MemoryStatus);
     }
@@ -200,13 +200,25 @@ static NTSTATUS UnregisterRuntimeCallbacksPass(BOOLEAN WaitWithoutTimeout) {
 
 static NTSTATUS UnregisterRuntimeCallbacks(BOOLEAN WaitWithoutTimeout) {
     for (;;) {
-        NTSTATUS Status = UnregisterRuntimeCallbacksPass(WaitWithoutTimeout);
+        NTSTATUS Status = UnregisterRuntimeCallbacksPass();
         if (NT_SUCCESS(Status) || !WaitWithoutTimeout) return Status;
 
         LARGE_INTEGER Delay;
         Delay.QuadPart = -(10LL * 10 * 1000);
         KeDelayExecutionThread(KernelMode, FALSE, &Delay);
     }
+}
+
+BOOLEAN WaitForProtectionWork(volatile LONG* Pending, BOOLEAN WaitWithoutTimeout) {
+    constexpr ULONGLONG Timeout = 10ULL * 1000 * 1000;
+    const ULONGLONG Started = KeQueryInterruptTime();
+    LARGE_INTEGER Delay;
+    Delay.QuadPart = -(10LL * 10 * 1000);
+    while (InterlockedCompareExchange(Pending, 0, 0) != 0) {
+        if (!WaitWithoutTimeout && KeQueryInterruptTime() - Started >= Timeout) return FALSE;
+        KeDelayExecutionThread(KernelMode, FALSE, &Delay);
+    }
+    return TRUE;
 }
 
 static PEPROCESS DetachConnectedProcessReference(PEPROCESS ExpectedProcess) {
@@ -300,7 +312,7 @@ static NTSTATUS CleanupDriverState(BOOLEAN WaitWithoutTimeout) {
     return STATUS_SUCCESS;
 }
 
-static NTSTATUS BeginUnload(BOOLEAN MandatoryUnload) {
+static NTSTATUS BeginUnload(BOOLEAN MandatoryUnload, PLONG PreviousState) {
     for (;;) {
         LONG State = InterlockedCompareExchange(
             &GlobalData.DriverState,
@@ -357,6 +369,7 @@ static NTSTATUS BeginUnload(BOOLEAN MandatoryUnload) {
         }
 
         KeClearEvent(&GlobalData.CleanupCompleteEvent);
+        *PreviousState = State;
         return STATUS_SUCCESS;
     }
 }
@@ -364,24 +377,23 @@ static NTSTATUS BeginUnload(BOOLEAN MandatoryUnload) {
 static NTSTATUS DriverUnload(FLT_FILTER_UNLOAD_FLAGS Flags) {
     BOOLEAN MandatoryUnload = FlagOn(Flags, FLTFL_FILTER_UNLOAD_MANDATORY) ? TRUE : FALSE;
 
-    NTSTATUS Status = BeginUnload(MandatoryUnload);
-    if (!NT_SUCCESS(Status)) return Status;
+    LONG PreviousState = PyasDriverStateStopped;
+    NTSTATUS Status = BeginUnload(MandatoryUnload, &PreviousState);
+    if (!NT_SUCCESS(Status) || PreviousState == PyasDriverStateStopped) return Status;
 
-    LONG State = InterlockedCompareExchange(
-        &GlobalData.DriverState,
-        PyasDriverStateCold,
-        PyasDriverStateCold
-    );
-
-    if (State == PyasDriverStateStopped) return STATUS_SUCCESS;
-
-    Status = CleanupDriverState(MandatoryUnload);
-
-    InterlockedExchange(
-        &GlobalData.DriverState,
-        NT_SUCCESS(Status) ? PyasDriverStateStopped : PyasDriverStateStopRetry
-    );
-
+    LONG FinalState = PreviousState;
+    if (PauseMemoryWork(MandatoryUnload) && PauseRuleTerminations(MandatoryUnload)) {
+        Status = CleanupDriverState(MandatoryUnload);
+        FinalState = NT_SUCCESS(Status) ? PyasDriverStateStopped : PyasDriverStateStopRetry;
+    }
+    else {
+        Status = STATUS_DEVICE_BUSY;
+        if (PreviousState == PyasDriverStateRunning) {
+            ResumeRuleTerminations();
+            ResumeMemoryWork();
+        }
+    }
+    InterlockedExchange(&GlobalData.DriverState, FinalState);
     KeSetEvent(&GlobalData.CleanupCompleteEvent, IO_NO_INCREMENT, FALSE);
     return Status;
 }
@@ -735,6 +747,8 @@ extern "C" NTSTATUS DriverEntry(
     return STATUS_SUCCESS;
 
 Failure:
+    PauseMemoryWork(TRUE);
+    PauseRuleTerminations(TRUE);
     CleanupDriverState(TRUE);
     InterlockedExchange(&GlobalData.DriverState, PyasDriverStateStopped);
     KeSetEvent(&GlobalData.CleanupCompleteEvent, IO_NO_INCREMENT, FALSE);

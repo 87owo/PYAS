@@ -49,7 +49,12 @@ static KSPIN_LOCK g_TerminationLock;
 static KSEMAPHORE g_TerminationSemaphore;
 static HANDLE g_TerminationWorkerHandle = NULL;
 static volatile LONG g_TerminationStopping = 1;
+static volatile LONG g_TerminationPaused = 0;
 static volatile LONG g_PendingTerminations = 0;
+static WCHAR g_RuleLowercase[MAXUSHORT + 1];
+static WCHAR g_RuleUppercase[MAXUSHORT + 1];
+typedef NTSTATUS (NTAPI *QUERY_PROCESS_INFORMATION)(HANDLE, PROCESSINFOCLASS, PVOID, ULONG, PULONG);
+static QUERY_PROCESS_INFORMATION g_QueryProcessInformation = NULL;
 constexpr auto MAX_PENDING_TERMINATIONS = 128;
 
 static BOOLEAN CheckRuleThreshold(PDYNAMIC_RULE Rule, HANDLE ProcessId);
@@ -125,6 +130,7 @@ static BOOLEAN IsProtectedTerminationTarget(PEPROCESS Process) {
                 L"smss.exe",
                 L"wininit.exe",
                 L"winlogon.exe",
+                L"logonui.exe",
                 L"services.exe",
                 L"lsass.exe",
                 L"svchost.exe",
@@ -177,21 +183,27 @@ static VOID CancelRuleTerminationWork() {
 }
 
 static VOID TerminateRuleProcess(PEPROCESS Process) {
-    if (IsProtectedTerminationTarget(Process)) return;
+    if (!g_QueryProcessInformation || IsProtectedTerminationTarget(Process)) return;
 
     HANDLE ProcessHandle = NULL;
     NTSTATUS Status = ObOpenObjectByPointer(
         Process,
         OBJ_KERNEL_HANDLE,
         NULL,
-        PROCESS_TERMINATE,
+        PROCESS_TERMINATE | PROCESS_QUERY_INFORMATION,
         *PsProcessType,
         KernelMode,
         &ProcessHandle
     );
 
     if (!NT_SUCCESS(Status)) return;
-    ZwTerminateProcess(ProcessHandle, STATUS_ACCESS_DENIED);
+    ULONG Critical = 1;
+    Status = g_QueryProcessInformation(
+        ProcessHandle, ProcessBreakOnTermination, &Critical, sizeof(Critical), NULL
+    );
+    if (NT_SUCCESS(Status) && Critical == 0) {
+        ZwTerminateProcess(ProcessHandle, STATUS_ACCESS_DENIED);
+    }
     ZwClose(ProcessHandle);
 }
 
@@ -257,7 +269,8 @@ static VOID StopRuleTerminationWorker() {
 VOID QueueRuleProcessTermination(HANDLE ProcessId, BOOLEAN Kill) {
     if (!Kill || !ProcessId || (ULONG_PTR)ProcessId <= 4) return;
     if (KeGetCurrentIrql() > APC_LEVEL) return;
-    if (InterlockedCompareExchange(&g_TerminationStopping, 0, 0) != 0) return;
+    if (InterlockedCompareExchange(&g_TerminationStopping, 0, 0) != 0 ||
+        InterlockedCompareExchange(&g_TerminationPaused, 0, 0) != 0) return;
 
     PEPROCESS Process = NULL;
     NTSTATUS Status = PsLookupProcessByProcessId(ProcessId, &Process);
@@ -272,20 +285,18 @@ VOID QueueRuleProcessTermination(HANDLE ProcessId, BOOLEAN Kill) {
     RtlZeroMemory(Work, sizeof(*Work));
     Work->Process = Process;
 
-    LONG Pending = InterlockedIncrement(&g_PendingTerminations);
-    if (Pending > MAX_PENDING_TERMINATIONS) {
-        ReleaseRuleTerminationWork(Work);
-        return;
-    }
-
     KIRQL OldIrql;
     KeAcquireSpinLock(&g_TerminationLock, &OldIrql);
-    if (InterlockedCompareExchange(&g_TerminationStopping, 0, 0) != 0) {
+    if (InterlockedCompareExchange(&g_TerminationStopping, 0, 0) != 0 ||
+        InterlockedCompareExchange(&g_TerminationPaused, 0, 0) != 0 ||
+        InterlockedCompareExchange(&g_PendingTerminations, 0, 0) >= MAX_PENDING_TERMINATIONS) {
         KeReleaseSpinLock(&g_TerminationLock, OldIrql);
-        ReleaseRuleTerminationWork(Work);
+        ObDereferenceObject(Process);
+        PyasFree(Work);
         return;
     }
 
+    InterlockedIncrement(&g_PendingTerminations);
     InsertTailList(&g_TerminationQueue, &Work->Entry);
     KeReleaseSpinLock(&g_TerminationLock, OldIrql);
     KeReleaseSemaphore(&g_TerminationSemaphore, IO_NO_INCREMENT, 1, FALSE);
@@ -375,7 +386,7 @@ static BOOLEAN HasSuffix(PCUNICODE_STRING String, PCWSTR Suffix) {
     if (StringLenChars < SuffixLenChars) return FALSE;
     PCWSTR Ptr = String->Buffer + (StringLenChars - SuffixLenChars);
     for (SIZE_T i = 0; i < SuffixLenChars; i++) {
-        if (RtlDowncaseUnicodeChar(Ptr[i]) != RtlDowncaseUnicodeChar(Suffix[i])) return FALSE;
+        if (g_RuleLowercase[Ptr[i]] != g_RuleLowercase[Suffix[i]]) return FALSE;
     }
     return TRUE;
 }
@@ -392,7 +403,7 @@ BOOLEAN WildcardMatch(PCWSTR Pattern, PCWSTR String, USHORT StringLengthBytes) {
             mp = ++Pattern;
             cp = String + 1;
         }
-        else if (*Pattern == L'?' || (RtlDowncaseUnicodeChar(*Pattern) == RtlDowncaseUnicodeChar(*String))) {
+        else if (*Pattern == L'?' || g_RuleLowercase[*Pattern] == g_RuleLowercase[*String]) {
             Pattern++;
             String++;
         }
@@ -1075,6 +1086,13 @@ NTSTATUS InitializeRulesEngine() {
     KeInitializeSemaphore(&g_TerminationSemaphore, 0, MAXLONG);
     InterlockedExchange(&g_PendingTerminations, 0);
     InterlockedExchange(&g_TerminationStopping, 0);
+    InterlockedExchange(&g_TerminationPaused, 0);
+    for (ULONG Character = 0; Character < RTL_NUMBER_OF(g_RuleLowercase); ++Character) {
+        g_RuleLowercase[Character] = RtlDowncaseUnicodeChar((WCHAR)Character);
+        g_RuleUppercase[Character] = RtlUpcaseUnicodeChar((WCHAR)Character);
+    }
+    UNICODE_STRING QueryRoutine = RTL_CONSTANT_STRING(L"ZwQueryInformationProcess");
+    g_QueryProcessInformation = reinterpret_cast<QUERY_PROCESS_INFORMATION>(MmGetSystemRoutineAddress(&QueryRoutine));
 
     Status = StartRuleTerminationWorker();
     if (!NT_SUCCESS(Status)) {
@@ -1100,6 +1118,19 @@ VOID UninitializeRulesEngine() {
         Entry.Path = NULL;
     }
     ExDeleteResourceLite(&RuleLock);
+}
+
+BOOLEAN PauseRuleTerminations(BOOLEAN WaitWithoutTimeout) {
+    if (!g_CacheInitialized) return TRUE;
+    KIRQL OldIrql;
+    KeAcquireSpinLock(&g_TerminationLock, &OldIrql);
+    InterlockedExchange(&g_TerminationPaused, 1);
+    KeReleaseSpinLock(&g_TerminationLock, OldIrql);
+    return WaitForProtectionWork(&g_PendingTerminations, WaitWithoutTimeout);
+}
+
+VOID ResumeRuleTerminations() {
+    InterlockedExchange(&g_TerminationPaused, 0);
 }
 
 VOID AddDynamicWhitelist(PUNICODE_STRING RuleStr) {
@@ -2044,6 +2075,14 @@ BOOLEAN EvaluateProcessRule(
     );
 }
 
+static BOOLEAN MatchRulePrefix(PCUNICODE_STRING Prefix, PCUNICODE_STRING Text) {
+    if (Prefix->Length > Text->Length) return FALSE;
+    for (USHORT Index = 0; Index < Prefix->Length / sizeof(WCHAR); ++Index) {
+        if (g_RuleUppercase[Prefix->Buffer[Index]] != g_RuleUppercase[Text->Buffer[Index]]) return FALSE;
+    }
+    return TRUE;
+}
+
 static BOOLEAN MatchInstalledRuntime(PCUNICODE_STRING Target, ULONG Operation) {
     const auto& Client = GlobalData.ClientImagePath;
     if (!Client.Buffer || !Target || !Target->Buffer) return FALSE;
@@ -2057,10 +2096,10 @@ static BOOLEAN MatchInstalledRuntime(PCUNICODE_STRING Target, ULONG Operation) {
     UNICODE_STRING Directory = { DirectoryLength, DirectoryLength, Client.Buffer };
     UNICODE_STRING Root = Directory;
     Root.Length -= sizeof(WCHAR);
-    if ((Operation & (OP_DELETE | OP_RENAME)) && RtlEqualUnicodeString(&Root, Target, TRUE)) {
+    if ((Operation & (OP_DELETE | OP_RENAME)) && Root.Length == Target->Length && MatchRulePrefix(&Root, Target)) {
         return TRUE;
     }
-    if (!RtlPrefixUnicodeString(&Directory, Target, TRUE)) return FALSE;
+    if (!MatchRulePrefix(&Directory, Target)) return FALSE;
 
     UNICODE_STRING Relative = {
         (USHORT)(Target->Length - DirectoryLength),
@@ -2069,10 +2108,10 @@ static BOOLEAN MatchInstalledRuntime(PCUNICODE_STRING Target, ULONG Operation) {
     };
     const UNICODE_STRING RuntimeDirectory = RTL_CONSTANT_STRING(L"_internal");
     const UNICODE_STRING RuntimePrefix = RTL_CONSTANT_STRING(L"_internal\\");
-    if (RtlEqualUnicodeString(&RuntimeDirectory, &Relative, TRUE)) {
+    if (RuntimeDirectory.Length == Relative.Length && MatchRulePrefix(&RuntimeDirectory, &Relative)) {
         return (Operation & (OP_DELETE | OP_RENAME)) != 0;
     }
-    return RtlPrefixUnicodeString(&RuntimePrefix, &Relative, TRUE);
+    return MatchRulePrefix(&RuntimePrefix, &Relative);
 }
 
 BOOLEAN EvaluateFileRule(

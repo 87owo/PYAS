@@ -59,13 +59,13 @@ static BOOLEAN g_MemoryProtectionInitialized = FALSE;
 static BOOLEAN g_MemoryRundownCompleted = FALSE;
 static EX_RUNDOWN_REF g_MemoryRundown;
 static volatile LONG g_MemoryStopping = 1;
+static volatile LONG g_MemoryWorkPaused = 0;
 static volatile LONG g_PendingMemoryWork = 0;
 static LIST_ENTRY g_MemoryWorkQueue;
 static KSPIN_LOCK g_MemoryWorkLock;
 static KSEMAPHORE g_MemoryWorkSemaphore;
 static HANDLE g_MemoryWorkerHandle = NULL;
 constexpr auto MAX_PENDING_MEMORY_WORK = 256;
-constexpr auto MEMORY_WORKER_STOP_TIMEOUT_MS = 2000;
 
 static PACCESS_MASK GetDesiredAccessPointer(POB_PRE_OPERATION_INFORMATION OperationInformation) {
     if (OperationInformation->Operation == OB_OPERATION_HANDLE_CREATE) {
@@ -185,21 +185,16 @@ static VOID CancelQueuedMemoryWork() {
 static BOOLEAN QueueMemoryWork(PMEMORY_WORK_ITEM Work) {
     if (!Work) return FALSE;
 
-    LONG Pending = InterlockedIncrement(&g_PendingMemoryWork);
-    if (Pending > MAX_PENDING_MEMORY_WORK) {
-        InterlockedDecrement(&g_PendingMemoryWork);
-        return FALSE;
-    }
-
     KIRQL OldIrql;
     KeAcquireSpinLock(&g_MemoryWorkLock, &OldIrql);
-
-    if (InterlockedCompareExchange(&g_MemoryStopping, 0, 0) != 0) {
+    if (InterlockedCompareExchange(&g_MemoryStopping, 0, 0) != 0 ||
+        InterlockedCompareExchange(&g_MemoryWorkPaused, 0, 0) != 0 ||
+        InterlockedCompareExchange(&g_PendingMemoryWork, 0, 0) >= MAX_PENDING_MEMORY_WORK) {
         KeReleaseSpinLock(&g_MemoryWorkLock, OldIrql);
-        InterlockedDecrement(&g_PendingMemoryWork);
         return FALSE;
     }
 
+    InterlockedIncrement(&g_PendingMemoryWork);
     InsertTailList(&g_MemoryWorkQueue, &Work->Entry);
     KeReleaseSpinLock(&g_MemoryWorkLock, OldIrql);
     KeReleaseSemaphore(&g_MemoryWorkSemaphore, IO_NO_INCREMENT, 1, FALSE);
@@ -718,28 +713,19 @@ static NTSTATUS StartMemoryWorker() {
     );
 }
 
-static NTSTATUS StopMemoryWorker(BOOLEAN WaitWithoutTimeout) {
+static NTSTATUS StopMemoryWorker() {
     CancelQueuedMemoryWork();
 
     if (!g_MemoryWorkerHandle) return STATUS_SUCCESS;
 
     KeReleaseSemaphore(&g_MemoryWorkSemaphore, IO_NO_INCREMENT, 1, FALSE);
 
-    LARGE_INTEGER Timeout;
-    PLARGE_INTEGER TimeoutPointer = NULL;
-
-    if (!WaitWithoutTimeout) {
-        Timeout.QuadPart = -((LONGLONG)MEMORY_WORKER_STOP_TIMEOUT_MS * 10 * 1000);
-        TimeoutPointer = &Timeout;
-    }
-
     NTSTATUS Status = ZwWaitForSingleObject(
         g_MemoryWorkerHandle,
         FALSE,
-        TimeoutPointer
+        NULL
     );
 
-    if (Status == STATUS_TIMEOUT) return STATUS_DEVICE_BUSY;
     if (!NT_SUCCESS(Status)) return Status;
 
     ZwClose(g_MemoryWorkerHandle);
@@ -759,6 +745,7 @@ NTSTATUS InitializeMemoryProtection(PDRIVER_OBJECT DriverObject) {
     g_MemoryRundownCompleted = FALSE;
     InterlockedExchange(&g_PendingMemoryWork, 0);
     InterlockedExchange(&g_MemoryStopping, 0);
+    InterlockedExchange(&g_MemoryWorkPaused, 0);
     g_MemoryProtectionInitialized = TRUE;
 
     NTSTATUS Status = StartMemoryWorker();
@@ -769,24 +756,11 @@ NTSTATUS InitializeMemoryProtection(PDRIVER_OBJECT DriverObject) {
     }
 
     Status = PsSetCreateThreadNotifyRoutine(ThreadNotifyCallback);
-    if (!NT_SUCCESS(Status)) {
-        InterlockedExchange(&g_MemoryStopping, 1);
-        StopMemoryWorker(TRUE);
-        g_MemoryProtectionInitialized = FALSE;
-        return Status;
-    }
+    if (!NT_SUCCESS(Status)) return Status;
     g_ThreadNotifyRegistered = TRUE;
 
     Status = PsSetLoadImageNotifyRoutine(LoadImageNotifyCallback);
-    if (!NT_SUCCESS(Status)) {
-        InterlockedExchange(&g_MemoryStopping, 1);
-        RemoveMemoryCallbacks();
-        ExWaitForRundownProtectionRelease(&g_MemoryRundown);
-        g_MemoryRundownCompleted = TRUE;
-        StopMemoryWorker(TRUE);
-        g_MemoryProtectionInitialized = FALSE;
-        return Status;
-    }
+    if (!NT_SUCCESS(Status)) return Status;
     g_LoadImageNotifyRegistered = TRUE;
 
     OB_OPERATION_REGISTRATION OperationRegistration[2] = { 0 };
@@ -804,19 +778,23 @@ NTSTATUS InitializeMemoryProtection(PDRIVER_OBJECT DriverObject) {
     CallbackRegistration.OperationRegistration = OperationRegistration;
     RtlInitUnicodeString(&CallbackRegistration.Altitude, PYAS_OB_ALTITUDE);
 
-    Status = ObRegisterCallbacks(&CallbackRegistration, &GlobalData.ObRegistrationHandle);
-    if (NT_SUCCESS(Status)) return STATUS_SUCCESS;
-
-    InterlockedExchange(&g_MemoryStopping, 1);
-    RemoveMemoryCallbacks();
-    ExWaitForRundownProtectionRelease(&g_MemoryRundown);
-    g_MemoryRundownCompleted = TRUE;
-    StopMemoryWorker(TRUE);
-    g_MemoryProtectionInitialized = FALSE;
-    return Status;
+    return ObRegisterCallbacks(&CallbackRegistration, &GlobalData.ObRegistrationHandle);
 }
 
-NTSTATUS UninitializeMemoryProtection(BOOLEAN WaitWithoutTimeout) {
+BOOLEAN PauseMemoryWork(BOOLEAN WaitWithoutTimeout) {
+    if (!g_MemoryProtectionInitialized) return TRUE;
+    KIRQL OldIrql;
+    KeAcquireSpinLock(&g_MemoryWorkLock, &OldIrql);
+    InterlockedExchange(&g_MemoryWorkPaused, 1);
+    KeReleaseSpinLock(&g_MemoryWorkLock, OldIrql);
+    return WaitForProtectionWork(&g_PendingMemoryWork, WaitWithoutTimeout);
+}
+
+VOID ResumeMemoryWork() {
+    InterlockedExchange(&g_MemoryWorkPaused, 0);
+}
+
+NTSTATUS UninitializeMemoryProtection() {
     if (!g_MemoryProtectionInitialized) return STATUS_SUCCESS;
 
     InterlockedExchange(&g_MemoryStopping, 1);
@@ -828,7 +806,7 @@ NTSTATUS UninitializeMemoryProtection(BOOLEAN WaitWithoutTimeout) {
         g_MemoryRundownCompleted = TRUE;
     }
 
-    NTSTATUS WorkerStatus = StopMemoryWorker(WaitWithoutTimeout);
+    NTSTATUS WorkerStatus = StopMemoryWorker();
     if (!NT_SUCCESS(CallbackStatus)) return CallbackStatus;
     if (!NT_SUCCESS(WorkerStatus)) return WorkerStatus;
 

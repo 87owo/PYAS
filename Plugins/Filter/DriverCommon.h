@@ -330,13 +330,18 @@ NTSTATUS UninitializeProcessProtection();
 BOOLEAN GetProcessRelation(HANDLE ProcessId, PHANDLE ParentProcessId, PHANDLE CreatorProcessId);
 
 NTSTATUS InitializeMemoryProtection(PDRIVER_OBJECT DriverObject);
-NTSTATUS UninitializeMemoryProtection(BOOLEAN WaitWithoutTimeout);
+NTSTATUS UninitializeMemoryProtection();
+BOOLEAN PauseMemoryWork(BOOLEAN WaitWithoutTimeout);
+VOID ResumeMemoryWork();
 
 NTSTATUS LoadRulesFromDisk(PUNICODE_STRING RegistryPath);
 VOID UnloadRules();
 
 NTSTATUS InitializeRulesEngine();
 VOID UninitializeRulesEngine();
+BOOLEAN PauseRuleTerminations(BOOLEAN WaitWithoutTimeout);
+VOID ResumeRuleTerminations();
+BOOLEAN WaitForProtectionWork(volatile LONG* Pending, BOOLEAN WaitWithoutTimeout);
 
 VOID AddDynamicWhitelist(PUNICODE_STRING RuleStr);
 VOID RemoveDynamicWhitelist(PUNICODE_STRING RuleStr);

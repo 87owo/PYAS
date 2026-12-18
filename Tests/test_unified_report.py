@@ -29,6 +29,59 @@ class UnifiedReportTests(unittest.TestCase):
         app.ui_queue = queue.Queue()
         return app
 
+    def test_invalid_rows_do_not_drop_valid_history_or_new_events(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "Report.json"
+            path.write_text(json.dumps([
+                {"id": "old", "version": "3.6.0"}, {"id": []}, [],
+                {"id": "bad-level", "level": {}}, {"id": "poison", "detail": ["nest"]},
+                {"id": "newest", "level": "WARN"},
+            ]), encoding="utf-8")
+            app = self.application(path)
+            app.load_logs()
+            self.assertEqual([row["id"] for row in app.get_logs()], ["old", "newest"])
+            handler = ReportHandler(path)
+            try:
+                handler.handle(logging.LogRecord("PYAS", logging.ERROR, "", 1, "new", (), None))
+                rows = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual([row["id"] for row in rows[:2]], ["old", "newest"])
+                self.assertEqual(rows[2]["detail"], "new")
+            finally:
+                handler.close()
+
+    def test_corrupt_or_oversized_report_is_preserved_and_logging_resumes(self):
+        for original, limit in (
+            (b"{}" * 30, 50),
+            (b"{}", 1024),
+            (b"[" * 2000 + b"]" * 2000, 4096),
+        ):
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory(dir=ROOT) as directory:
+                path = Path(directory) / "Report.json"
+                path.write_bytes(original)
+                handler = ReportHandler(path)
+                try:
+                    with mock.patch.object(diagnostics, "MAX_REPORT_BYTES", limit):
+                        handler.handle(logging.LogRecord("PYAS", logging.ERROR, "", 1, "new", (), None))
+                    self.assertEqual(json.loads(path.read_text(encoding="utf-8"))[0]["detail"], "new")
+                    archives = list(Path(directory).glob("Report.json.invalid-*"))
+                    self.assertEqual(len(archives), 1)
+                    self.assertEqual(archives[0].read_bytes(), original)
+                finally:
+                    handler.close()
+
+    def test_load_permission_failure_does_not_overwrite_existing_report(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "Report.json"
+            path.write_text('[{"id":"old"}]', encoding="utf-8")
+            app = self.application(path)
+            with mock.patch("PYAS_Logs.read_report", side_effect=PermissionError("blocked")):
+                app.load_logs()
+                app.write_log("INFO", "New")
+                self.assertFalse(app.flush_logs_now())
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), [{"id": "old"}])
+            self.assertTrue(app.flush_logs_now())
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))[0]["id"], "old")
+
     def test_entry_version_and_business_schema(self):
         entry = diagnostics.create_log_entry("BLOCK", "Process Block", pid=123)
         self.assertEqual(entry["version"], VERSION)

@@ -30,7 +30,7 @@ class AutostartLauncherTests(unittest.TestCase):
         app = Autostart()
         app.file_pyas = r"C:\Program Files\PYAS\PYAS.exe"
         app._get_autostart_user_sid = mock.Mock(
-            return_value="S-1-5-21-4079817066-215334253-331680916-1001"
+            return_value="S-1-5-21-100-200-300-1001"
         )
         app._reg_write = mock.Mock(return_value=True)
         return app

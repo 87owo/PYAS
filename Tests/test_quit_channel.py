@@ -32,12 +32,21 @@ class QuitChannelTests(unittest.TestCase):
         hook = self.hook()
         hook.hook()
         self.assertTrue(hook.maintenance_channel_ready)
-        hook.user32.ChangeWindowMessageFilter.assert_called_once_with(
-            PYAS.PYAS_MAINTENANCE_MESSAGE, 2
+        self.assertTrue(hook.scan_channel_ready)
+        self.assertEqual(
+            hook.user32.ChangeWindowMessageFilter.call_args_list,
+            [
+                mock.call(PYAS.PYAS_MAINTENANCE_MESSAGE, PYAS.MSGFLT_REMOVE),
+                mock.call(PYAS.WM_COPYDATA, PYAS.MSGFLT_REMOVE),
+            ],
         )
         self.assertEqual(
-            hook.user32.ChangeWindowMessageFilterEx.call_args_list[0].args[:3],
-            (123, PYAS.PYAS_MAINTENANCE_MESSAGE, 2),
+            [call.args[:3] for call in hook.user32.ChangeWindowMessageFilterEx.call_args_list],
+            [
+                (123, PYAS.PYAS_MAINTENANCE_MESSAGE, PYAS.MSGFLT_DISALLOW),
+                (123, PYAS.PYAS_SHOW_MESSAGE, PYAS.MSGFLT_ALLOW),
+                (123, PYAS.WM_COPYDATA, PYAS.MSGFLT_DISALLOW),
+            ],
         )
         with mock.patch.object(PYAS.threading, "Thread") as thread:
             self.assertEqual(
@@ -81,6 +90,27 @@ class QuitChannelTests(unittest.TestCase):
         hook.hook()
         self.assertFalse(hook.maintenance_channel_ready)
 
+    def test_process_wide_copydata_allowance_disables_scan_only(self):
+        hook = self.hook()
+
+        def filter_window(hwnd, message, action, pointer):
+            if message == PYAS.WM_COPYDATA:
+                ctypes.cast(pointer, ctypes.POINTER(ctypes.wintypes.DWORD))[1] = 3
+            return True
+
+        hook.user32.ChangeWindowMessageFilterEx.side_effect = filter_window
+        hook.hook()
+        self.assertTrue(hook.maintenance_channel_ready)
+        self.assertFalse(hook.scan_channel_ready)
+
+        buffer = ctypes.create_string_buffer(b"test.txt")
+        data = PYAS.COPYDATASTRUCT(PYAS.PYAS_MESSAGE_SCAN, len(buffer), ctypes.addressof(buffer))
+        with mock.patch.object(PYAS.threading, "Thread") as thread:
+            self.assertEqual(hook.wndproc(123, PYAS.WM_COPYDATA, 0, ctypes.addressof(data)), 0)
+            thread.assert_not_called()
+            self.assertEqual(hook.wndproc(123, PYAS.PYAS_SHOW_MESSAGE, 0, 0), 1)
+            thread.assert_called_once_with(target=hook.api_ref.restore_from_tray, daemon=True)
+
     def test_native_window_filter_confirms_no_wider_allowance(self):
         user32 = ctypes.WinDLL("user32", use_last_error=True)
         function = user32.ChangeWindowMessageFilter
@@ -102,9 +132,10 @@ class QuitChannelTests(unittest.TestCase):
             protect = user32.ChangeWindowMessageFilterEx
             protect.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
             protect.restype = ctypes.wintypes.BOOL
-            status = (ctypes.wintypes.DWORD * 2)(8, 0)
-            self.assertTrue(protect(hwnd, PYAS.PYAS_MAINTENANCE_MESSAGE, 2, ctypes.byref(status)))
-            self.assertNotEqual(status[1], 3)
+            for message in (PYAS.PYAS_MAINTENANCE_MESSAGE, PYAS.WM_COPYDATA):
+                status = (ctypes.wintypes.DWORD * 2)(8, 0)
+                self.assertTrue(protect(hwnd, message, PYAS.MSGFLT_DISALLOW, ctypes.byref(status)))
+                self.assertNotEqual(status[1], 3)
         finally:
             user32.DestroyWindow.argtypes = [ctypes.c_void_p]
             user32.DestroyWindow(hwnd)

@@ -203,6 +203,80 @@ class SwitchTransactionTests(unittest.TestCase):
         self.assertTrue(instance.pyas_config["cloud_switch"])
 
 
+class SystemRepairBoundaryTests(unittest.TestCase):
+    def repair_api(self):
+        app = api({"language": "english_switch"})
+        app.lock_system_repair = threading.Lock()
+        app.closing = False
+        app.user32 = mock.Mock()
+        app.scan_system_repair = mock.Mock(return_value=[{"id": "image|example.exe"}])
+        app.repair_system_image = mock.Mock()
+        return app
+
+    def test_missing_selection_is_rejected_before_confirmation(self):
+        app = self.repair_api()
+        self.assertFalse(app.execute_system_repair(["image|unlisted.exe"]))
+        app.user32.MessageBoxW.assert_not_called()
+        app.repair_system_image.assert_not_called()
+
+    def test_system_repair_runs_only_after_native_confirmation(self):
+        app = self.repair_api()
+        app.user32.MessageBoxW.return_value = 7
+        self.assertFalse(app.execute_system_repair(["image|example.exe"]))
+        app.repair_system_image.assert_not_called()
+        flags = app.user32.MessageBoxW.call_args.args[-1]
+        self.assertEqual(flags & 0x100, 0x100)
+        self.assertIn("Image File Execution Options", app.user32.MessageBoxW.call_args.args[1])
+        app.user32.MessageBoxW.return_value = 6
+        self.assertTrue(app.execute_system_repair(["image|example.exe"] * 2))
+        app.repair_system_image.assert_called_once_with()
+
+    def test_selection_is_rechecked_after_confirmation(self):
+        app = self.repair_api()
+        app.scan_system_repair.side_effect = [[{"id": "image|example.exe"}], []]
+        app.user32.MessageBoxW.return_value = 6
+        self.assertFalse(app.execute_system_repair(["image|example.exe"]))
+        app.repair_system_image.assert_not_called()
+
+    def test_busy_repair_does_not_open_another_dialog(self):
+        app = self.repair_api()
+        with app.lock_system_repair:
+            self.assertFalse(app.execute_system_repair(["image|example.exe"]))
+        app.scan_system_repair.assert_not_called()
+        app.user32.MessageBoxW.assert_not_called()
+
+    def test_manual_scan_continues_after_unreadable_ifeo_subkey(self):
+        app = api({})
+        app.path_system = "C:/Windows"
+        app.mbr_backup = {}
+        app._get_restrict_lists = mock.Mock(return_value=([], []))
+        app._reg_read = mock.Mock(return_value=None)
+        registry = mock.MagicMock()
+        with (
+            mock.patch("PYAS_System.winreg.OpenKey", side_effect=[registry, PermissionError, registry]),
+            mock.patch("PYAS_System.winreg.EnumKey", side_effect=["unreadable", "example.exe", OSError]),
+            mock.patch("PYAS_System.winreg.QueryValueEx", return_value=("test", 1)),
+            mock.patch("PYAS_System.log_exception"),
+        ):
+            result = app.scan_system_repair()
+        self.assertIn("image|example.exe", {item["id"] for item in result})
+
+    def test_mbr_keeps_previous_snapshot_until_new_snapshot_is_complete(self):
+        app = api({})
+        old = {7: b"previous"}
+        app.mbr_backup = old
+        app._is_internal_physical_drive = mock.Mock(return_value=True)
+        sector = b"\0" * 510 + b"\x55\xaa"
+
+        def read_disk(*args):
+            self.assertIs(app.mbr_backup, old)
+            return io.BytesIO(sector)
+
+        with mock.patch("PYAS_System.open", side_effect=read_disk, create=True):
+            app.backup_mbr(max_drives=2)
+        self.assertEqual(app.mbr_backup, {0: sector, 1: sector})
+
+
 class ExistingOperationBoundaryTests(unittest.TestCase):
     def test_update_uses_the_official_release_page_and_preserves_version_comparison(self):
         instance = api({"version": "3.7.5"})
@@ -211,9 +285,13 @@ class ExistingOperationBoundaryTests(unittest.TestCase):
             "html_url": "https://example.invalid/another-release",
         }
 
-        with mock.patch("PYAS_Tools.requests.get") as request:
-            request.return_value.json.return_value = response
+        with mock.patch("PYAS_Tools.requests.Session") as factory:
+            session = factory.return_value.__enter__.return_value
+            session.get.return_value.status_code = 200
+            session.get.return_value.json.return_value = response
             result = instance.check_update()
+            self.assertFalse(session.trust_env)
+            self.assertIs(session.get.call_args.kwargs["allow_redirects"], False)
 
         self.assertEqual(result, {
             "has_update": True,
@@ -259,6 +337,37 @@ class ExistingOperationBoundaryTests(unittest.TestCase):
         with mock.patch("PYAS_Protect.os.path.isdir", return_value=False):
             self.assertFalse(instance.is_in_whitelist(r"C:\fixture\legacy\nested.exe"))
             self.assertTrue(instance.is_in_whitelist(r"C:\fixture\legacy"))
+
+
+    def test_bridge_exposes_only_key_activation_state(self):
+        instance = api({"api_key": "a synthetic value", "theme": "white_switch"})
+        instance.autostart_mode = "task"
+        instance.path_rules = ""
+        config = instance.get_config()
+        self.assertNotIn("api_key", config)
+        self.assertIs(config["api_key_configured"], True)
+        self.assertEqual(config["theme"], "white_switch")
+        self.assertEqual(instance.pyas_config["api_key"], "a synthetic value")
+
+    def test_bridge_opens_only_product_and_release_pages(self):
+        instance = api({"api_host": "https://cn.pyas-security.com/"})
+        with mock.patch("PYAS.webbrowser.open", return_value=True) as open_browser:
+            self.assertFalse(instance.open_url("https://example.invalid"))
+            self.assertFalse(instance.open_url("https://github.com/87owo/PYAS/releases/tag/.."))
+            self.assertEqual(open_browser.call_count, 0)
+            self.assertTrue(instance.open_website())
+            open_browser.assert_called_once_with("https://cn.pyas-security.com")
+            self.assertTrue(instance.open_url("https://github.com/87owo/PYAS/releases/tag/v3.7.6"))
+
+    def test_webview_allowlist_covers_the_frontend_and_only_binds_window_methods(self):
+        app = object.__new__(PYAS.WindowAPI)
+        ui_methods = set()
+        for path in (ROOT / "Interface").rglob("*"):
+            if path.suffix in (".js", ".html"):
+                ui_methods.update(re.findall(r"\bapi(?:\.|\?\.)([a-z_]+)", path.read_text(encoding="utf-8")))
+        self.assertEqual(set(PYAS.WEBVIEW_API_METHODS), ui_methods)
+        self.assertTrue(all(callable(getattr(app, name)) for name in ui_methods))
+        self.assertTrue({"save_config", "close", "install_system_driver"}.isdisjoint(ui_methods))
 
 
 class AtomicStorageTests(unittest.TestCase):
@@ -388,6 +497,159 @@ class NativeCommandLineTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
 
+class EngineReadinessTests(unittest.TestCase):
+    def test_saved_first_run_values_are_verified_when_runtime_activation_failed(self):
+        instance = api({"first_launch": True, "autostart_switch": True, "context_switch": True})
+        instance.autostart_mode = "unavailable"
+        instance.manage_autostart = mock.Mock(return_value=False)
+        instance.register_context_menu = mock.Mock(return_value=False)
+        self.assertIsNone(instance.update_config("autostart_switch", True))
+        self.assertIsNone(instance.update_config("context_switch", True))
+        instance.manage_autostart.assert_called_once_with(True)
+        instance.register_context_menu.assert_called_once_with(True)
+        self.assertTrue(instance.pyas_config["first_launch"])
+        instance.autostart_mode = "task"
+        self.assertIs(instance.update_config("autostart_switch", True), True)
+        self.assertEqual(instance.manage_autostart.call_count, 1)
+
+    def test_engine_failure_is_explicit_and_persisted_protection_is_restored(self):
+        instance = api({"first_launch": True, "document_switch": True})
+        instance.args_pyas = []
+        instance.path_heuristic = instance.path_properties = "engine"
+        instance.heuristic = mock.Mock(rules=None)
+        instance.properties = mock.Mock(model=None, feature_order=[])
+        instance.start_daemon_thread = mock.Mock()
+        instance.start_feature_thread = mock.Mock()
+        instance.register_context_menu = mock.Mock()
+        instance._window = mock.Mock()
+        instance.ui_queue = queue.Queue()
+
+        self.assertIs(instance.init_engine_thread(), False)
+        self.assertIs(instance.engine_ready, False)
+        self.assertEqual(instance.ui_queue.get_nowait(), "window.onEngineReady?.(false);")
+        self.assertIs(instance.write_log.call_args.kwargs["success"], False)
+        instance.start_feature_thread.assert_called_once_with(
+            instance.protect_file_thread, "document_switch"
+        )
+
+        instance.heuristic.rules = object()
+        self.assertIs(instance.init_engine_thread(), True)
+        self.assertEqual(instance.ui_queue.get_nowait(), "window.onEngineReady?.(true);")
+        self.assertIs(instance.write_log.call_args.kwargs["success"], True)
+
+
+class NetworkTrafficTests(unittest.TestCase):
+    def test_estats_enables_collection_before_returning_native_counters(self):
+        from PYAS_Process import ProcessMixin
+        from PYAS_WinAPI import MIB_TCPROW_OWNER_PID, TCP_ESTATS_DATA_ROD
+
+        instance = ProcessMixin()
+        instance.iphlpapi = mock.Mock()
+        row = MIB_TCPROW_OWNER_PID(5, 1, 2, 3, 4, 75)
+        instance.iphlpapi.SetPerTcpConnectionEStats.return_value = 0
+        instance.iphlpapi.GetPerTcpConnectionEStats.side_effect = [0, 5]
+        self.assertIsNone(instance._tcp_data_counters(row))
+        instance.iphlpapi.SetPerTcpConnectionEStats.assert_called_once()
+
+        def read(*args):
+            ctypes.cast(args[2], ctypes.POINTER(ctypes.c_ubyte)).contents.value = 1
+            data = ctypes.cast(args[8], ctypes.POINTER(TCP_ESTATS_DATA_ROD)).contents
+            data.DataBytesIn, data.DataBytesOut = 150, 250
+            return 0
+
+        instance.iphlpapi.GetPerTcpConnectionEStats.side_effect = read
+        self.assertEqual(instance._tcp_data_counters(row), (150, 250))
+        instance.iphlpapi.SetPerTcpConnectionEStats.assert_called_once()
+
+    def test_rates_use_tcp_bytes_and_ignore_other_process_io(self):
+        from PYAS_Process import ProcessMixin
+        from PYAS_WinAPI import MIB_TCPROW_OWNER_PID
+
+        instance = ProcessMixin()
+        instance.lock_traffic = threading.Lock()
+        instance.last_tcp_time = None
+        instance.last_tcp_counters = {}
+        instance.get_process_list_pids = mock.Mock(return_value={75, 95, 105, 500})
+        instance.get_exe_info = mock.Mock(return_value=("sample", "sample.exe", None))
+        row = MIB_TCPROW_OWNER_PID(5, 1, 2, 3, 4, 75)
+        unavailable = MIB_TCPROW_OWNER_PID(5, 1, 2, 3, 6, 95)
+        listening = MIB_TCPROW_OWNER_PID(2, 1, 2, 0, 0, 105)
+        instance._tcp_rows = mock.Mock(return_value=[row, unavailable, listening])
+        instance._tcp_data_counters = mock.Mock(side_effect=[(100, 200), None, (1100, 2700), None])
+        with mock.patch("PYAS_Process.time.monotonic", side_effect=[3, 5]):
+            first = {item["pid"]: item for item in instance.get_traffic_list()}
+            second = {item["pid"]: item for item in instance.get_traffic_list()}
+        self.assertIsNone(first[75]["down"])
+        self.assertEqual((second[75]["down"], second[75]["up"]), (500, 1250))
+        self.assertIsNone(second[95]["up"])
+        self.assertIsNone(second[105]["up"])
+        self.assertNotIn(500, second)
+
+
+class DirectoryWatcherTests(unittest.TestCase):
+    def watcher(self):
+        instance = object.__new__(PYAS.WindowAPI)
+        instance.pyas_config = {"document_switch": True, "suffix_switch": False}
+        instance.lock_config = threading.RLock()
+        instance.closing = False
+        instance.path_user = "test"
+        instance.path_temp = "tmp"
+        instance.write_log = mock.Mock()
+        return instance
+
+    def test_watcher_cancels_and_drains_before_closing_after_disable(self):
+        instance = self.watcher()
+        instance.kernel32 = kernel = mock.Mock()
+        kernel.CreateFileW.return_value = 100
+        kernel.CreateEventW.return_value = 101
+        kernel.CloseHandle.side_effect = [False, True]
+
+        def disable(*args):
+            instance.pyas_config["document_switch"] = False
+            return 258
+
+        kernel.WaitForSingleObject.side_effect = disable
+        instance.protect_file_thread()
+        self.assertEqual(
+            [call[0] for call in kernel.mock_calls][-4:],
+            ["CancelIoEx", "GetOverlappedResult", "CloseHandle", "CloseHandle"],
+        )
+        self.assertEqual(kernel.CloseHandle.call_args_list, [mock.call(101), mock.call(100)])
+        instance.write_log.assert_called_once()
+
+    def test_native_watch_delivers_event_and_stops_without_another_change(self):
+        instance = self.watcher()
+        instance.init_windll()
+        queued = threading.Event()
+        observed = threading.Event()
+        original = instance.kernel32.ReadDirectoryChangesW
+
+        def notify_pending(*args):
+            result = original(*args)
+            queued.set()
+            return result
+
+        instance.kernel32.ReadDirectoryChangesW = notify_pending
+        instance.norm_path = lambda path, must_exist=True: path if os.path.exists(path) else None
+        instance.is_in_whitelist = lambda path: False
+        instance._queue_file_scan = mock.Mock(side_effect=lambda path: observed.set())
+        with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+            instance.path_user = folder
+            watcher = threading.Thread(target=instance.protect_file_thread, daemon=True)
+            watcher.start()
+            try:
+                self.assertTrue(queued.wait(2))
+                sample = Path(folder) / "example.txt"
+                sample.write_text("directory notification test", encoding="utf-8")
+                self.assertTrue(observed.wait(2))
+                self.assertIn(mock.call(str(sample)), instance._queue_file_scan.call_args_list)
+            finally:
+                with instance.lock_config:
+                    instance.pyas_config["document_switch"] = False
+                watcher.join(2)
+            self.assertFalse(watcher.is_alive())
+
+
 class StableScanTests(unittest.TestCase):
     def instance(self):
         instance = ScannerMixin()
@@ -424,13 +686,33 @@ class StableScanTests(unittest.TestCase):
         instance.scan_engine.assert_called_once()
         self.assertEqual(instance.kernel32.CloseHandle.call_count, 2)
 
-    def test_unstable_file_is_classified_without_caching_and_retried(self):
+    def test_unstable_file_is_never_classified_and_retries_are_bounded(self):
         instance = self.instance()
         instance._acquire_file_scan_gate.return_value = (None, 32)
-        self.assertEqual(instance.safe_scan_engine("path"), "malware")
-        self.assertFalse(instance.hash_cache)
-        instance._schedule_file_task.assert_called_once()
+        instance.closing = False
+        self.assertIsNone(instance.safe_scan_engine("path"))
+        with mock.patch("PYAS_Scanner.os.path.isfile", return_value=True):
+            for _ in range(3):
+                callback = instance._schedule_file_task.call_args.args[2]
+                callback("path")
+        self.assertEqual(instance._schedule_file_task.call_count, 3)
+        self.assertEqual(instance._acquire_file_scan_gate.call_count, 4)
+        instance.scan_engine.assert_not_called()
         instance.kernel32.CloseHandle.assert_not_called()
+        self.assertFalse(instance.hash_cache)
+
+    def test_deferred_scan_classifies_after_the_gate_becomes_available(self):
+        instance = self.instance()
+        instance._acquire_file_scan_gate.side_effect = [(None, 32), (99, 0)]
+        instance.closing = False
+        instance.manage_named_list = mock.Mock()
+        instance._lock_file = mock.Mock()
+        self.assertIsNone(instance.safe_scan_engine("path"))
+        with mock.patch("PYAS_Scanner.os.path.isfile", return_value=True):
+            instance._schedule_file_task.call_args.args[2]("path")
+        instance.scan_engine.assert_called_once_with("path")
+        instance.manage_named_list.assert_called_once()
+        instance.kernel32.CloseHandle.assert_called_once_with(99)
 
     def test_real_windows_read_gate_denies_writer_until_closed(self):
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -715,6 +997,66 @@ class CloudSessionTests(unittest.TestCase):
             self.assertEqual(factory.call_count, 2)
 
 
+    def test_invalid_host_is_rejected_before_session_creation(self):
+        instance = CloudScanner()
+        with mock.patch("PYAS_Cloud.requests.Session") as factory:
+            self.assertIsNone(instance._request("GET", "/api/status", "https://example.invalid", "key"))
+            factory.assert_not_called()
+
+    def test_official_host_uses_tls_without_environment_or_redirects(self):
+        instance = CloudScanner()
+        with mock.patch("PYAS_Cloud.requests.Session") as factory:
+            session = factory.return_value
+            session.request.return_value.status_code = 302
+            self.assertIsNone(
+                instance._request("POST", "/api/upload", "HTTPS://CN.PYAS-SECURITY.COM:443/", "key")
+            )
+            self.assertFalse(session.trust_env)
+            session.request.assert_called_once_with(
+                "POST", "https://cn.pyas-security.com/api/upload", timeout=30, allow_redirects=False
+            )
+
+    def test_upload_receipt_is_bound_to_local_sha256(self):
+        instance = CloudScanner()
+        host = "https://pyas-security.com/"
+        digest = "a" * 64
+        for receipt, expected in (
+            ({"url": "/result/" + digest}, True),
+            ({"status": "chunk_received"}, True),
+            ({"url": "/result/" + "b" * 64}, False),
+            ({"url": "/result/invalid"}, False),
+        ):
+            with (
+                self.subTest(receipt=receipt),
+                mock.patch.object(instance, "_request") as send,
+                mock.patch("PYAS_Cloud.os.path.getsize", return_value=3),
+                mock.patch("builtins.open", return_value=io.BytesIO(b"abc")),
+            ):
+                send.side_effect = [None, mock.Mock(**{"json.return_value": receipt})]
+                self.assertEqual(instance.upload_file("sample", host, "key", file_hash=digest),
+                                 (expected, digest))
+
+    def test_report_parser_distinguishes_benign_malicious_and_unavailable(self):
+        instance = CloudScanner()
+        host = "https://pyas-security.com/"
+        digest = "a" * 64
+        for label, similar, expected in (
+            ("General", [{"similarity": 90, "label": "General"}], "Malware:WinPE/General.98!cl"),
+            ("Safe", [], False),
+            ("General", [None], None),
+        ):
+            with self.subTest(similar=similar):
+                payload = {"data": {"metadata": {"label": label, "score": 98}, "similar": similar}}
+                with mock.patch.object(instance, "_request", side_effect=[
+                    mock.Mock(**{"json.return_value": []}),
+                    mock.Mock(**{"json.return_value": {"status": "done"}}),
+                    mock.Mock(**{"json.return_value": payload}),
+                ]):
+                    self.assertEqual(instance.get_result(digest, host, "key", interval=0), expected)
+        with mock.patch.object(instance, "_request", return_value=mock.Mock(**{"json.return_value": []})):
+            self.assertIsNone(instance.get_result(digest, host, "key", max_retries=1))
+
+
 class ExceptionLoggingTests(unittest.TestCase):
     def test_swallowed_exception_records_context_and_trace(self):
         with self.assertLogs("PYAS.Exception", level="WARNING") as captured:
@@ -736,6 +1078,22 @@ class ExceptionLoggingTests(unittest.TestCase):
                     diagnostics.log_exception("repeat.context")
             self.assertEqual(logger.return_value.log.call_count, 1)
         self.assertLessEqual(len(diagnostics._recent), 128)
+
+    def test_distinct_messages_and_origins_are_preserved(self):
+        def record(message):
+            try:
+                raise ValueError(message)
+            except ValueError:
+                diagnostics.log_exception("distinct.context")
+
+        with mock.patch.object(diagnostics.logging, "getLogger") as logger:
+            for message in ("first", "second", "first"):
+                record(message)
+            try:
+                raise ValueError("first")
+            except ValueError:
+                diagnostics.log_exception("distinct.context")
+            self.assertEqual(logger.return_value.log.call_count, 3)
 
     def test_unobserved_pool_exception_records_trace(self):
         result = Future()
@@ -810,6 +1168,17 @@ class ModelContractTests(unittest.TestCase):
             self.assertEqual(vector.dtype, numpy.float32)
             self.assertEqual(vector.shape, (1, 5))
             numpy.testing.assert_array_equal(vector[0, :3], [2.5, 1, 1])
+
+    def test_invalid_classifier_output_is_reported_as_a_scan_error(self):
+        instance = self.scanner()
+        model = mock.Mock()
+        instance.model = model
+        for outputs in ([None], [None, [{0: 1.0}]], [None, numpy.empty((0, 2))], [None, [{1: float("nan")}]]):
+            with self.subTest(outputs=outputs):
+                model.run.return_value = outputs
+                previous = diagnostics.exception_sequence()
+                self.assertEqual(instance.pe_scan("path"), (False, False))
+                self.assertEqual(diagnostics.exception_sequence(), previous + 1)
 
     def test_failed_model_feature_load_preserves_working_model(self):
         instance = self.scanner()

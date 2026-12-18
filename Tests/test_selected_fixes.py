@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 import PYAS_Startup as startup
 import PYAS_WindowsPaths as windows_paths
 from source_helpers import extract_class
+from PYAS_Cloud import CloudScanner as Cloud
 from PYAS_Diagnostics import log_exception, observe_future
 from PYAS_Storage import atomic_write_json
 
@@ -50,7 +51,6 @@ def extract(name, class_name, selected=None, **extra):
 Tools = extract("PYAS_Tools.py", "ToolsMixin")
 Scanner = extract("PYAS_Scanner.py", "ScannerMixin")
 Main = extract("PYAS.py", "_MainMixin", selected={"update_config", "get_config"})
-Cloud = extract("PYAS_Engine.py", "cloud_scanner")
 
 
 class StartupTaskTests(unittest.TestCase):
@@ -270,9 +270,10 @@ class CloudSwitchTests(unittest.TestCase):
         ):
             self.assertEqual(
                 cloud.upload_file(
-                    "sample.exe", "host", "key", chunk_size=4, file_hash="hash", cancel_event=event
+                    "sample.exe", "https://pyas-security.com/", "key",
+                    chunk_size=4, file_hash="a" * 64, cancel_event=event
                 ),
-                (False, "hash"),
+                (False, "a" * 64),
             )
         self.assertEqual(calls, ["GET", "POST"])
 

@@ -59,6 +59,12 @@ class WindowSessionGuardTests(unittest.TestCase):
         self.assertEqual(self.hook.wndproc(123, 0x000F, 0, 0), 77)
         self.hook.call_default.assert_called_once_with(123, 0x000F, 0, 0)
 
+    def test_native_callback_preserves_signed_lresult(self):
+        self.hook.call_default = mock.Mock(return_value=-1)
+        self.assertEqual(self.hook.new_wndproc_cb(123, 0x000F, 0, 0), -1)
+        self.assertIs(self.hook.user32.CallWindowProcW.restype, ctypes.c_ssize_t)
+        self.assertIs(self.hook.user32.DefWindowProcW.restype, ctypes.c_ssize_t)
+
     def native(self, hwnd):
         native = mock.Mock()
         native.Handle.ToInt64.return_value = hwnd

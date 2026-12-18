@@ -115,6 +115,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return Object.prototype.hasOwnProperty.call(messages, labelKey) ? messages[labelKey] : key;
     };
 
+    const protectionSwitches = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch"];
+    const switchMap = [...protectionSwitches, "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
+    const confirmedSwitches = new Map();
+    const protectionStatus = document.getElementById('home_protection_status');
+
+    const setConfigSwitch = (toggle, key, enabled) => {
+        toggle.checked = enabled;
+        confirmedSwitches.set(key, enabled);
+        if (!protectionStatus || !protectionSwitches.includes(key)) return;
+        const allEnabled = protectionSwitches.every(key => confirmedSwitches.get(key) === true);
+        const status = allEnabled ? 'status_protected' : 'status_protection_partial';
+        if (protectionStatus.getAttribute('data-i18n') === status) return;
+        protectionStatus.setAttribute('data-i18n', status);
+        protectionStatus.textContent = getMsg(status);
+    };
+
     let startupOverlayClosed = false;
     const closeStartupOverlay = () => {
         if (startupOverlayClosed) return;
@@ -318,7 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appState.theme === "system_switch") applyTheme("system_switch");
     });
 
-    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false) => {
+    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false, resetChecked = false) => {
         const widget = document.querySelector(`${containerSelector} .manage-widget`) || document.querySelector(`${containerSelector} .virus-widget`);
         const listUl = document.querySelector(`${containerSelector} .manage-list`) || document.querySelector(`${containerSelector} .virus-list`);
         const searchInput = document.querySelector(`${containerSelector} .search-box input`);
@@ -331,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const totalFlex = columns.reduce((sum, c) => sum + (c.flex || 1), 0);
             
             widget.gridState = { 
-                sortKey: columns[0]?.key || '', sortAsc: true, filterText: "",
+                sortKey: columns[0]?.key || '', sortAsc: containerSelector !== '#log_export_window', filterText: "",
                 colWidths: columns.map(c => Math.max(((c.flex || 1) / totalFlex) * availableWidth, 60)),
                 checkedSet: new Set()
             };
@@ -427,7 +443,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 const validKeys = new Set(dataList.map(item => String(item[valKey])));
                 for (const val of state.checkedSet) if (!validKeys.has(val)) state.checkedSet.delete(val);
-                if (state.checkedSet.size === 0 && defaultChecked && dataList.length > 0) {
+                if (containerSelector !== '#log_export_window' && state.checkedSet.size === 0 && defaultChecked && dataList.length > 0) {
                     if (!listUl.querySelector('input[type="checkbox"]:checked')) {
                         dataList.forEach(item => state.checkedSet.add(String(item[valKey])));
                     }
@@ -501,7 +517,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (scrollContainer) scrollContainer.scrollTop = scrollTop;
             widget.updateSelectAllState();
         };
-        widget.renderData(state.filterText, isInit);
+        widget.renderData(state.filterText, isInit || resetChecked);
     };
 
     const getCheckedValues = (selector) => {
@@ -739,6 +755,33 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    let logExportRequest = 0;
+    let logExportResetPending = false;
+
+    const refreshLogExport = async (onEntry = false) => {
+        const api = window.pywebview?.api;
+        const page = document.getElementById('log_export_window');
+        if (!api || !page?.classList.contains('active')) return;
+
+        const request = ++logExportRequest;
+        if (onEntry) {
+            logExportResetPending = true;
+            renderDataGrid('#log_export_window', [], cols.log, 'id', true, true);
+        }
+        try {
+            const logs = await api.get_logs();
+            if (request !== logExportRequest || !page.classList.contains('active')) return;
+            const entries = logs.reverse().map(log => ({
+                time_str: `[${log.time_str}]`, level: log.level, action: log.action,
+                source: log.source || '-', id: log.id
+            }));
+            renderDataGrid('#log_export_window', entries, cols.log, 'id', true, logExportResetPending);
+            logExportResetPending = false;
+        } catch (error) {
+            console.error('PYAS log export:', error);
+        }
+    };
+
     const switchPage = (targetId) => {
         const oldActive = document.querySelector('.page.active');
         if (oldActive && oldActive.id !== targetId) {
@@ -772,12 +815,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (['whitelist_window', 'quarantine_window', 'popup_window', 'custom_protect_window'].includes(targetId)) refreshConfigLists();
 
-        if (targetId === 'log_export_window' && window.pywebview) {
-            window.pywebview.api.get_logs().then(logs => {
-                const logList = logs.reverse().map(log => ({ time_str: `[${log.time_str}]`, level: log.level, action: log.action, source: log.source || '-', id: log.id }));
-                renderDataGrid('#log_export_window', logList, cols.log, 'id', true);
-            });
-        }
+        if (targetId === 'log_export_window' && oldActive?.id !== targetId) refreshLogExport(true);
     };
 
     window.addVirusResult = (label, path) => {
@@ -858,12 +896,7 @@ document.addEventListener('DOMContentLoaded', () => {
             logWidget.scrollTop = logWidget.scrollHeight;
         }
 
-        if (document.getElementById('log_export_window')?.classList.contains('active') && window.pywebview) {
-            window.pywebview.api.get_logs().then(logs => {
-                const logList = logs.reverse().map(log => ({ time_str: `[${log.time_str}]`, level: log.level, action: log.action, source: log.source || '-', id: log.id }));
-                renderDataGrid('#log_export_window', logList, cols.log, 'id', true);
-            });
-        }
+        refreshLogExport();
 
     };
 
@@ -915,16 +948,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.querySelectorAll('.toggle-switch input').forEach((toggle, index) => {
-        toggle.addEventListener('change', async (e) => {
-            const switchMap = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch", "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
-            const key = switchMap[index];
-            if (window.pywebview && key) {
-                toggle.disabled = true;
-                try {
-                    const result = await window.pywebview.api.update_config(key, e.target.checked);
-                    if (result !== undefined && result !== null) toggle.checked = result;
-                } catch { toggle.checked = !e.target.checked; } 
-                finally { toggle.disabled = false; }
+        const key = switchMap[index];
+        if (!key) return;
+        toggle.addEventListener('change', async () => {
+            const previous = confirmedSwitches.get(key) ?? !toggle.checked;
+            toggle.disabled = true;
+            try {
+                const result = await window.pywebview?.api.update_config(key, toggle.checked);
+                setConfigSwitch(toggle, key, typeof result === 'boolean' ? result : previous);
+            } catch {
+                toggle.checked = previous;
+            } finally {
+                toggle.disabled = false;
             }
         });
     });
@@ -1187,7 +1222,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (val === 'delete') {
             window.pywebview.api.show_confirm(getMsg("title_prompt"), getMsg("msg_del_log_confirm")).then(res => {
                 if (res) window.pywebview.api.clear_logs(checked).then(() => {
-                    window.pywebview.api.get_logs().then(logs => renderDataGrid('#log_export_window', logs.reverse().map(log => ({ time_str: `[${log.time_str}]`, level: log.level, action: log.action, source: log.source || '-', id: log.id })), cols.log, 'id', true));
+                    refreshLogExport();
                     window.pywebview.api.show_alert(getMsg("title_prompt"), getMsg("msg_log_deleted"), "info");
                 });
             });
@@ -1395,14 +1430,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 translateText(lang);
                 updateCustomSelectUI('theme_select', theme);
                 updateCustomSelectUI('lang_select', lang);
-                const switchMap = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch", "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
                 document.querySelectorAll('.toggle-switch input').forEach((toggle, index) => {
-                    if (appState.firstLaunch) {
-                        toggle.checked = !!cfg[switchMap[index]];
-                        toggle.disabled = true;
-                    } else if (switchMap[index]) {
-                        toggle.checked = !!cfg[switchMap[index]];
-                    }
+                    const key = switchMap[index];
+                    if (!key) return;
+                    setConfigSwitch(toggle, key, cfg[key] === true);
+                    if (appState.firstLaunch) toggle.disabled = true;
                 });
                 stage = 'init_ui_ready';
                 const engineReady = await window.pywebview.api.init_ui_ready();
@@ -1442,7 +1474,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!appState.firstLaunch || firstLaunchAttempted) return;
         firstLaunchAttempted = true;
-        const switchMap = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch", "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
         const sequence = ["autostart_switch", "suffix_switch", "process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch", "context_switch"];
         let complete = true;
         try {
@@ -1455,7 +1486,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     console.error("PYAS first launch:", error);
                 }
                 if (toggle) {
-                    toggle.checked = enabled;
+                    setConfigSwitch(toggle, key, enabled);
                     toggle.disabled = false;
                 }
                 complete = complete && enabled;

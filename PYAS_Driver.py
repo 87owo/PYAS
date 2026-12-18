@@ -29,6 +29,9 @@ from PYAS_WinAPI import (
 )
 
 
+DRIVER_OPERATION_IMAGE_LOAD = 0x00020000
+
+
 DRIVER_EVENT_OPERATIONS = {
     0x00000001: "Write",
     0x00000002: "Delete",
@@ -47,7 +50,7 @@ DRIVER_EVENT_OPERATIONS = {
     0x00004000: "SetThreadContext",
     0x00008000: "SetThreadToken",
     0x00010000: "CreateProcess",
-    0x00020000: "ImageLoad",
+    DRIVER_OPERATION_IMAGE_LOAD: "ImageLoad",
     0x00040000: "Impersonate",
 }
 
@@ -70,6 +73,14 @@ DRIVER_EVENT_REQUESTS = {
     16: ("FileSystemControl", "ControlCode"),
     17: ("DiskDeviceControl", "ControlCode"),
 }
+
+
+def _driver_event_action(message):
+    if message.Signature == PYAS_EVENT_DETAILS_SIGNATURE:
+        image_load = message.Operations == DRIVER_OPERATION_IMAGE_LOAD
+    else:
+        image_load = message.Data.MessageCode == 1006
+    return "Driver Image Load" if image_load else "Driver Block"
 
 
 def _driver_event_detail(message):
@@ -1205,9 +1216,10 @@ class DriverMixin:
                     safe_source = exe_info[1] if exe_info and exe_info[1] else "Unknown"
 
                     if not self.is_in_whitelist(safe_source):
+                        action = _driver_event_action(message)
                         self.write_log(
-                            "BLOCK",
-                            "Driver Block",
+                            "BLOCK" if action == "Driver Block" else "WARN",
+                            action,
                             detail=_driver_event_detail(message),
                             pid=pid,
                             source=safe_source,

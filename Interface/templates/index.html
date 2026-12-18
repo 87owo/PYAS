@@ -22,6 +22,7 @@
         });
     </script>
     <script defer src="/static/js/i18n.js"></script>
+    <script defer src="/static/js/threat-flow.js"></script>
     <script defer src="/static/js/main.js"></script>
     <script>
         window.addEventListener('DOMContentLoaded', function () {
@@ -59,20 +60,23 @@
 
         <div class="main-layout">
             <aside class="options-window pyas-drag-region">
-                <button class="nav-btn active" data-target="home_window">
+                <button class="nav-btn active" data-target="home_window" data-i18n-label="nav_home" aria-label="首頁" title="首頁">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
                 </button>
-                <button class="nav-btn" data-target="scan_window">
+                <button class="nav-btn" data-target="scan_window" data-i18n-label="nav_scan" aria-label="掃描" title="掃描">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 </button>
-                <button class="nav-btn" data-target="tool_window">
+                <button class="nav-btn" data-target="tool_window" data-i18n-label="nav_tool" aria-label="工具" title="工具">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                 </button>
-                <button class="nav-btn" data-target="protect_window">
+                <button class="nav-btn" data-target="protect_window" data-i18n-label="nav_protect" aria-label="防護" title="防護">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                 </button>
+                <button class="nav-btn" id="threat_nav" data-target="threat_flow_window" data-i18n-label="nav_threat" aria-label="進程圖" title="進程圖">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12c4 0 4-6 8-6M8 12c4 0 4 6 8 6"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="19" cy="18" r="3"/></svg>
+                </button>
                 <div class="spacer"></div>
-                <button class="nav-btn" data-target="setting_window">
+                <button class="nav-btn" data-target="setting_window" data-i18n-label="nav_setting" aria-label="設定" title="設定">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                 </button>
             </aside>
@@ -664,6 +668,54 @@ IMPORTANT NOTICE: THIS LICENSE IS "SOURCE AVAILABLE" AND IS NOT AN OPEN SOURCE L
                         </div>
                     </div>
                     <div class="manage-widget flex-grow"><ul class="manage-list"></ul></div>
+                </section>
+                <section id="threat_flow_window" class="page">
+                    <div class="sub-header-toolbar threat-toolbar">
+                        <button id="threat_back" data-i18n-label="threat_back" class="icon-btn" type="button" data-threat-graph hidden aria-label="返回攔截列表" title="返回攔截列表">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        </button>
+                        <h2 data-i18n="threat_title">威脅流程圖</h2>
+                        <div class="spacer"></div>
+                        <div class="search-box" data-threat-list>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="search" data-i18n-placeholder="搜尋日誌..." placeholder="搜尋日誌...">
+                        </div>
+                        <div class="action-group modern-action-group" data-threat-list>
+                            <select id="threat_list_select" class="modern-select">
+                                <option value="none" selected disabled data-i18n="threat_options">選項</option>
+                                <option value="view" data-i18n="btn_view_item">查看項目</option>
+                            </select>
+                        </div>
+                        <div class="action-group modern-action-group" data-threat-graph hidden>
+                            <select id="threat_graph_select" class="modern-select">
+                                <option value="none" selected disabled data-i18n="threat_options">選項</option>
+                                <option value="export" data-i18n="btn_export">導出項目</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="threat_status" class="threat-status" role="status" hidden></p>
+                    <div id="threat_list" class="manage-widget flex-grow" data-threat-list><ul class="manage-list"></ul></div>
+                    <div id="threat_graph_panel" class="threat-graph-panel flex-grow" data-threat-graph hidden>
+                        <div class="threat-graph-toolbar">
+                            <button id="threat_previous" class="modern-btn" type="button" aria-label="Previous" title="Previous">‹</button>
+                            <span id="threat_index" aria-live="polite"></span>
+                            <button id="threat_next" class="modern-btn" type="button" aria-label="Next" title="Next">›</button>
+                            <div class="spacer"></div>
+                            <button id="threat_zoom_out" class="modern-btn" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+                            <button id="threat_zoom_reset" class="modern-btn" type="button" aria-label="Reset zoom" title="Reset zoom"><span id="threat_zoom_level"></span></button>
+                            <button id="threat_zoom_in" class="modern-btn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+                        </div>
+                        <div class="threat-graph-body flex-grow">
+                            <div id="threat_viewport" tabindex="0" role="region" aria-label="威脅流程圖"></div>
+                            <section id="threat_details" class="threat-details" aria-labelledby="threat_detail_title" hidden>
+                                <div class="threat-detail-header">
+                                    <h3 id="threat_detail_title"></h3>
+                                    <button id="threat_close_detail" type="button" class="icon-btn" aria-label="Close details">×</button>
+                                </div>
+                                <dl id="threat_detail_rows"></dl>
+                            </section>
+                        </div>
+                    </div>
                 </section>
             </main>
         </div>

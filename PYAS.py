@@ -86,6 +86,7 @@ WEBVIEW_API_METHODS = (
     "clear_logs",
     "execute_system_repair",
     "export_logs",
+    "export_threat_graphs",
     "extract_list_items",
     "get_config",
     "get_logs",
@@ -1111,6 +1112,7 @@ def get_frontend_asset_errors():
         os.path.join("Interface", "static", "css", "style.css"),
         os.path.join("Interface", "static", "js", "i18n.js"),
         os.path.join("Interface", "static", "js", "main.js"),
+        os.path.join("Interface", "static", "js", "threat-flow.js"),
     ]
     errors = []
 

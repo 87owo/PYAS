@@ -9,6 +9,13 @@ import os
 import time
 import json
 import uuid
+import base64
+import binascii
+import io
+import struct
+import tempfile
+from pathlib import Path
+from PIL import Image
 import webview
 from PYAS_Storage import atomic_write_json
 
@@ -48,6 +55,8 @@ class LogMixin:
         operate=None,
         success=True,
         ui_visible=None,
+        threat=None,
+        block_scope=None,
     ):
         entry = create_log_entry(
             level,
@@ -62,6 +71,17 @@ class LogMixin:
             success,
             ui_visible=ui_visible,
         )
+        if threat:
+            context = json.dumps(threat, ensure_ascii=False, separators=(",", ":"))
+            if len(context.encode("utf-8")) > 4096:
+                context = json.dumps({
+                    "actor": threat.get("actor"), "actor_image": threat.get("actor_image"), "driver": threat.get("driver"),
+                    "observation": threat.get("observation"), "truncated": True,
+                    "processes": [p for p in threat.get("processes", ()) if p["id"] == threat.get("actor")],
+                }, ensure_ascii=False, separators=(",", ":"))
+            entry["threat_context"] = context
+        if block_scope in ("process", "operation"):
+            entry["block_scope"] = block_scope
         self._append_log_entry(entry)
 
         if level == "BLOCK" and self.tray_icon:
@@ -133,6 +153,62 @@ class LogMixin:
                         pass
 
         return False
+
+    def export_threat_graphs(self, images, log_ids_by_image=None):
+        if not self._window or not isinstance(images, list) or not 1 <= len(images) <= MAX_LOG_ENTRIES:
+            return "error"
+        if any(not isinstance(image, str) for image in images) or sum(map(len, images)) > 48 * 1024 * 1024:
+            return "limit"
+
+        try:
+            reports = None
+            if log_ids_by_image is not None:
+                if not isinstance(log_ids_by_image, list) or len(log_ids_by_image) != len(images):
+                    return "error"
+                if any(not isinstance(ids, list) or not ids for ids in log_ids_by_image):
+                    return "error"
+                if sum(map(len, log_ids_by_image)) > MAX_LOG_ENTRIES:
+                    return "limit"
+                if any(type(log_id) not in (str, int) for ids in log_ids_by_image for log_id in ids):
+                    return "error"
+                with self.lock_logs:
+                    entries = {entry["id"]: entry for entry in self.logs_data
+                               if entry.get("level") == "BLOCK" and is_ui_log_entry(entry)}
+                    if any(log_id not in entries for ids in log_ids_by_image for log_id in ids):
+                        return "error"
+                    reports = [[entries[log_id].copy() for log_id in ids] for ids in log_ids_by_image]
+
+            validated = []
+            for item in images:
+                png = base64.b64decode(item, validate=True)
+                if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) < 33 or png[12:16] != b"IHDR":
+                    return "error"
+                width, height = struct.unpack(">II", png[16:24])
+                if not 1 <= width <= 4096 or not 1 <= height <= 4096:
+                    return "limit"
+                with Image.open(io.BytesIO(png), formats=("PNG",)) as image:
+                    image.verify()
+                validated.append(png)
+            selection = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+            if not selection:
+                return "cancelled"
+            directory = selection[0] if isinstance(selection, (list, tuple)) else selection
+            output = Path(tempfile.mkdtemp(prefix="PYAS-Threat-Flow-", dir=directory))
+            try:
+                for index, png in enumerate(validated, 1):
+                    name = f"Threat-{index:04d}"
+                    (output / f"{name}.png").write_bytes(png)
+                    if reports is not None:
+                        atomic_write_json(output / f"{name}.json", reports[index - 1])
+            except (OSError, ValueError, TypeError, RecursionError):
+                for file in output.glob("Threat-*"):
+                    file.unlink()
+                output.rmdir()
+                raise
+            return "saved"
+        except (OSError, ValueError, TypeError, RecursionError, binascii.Error, SyntaxError):
+            log_exception("LogMixin.export_threat_graphs")
+            return "error"
 
     def flush_logs_now(self):
         with self.lock_logs:

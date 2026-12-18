@@ -190,7 +190,7 @@ class ProcessMixin:
 
         return list(dict.fromkeys([p.strip('"').strip("'") for p in found]))
 
-    def _enum_processes(self):
+    def _enum_processes(self, include_parent=False):
         pe = PROCESSENTRY32W()
         pe.dwSize = ctypes.sizeof(PROCESSENTRY32W)
         snapshot = self.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
@@ -201,7 +201,8 @@ class ProcessMixin:
         try:
             if self.kernel32.Process32FirstW(snapshot, ctypes.byref(pe)):
                 while True:
-                    yield pe.th32ProcessID, pe.szExeFile
+                    process = (pe.th32ProcessID, pe.szExeFile)
+                    yield (*process, pe.th32ParentProcessID) if include_parent else process
 
                     if not self.kernel32.Process32NextW(snapshot, ctypes.byref(pe)):
                         break

@@ -38,7 +38,12 @@ class RealtimeMixin:
 
             try:
                 time.sleep(0.1)
-                cur = self.get_process_list_pids()
+                history = getattr(self, "threat_history", None)
+                sampled = time.time_ns() // 100 + 116444736000000000
+                snapshot = {
+                    pid: (name, parent, sampled) for pid, name, parent in self._enum_processes(include_parent=True)
+                } if history else {}
+                cur = set(snapshot) if history else self.get_process_list_pids()
 
                 with self.lock_proc:
                     new_pids = cur - self.exist_process
@@ -56,7 +61,7 @@ class RealtimeMixin:
                         try:
                             observe_future(
                                 self.proc_pool.submit(
-                                    self.handle_new_process, pid, h, suspended
+                                    self.handle_new_process, pid, h, suspended, snapshot.get(pid)
                                 ),
                                 "RealtimeMixin.handle_new_process",
                             )
@@ -75,6 +80,29 @@ class RealtimeMixin:
                 log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread:46")
                 self.write_log("WARN", "protect_proc_thread", detail=str(e), success=False)
 
+    def _observe_threat_process(self, history, pid, handle, name, parent_pid, sampled):
+        try:
+            created = self._process_created(handle)
+            if not created or int(created) > sampled:
+                return
+            parent = None
+            if parent_pid > 4 and parent_pid != pid:
+                parent_name, _, parent_created = self.get_exe_info(parent_pid, include_identity=True)
+                if parent_created:
+                    parent = (parent_pid, parent_created, parent_name)
+            history.process(pid, created, name, parent)
+        except Exception:
+            log_exception("RealtimeMixin._observe_threat_process")
+
+    def _threat_incident(self, pid, handle, image):
+        history = getattr(self, "threat_history", None)
+        if history:
+            try:
+                return history.incident(pid, self._process_created(handle), image)
+            except Exception:
+                log_exception("RealtimeMixin._threat_incident")
+        return None
+
     def _suspend_for_scan(self, handle):
         status = self.ntdll.NtSuspendProcess(handle)
         if status & 0x80000000:
@@ -85,7 +113,7 @@ class RealtimeMixin:
 
         return True
 
-    def handle_new_process(self, pid, h=None, suspended=None):
+    def handle_new_process(self, pid, h=None, suspended=None, observation=None):
         if suspended is None:
             with self.lock_config:
                 suspended = self.pyas_config.get("suspend_switch", True)
@@ -100,6 +128,8 @@ class RealtimeMixin:
                 suspended = self._suspend_for_scan(h)
 
         try:
+            if observation:
+                self._observe_threat_process(self.threat_history, pid, h, *observation)
             cmdline = self.get_process_cmdline(h)
             process_file = self.get_process_file(h)
 
@@ -155,13 +185,12 @@ class RealtimeMixin:
                 self.cloud_check(file_path)
 
                 if result:
-                    self._terminate_process_handle(h, pid=pid)
+                    trace = self._threat_incident(pid, h, process_file)
+                    terminated = self._terminate_process_handle(h, pid=pid)
                     self.write_log(
-                        "BLOCK",
-                        "Process Block",
-                        pid=pid,
-                        source=file_path,
-                        file_hash=self.calc_file_hash(file_path),
+                        "BLOCK", "Process Block", pid=pid, source=file_path,
+                        file_hash=self.calc_file_hash(file_path), success=terminated,
+                        threat=trace, block_scope="process",
                     )
                     virus_found = True
                     break
@@ -170,13 +199,12 @@ class RealtimeMixin:
                 hidden_virus_path = self.scan_process_memory(pid, h)
 
                 if hidden_virus_path:
-                    self._terminate_process_handle(h, pid=pid)
+                    trace = self._threat_incident(pid, h, process_file)
+                    terminated = self._terminate_process_handle(h, pid=pid)
                     self.write_log(
-                        "BLOCK",
-                        "Process DLL Block",
-                        pid=pid,
-                        source=hidden_virus_path,
-                        file_hash=self.calc_file_hash(hidden_virus_path),
+                        "BLOCK", "Process DLL Block", pid=pid, source=hidden_virus_path,
+                        file_hash=self.calc_file_hash(hidden_virus_path), success=terminated,
+                        threat=trace, block_scope="process",
                     )
 
         finally:
@@ -555,21 +583,24 @@ class RealtimeMixin:
             try:
                 remote_ip = f"{remote_addr & 0xFF}.{(remote_addr >> 8) & 0xFF}.{(remote_addr >> 16) & 0xFF}.{(remote_addr >> 24) & 0xFF}"
                 file_path = self.norm_path(self.get_process_file(h))
-
+                history = getattr(self, "threat_history", None)
+                if history:
+                    try:
+                        history.network(pid, self._process_created(h), remote_ip, remote_port, time.time())
+                    except Exception:
+                        log_exception("RealtimeMixin.observe_threat_network")
                 if (
                     file_path
                     and not self.is_in_whitelist(file_path)
                     and hasattr(self.heuristic, "network")
                     and remote_ip in self.heuristic.network
                 ):
-                    self._terminate_process_handle(h, pid=pid)
+                    trace = self._threat_incident(pid, h, file_path)
+                    terminated = self._terminate_process_handle(h, pid=pid)
                     self.write_log(
-                        "BLOCK",
-                        "Network Block",
-                        pid=pid,
-                        source=file_path,
-                        target=remote_ip,
-                        file_hash=self.calc_file_hash(file_path),
+                        "BLOCK", "Network Block", pid=pid, source=file_path, target=remote_ip,
+                        file_hash=self.calc_file_hash(file_path), success=terminated,
+                        threat=trace, block_scope="process",
                     )
 
             finally:

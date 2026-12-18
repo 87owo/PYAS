@@ -112,7 +112,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const getMsg = (key) => {
         const messages = dict[appState.lang] || dict["english_switch"];
         const labelKey = logActionAliases.get(key) || key;
-        return Object.prototype.hasOwnProperty.call(messages, labelKey) ? messages[labelKey] : key;
+        if (Object.prototype.hasOwnProperty.call(messages, labelKey)) return messages[labelKey];
+        return String(labelKey).startsWith("threat_") ? dict.english_switch[labelKey] ?? key : key;
     };
 
     const protectionSwitches = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch"];
@@ -301,11 +302,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const key = el.getAttribute('data-i18n-placeholder');
             if (key) el.setAttribute('placeholder', getMsg(key));
         });
+        document.querySelectorAll('[data-i18n-label]').forEach(el => {
+            const label = getMsg(el.getAttribute('data-i18n-label'));
+            el.title = label;
+            el.setAttribute('aria-label', label);
+        });
         document.querySelectorAll('.manage-widget, .virus-widget').forEach(widget => {
             if (widget.buildHeader) widget.buildHeader();
             if (widget.renderData) widget.renderData();
         });
         document.documentElement.lang = langMap[lang] || "en";
+        window.pyasThreatFlow?.translate();
 
         const progressText = document.getElementById('progress_text');
         if (progressText && progressText.dataset.dynamicMsg) {
@@ -328,13 +335,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.documentElement.style.setProperty(key, value.startsWith("rgba") ? value : `rgb(${value})`);
             }
         }
+        window.pyasThreatFlow?.theme();
     };
 
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (appState.theme === "system_switch") applyTheme("system_switch");
     });
 
-    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false, resetChecked = false) => {
+    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false, resetChecked = false, compareRows = null) => {
         const widget = document.querySelector(`${containerSelector} .manage-widget`) || document.querySelector(`${containerSelector} .virus-widget`);
         const listUl = document.querySelector(`${containerSelector} .manage-list`) || document.querySelector(`${containerSelector} .virus-list`);
         const searchInput = document.querySelector(`${containerSelector} .search-box input`);
@@ -347,7 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const totalFlex = columns.reduce((sum, c) => sum + (c.flex || 1), 0);
             
             widget.gridState = { 
-                sortKey: columns[0]?.key || '', sortAsc: containerSelector !== '#log_export_window', filterText: "",
+                sortKey: columns[0]?.key || '', sortAsc: !['#log_export_window', '#threat_flow_window'].includes(containerSelector), filterText: "",
                 colWidths: columns.map(c => Math.max(((c.flex || 1) / totalFlex) * availableWidth, 60)),
                 checkedSet: new Set()
             };
@@ -466,6 +474,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }));
 
             displayData.sort((a, b) => {
+                if (compareRows) return compareRows(a, b, state.sortKey, state.sortAsc);
                 const valA = a[state.sortKey] ?? '', valB = b[state.sortKey] ?? '';
                 
                 const rawKeyMap = { 'sizeStr': 'size', 'downStr': 'down', 'upStr': 'up' };
@@ -490,7 +499,8 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             const MAX_ITEMS = 1000;
-            const limitData = displayData.slice(0, MAX_ITEMS);
+            const itemLimit = containerSelector === '#threat_flow_window' ? dataList.length : MAX_ITEMS;
+            const limitData = displayData.slice(0, itemLimit);
             
             let htmlContent = limitData.map(item => {
                 const itemValStr = String(item[valKey]);
@@ -507,7 +517,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return `<li class="manage-list-item"><input type="checkbox" value="${escapeHtml(itemValStr)}" ${isChecked ? 'checked' : ''} data-path="${escapeHtml(item.path || '')}" data-created="${escapeHtml(item.created || '')}"><div class="manage-list-item-content">${rowColsHtml}</div></li>`;
             }).join('');
 
-            if (displayData.length > MAX_ITEMS) {
+            if (displayData.length > itemLimit) {
                 htmlContent += `<li class="manage-list-item" style="pointer-events: none; justify-content: center;"><div style="color: var(--text-secondary); padding: 10px;">${escapeHtml(formatMsg("msg_too_many", MAX_ITEMS))}</div></li>`;
             }
 
@@ -521,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const getCheckedValues = (selector) => {
-        if (selector === '#log_export_window') {
+        if (selector === '#log_export_window' || selector === '#threat_flow_window') {
             const widget = document.querySelector(`${selector} .manage-widget`);
             if (widget?.gridState) return Array.from(widget.gridState.checkedSet);
         }
@@ -785,7 +795,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const switchPage = (targetId) => {
         const oldActive = document.querySelector('.page.active');
         if (oldActive && oldActive.id !== targetId) {
-            if (oldActive.id === 'junk_window') {
+            if (oldActive.id === 'threat_flow_window') {
+                window.pyasThreatFlow?.leave();
+            } else if (oldActive.id === 'junk_window') {
                 appState.junkList = [];
                 renderDataGrid('#junk_window', [], cols.junk, 'path', true);
                 const input = document.querySelector('#junk_window .search-box input');
@@ -816,6 +828,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (['whitelist_window', 'quarantine_window', 'popup_window', 'custom_protect_window'].includes(targetId)) refreshConfigLists();
 
         if (targetId === 'log_export_window' && oldActive?.id !== targetId) refreshLogExport(true);
+        if (targetId === 'threat_flow_window' && oldActive?.id !== targetId) window.pyasThreatFlow?.open();
     };
 
     window.addVirusResult = (label, path) => {
@@ -897,6 +910,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         refreshLogExport();
+        window.pyasThreatFlow?.onLog(entry);
 
     };
 
@@ -1363,6 +1377,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.querySelectorAll('select.modern-select').forEach(buildCustomSelectElement);
+    window.pyasThreatFlow = window.createThreatFlow?.({getMsg, renderDataGrid, getCheckedValues, requireCheckedItems, cols: cols.log});
+    document.getElementById('threat_list_select')?.addEventListener('change', event => {
+        if (event.target.value === 'view' && window.pyasThreatFlow?.startGraph()) {
+            updateCustomSelectUI('threat_list_select', 'none');
+        }
+    });
+    document.getElementById('threat_graph_select')?.addEventListener('change', event => {
+        if (event.target.value === 'export') window.pyasThreatFlow?.exportCases();
+        updateCustomSelectUI('threat_graph_select', 'none');
+    });
     renderDataGrid('#scan_window', appState.virusResults, cols.virus, 'path', true);
     renderDataGrid('#taskmgr_window', [], cols.process, 'pid', false);
     renderDataGrid('#startup_window', [], cols.startup, 'id', false);

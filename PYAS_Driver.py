@@ -111,6 +111,23 @@ def _driver_event_detail(message):
 
 
 class DriverMixin:
+    def _driver_threat_context(self, message, action, created, source, target, detail):
+        if action != "Driver Block" or message.Signature != PYAS_EVENT_DETAILS_SIGNATURE:
+            return None
+        context = {}
+        history = getattr(self, "threat_history", None)
+        if history and created:
+            try:
+                context = history.incident(message.Data.ProcessId, created, source) or {}
+                if context:
+                    context["observation"] = "driver_receipt"
+                if 1 <= message.Request <= 8:
+                    history.registry_block(message.Data.ProcessId, created, target, detail, time.time())
+            except Exception:
+                log_exception("DriverMixin._driver_threat_context")
+        context["driver"] = {"request": message.Request, "operations": message.Operations, "access_mask": message.AccessMask}
+        return context
+
     def _query_service_state_handle(self, service):
         status = SERVICE_STATUS_PROCESS()
         needed = ctypes.wintypes.DWORD(0)
@@ -1199,15 +1216,18 @@ class DriverMixin:
                     code = message.Data.MessageCode
                     pid = message.Data.ProcessId
                     target = message.Data.Path
-                    exe_info = self.get_exe_info(pid)
-                    safe_source = exe_info[1] if exe_info and exe_info[1] else "Unknown"
+                    _, image, created = self.get_exe_info(pid, include_identity=True)
+                    safe_source = image or "Unknown"
 
                     if not self.is_in_whitelist(safe_source):
                         action = _driver_event_action(message)
+                        detailed = message.Signature == PYAS_EVENT_DETAILS_SIGNATURE
+                        detail = _driver_event_detail(message)
+                        context = self._driver_threat_context(message, action, created, image, target, detail)
                         self.write_log(
                             "BLOCK" if action == "Driver Block" else "WARN",
                             action,
-                            detail=_driver_event_detail(message),
+                            detail=detail,
                             pid=pid,
                             source=safe_source,
                             target=target,
@@ -1215,6 +1235,12 @@ class DriverMixin:
                             file_hash=self.calc_file_hash(safe_source),
                             operate=None,
                             success=True,
+                            threat=context,
+                            block_scope=(
+                                ("process" if message.Operations & 0x08 else "operation")
+                                if action == "Driver Block" and detailed
+                                else None
+                            ),
                         )
 
                 self._close_driver_port(owned_port)

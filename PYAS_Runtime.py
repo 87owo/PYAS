@@ -5,6 +5,7 @@ import sys
 import time
 import queue
 import threading
+from PYAS_ThreatTrace import ThreatHistory
 from concurrent.futures import ThreadPoolExecutor
 from PYAS_Engine import rule_scanner, pe_scanner, cloud_scanner
 from PYAS_Version import VERSION
@@ -103,6 +104,7 @@ class RuntimeMixin:
         self.lock_update = threading.RLock()
         self.lock_proc = threading.RLock()
         self.lock_net = threading.RLock()
+        self.threat_history = ThreatHistory()
         self.lock_traffic = threading.Lock()
         self._init_shredder()
 

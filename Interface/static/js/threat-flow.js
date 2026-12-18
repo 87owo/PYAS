@@ -441,11 +441,11 @@
             });
         }
 
-        function renderList(showEmpty = true) {
+        function renderList(initializing = false) {
             const rows = listRows();
             renderDataGrid('#threat_flow_window', rows, cols, 'id', false, false,
-                (a, b, key, ascending) => compareThreatRows(a, b, key, ascending, compareText));
-            message(rows.length || !showEmpty ? '' : 'threat_empty');
+                (a, b, key, ascending) => compareThreatRows(a, b, key, ascending, compareText), initializing);
+            message(rows.length || initializing ? '' : 'threat_empty');
         }
 
         function refreshListOnFrame() {
@@ -477,7 +477,10 @@
                 logs = latest;
                 if (changed || !logs.size) renderList();
             } catch {
-                if (pendingRefresh === incoming && showingList() && !logs.size) message('threat_load_error');
+                if (pendingRefresh === incoming && showingList() && !logs.size) {
+                    renderList();
+                    message('threat_load_error');
+                }
             } finally {
                 if (pendingRefresh === incoming) pendingRefresh = null;
             }
@@ -494,7 +497,7 @@
             isGraph = false;
             for (const item of page.querySelectorAll('[data-threat-graph]')) item.hidden = true;
             for (const item of page.querySelectorAll('[data-threat-list]')) item.hidden = false;
-            renderList(false);
+            renderList(!logs.size && Boolean(window.pywebview?.api?.get_logs));
             refreshList();
             refreshTimer = setInterval(refreshList, 5000);
         }

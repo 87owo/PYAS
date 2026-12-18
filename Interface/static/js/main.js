@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appState.theme === "system_switch") applyTheme("system_switch");
     });
 
-    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false, resetChecked = false, compareRows = null) => {
+    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false, resetChecked = false, compareRows = null, initializing = false) => {
         const widget = document.querySelector(`${containerSelector} .manage-widget`) || document.querySelector(`${containerSelector} .virus-widget`);
         const listUl = document.querySelector(`${containerSelector} .manage-list`) || document.querySelector(`${containerSelector} .virus-list`);
         const searchInput = document.querySelector(`${containerSelector} .search-box input`);
@@ -517,7 +517,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 return `<li class="manage-list-item"><input type="checkbox" value="${escapeHtml(itemValStr)}" ${isChecked ? 'checked' : ''} data-path="${escapeHtml(item.path || '')}" data-created="${escapeHtml(item.created || '')}"><div class="manage-list-item-content">${rowColsHtml}</div></li>`;
             }).join('');
 
-            if (displayData.length > itemLimit) {
+            if (initializing && !dataList.length) {
+                htmlContent = `<li class="manage-list-item" style="pointer-events: none; justify-content: center; height: 100%; border: none;"><div role="status" data-i18n="msg_init" style="color: var(--text-secondary); padding: 40px; font-size: 15px;">${getMsg('msg_init')}</div></li>`;
+            } else if (displayData.length > itemLimit) {
                 htmlContent += `<li class="manage-list-item" style="pointer-events: none; justify-content: center;"><div style="color: var(--text-secondary); padding: 10px;">${escapeHtml(formatMsg("msg_too_many", MAX_ITEMS))}</div></li>`;
             }
 
@@ -709,12 +711,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const showInitializingGrid = (selector, columns, key, defaultChecked = false) => {
+        const listUl = document.querySelector(`${selector} .manage-list`);
+        if (listUl && !listUl.children.length) {
+            renderDataGrid(selector, [], columns, key, defaultChecked, false, null, true);
+        }
+    };
+
     const fetchStartup = () => {
         if (!window.pywebview) return;
-        const listUl = document.querySelector('#startup_window .manage-list');
-        if (listUl && !listUl.children.length) {
-            listUl.innerHTML = `<li class="manage-list-item" style="pointer-events: none; justify-content: center; height: 100%; border: none;"><div style="color: var(--text-secondary); padding: 40px; font-size: 15px;">${getMsg('msg_init')}</div></li>`;
-        }
+        showInitializingGrid('#startup_window', cols.startup, 'id');
         return window.pywebview.api.get_startup_list().then(items => {
             const mapped = items.map(item => ({ id: item.id, type: item.type, name: item.name, status: item.status === 'enabled' ? 'status_enabled' : 'status_disabled', path: item.path || 'path_unknown' }));
             renderDataGrid('#startup_window', mapped, cols.startup, 'id', false);
@@ -725,10 +731,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!window.pywebview) return;
         const widget = document.querySelector('#junk_window .manage-widget');
         if (widget?.gridState) widget.gridState.checkedSet.clear();
-        const listUl = document.querySelector('#junk_window .manage-list');
-        if (listUl && !listUl.children.length) {
-            listUl.innerHTML = `<li class="manage-list-item" style="pointer-events: none; justify-content: center; height: 100%; border: none;"><div style="color: var(--text-secondary); padding: 40px; font-size: 15px;">${getMsg('msg_init')}</div></li>`;
-        }
+        showInitializingGrid('#junk_window', cols.junk, 'path', true);
         window.pywebview.api.scan_system_junk().then(list => {
             appState.junkList = list.map(item => ({ path: item.path, sizeStr: formatSize(item.size), size: item.size }));
             renderDataGrid('#junk_window', appState.junkList, cols.junk, 'path', true);
@@ -737,10 +740,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const fetchRepair = () => {
         if (!window.pywebview) return;
-        const listUl = document.querySelector('#repair_window .manage-list');
-        if (listUl && !listUl.children.length) {
-            listUl.innerHTML = `<li class="manage-list-item" style="pointer-events: none; justify-content: center; height: 100%; border: none;"><div style="color: var(--text-secondary); padding: 40px; font-size: 15px;">${getMsg('msg_init')}</div></li>`;
-        }
+        showInitializingGrid('#repair_window', cols.repair, 'id');
         return window.pywebview.api.scan_system_repair().then(list => renderDataGrid('#repair_window', list, cols.repair, 'id', true));
     };
 

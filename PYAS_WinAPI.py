@@ -193,6 +193,9 @@ class RECT(ctypes.Structure):
 FLT_PORT_FLAG_SYNC_HANDLE = 0x00000001
 HRESULT_IO_PENDING = 0x800703E5
 ERROR_OPERATION_ABORTED = 995
+ERROR_IO_INCOMPLETE = 996
+ERROR_FLT_DELETING_OBJECT = 0x801F000B
+ERROR_FLT_FILTER_NOT_FOUND = 0x801F0013
 ERROR_IO_PENDING = 997
 ERROR_NOT_FOUND = 1168
 ERROR_SHARING_VIOLATION = 32
@@ -476,6 +479,10 @@ class WindowsMixin:
             ctypes.POINTER(ctypes.wintypes.DWORD),
         ]
         self.fltlib.FilterSendMessage.restype = ctypes.c_long
+        self.fltlib.FilterCreate.argtypes = [ctypes.wintypes.LPCWSTR, ctypes.POINTER(ctypes.wintypes.HANDLE)]
+        self.fltlib.FilterCreate.restype = ctypes.c_long
+        self.fltlib.FilterClose.argtypes = [ctypes.wintypes.HANDLE]
+        self.fltlib.FilterClose.restype = ctypes.c_long
         self.fltlib.FilterUnload.argtypes = [ctypes.wintypes.LPCWSTR]
         self.fltlib.FilterUnload.restype = ctypes.c_long
 

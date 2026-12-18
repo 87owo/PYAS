@@ -119,6 +119,8 @@ class ConfigMixin:
         with self.lock_update:
             with self.lock_config:
                 old_value = self.pyas_config.get(key)
+                if key == "driver_switch" and getattr(self, "closing", False):
+                    return old_value
 
                 if old_value == value:
                     verify_first_launch = value is True and self.pyas_config.get("first_launch", False)

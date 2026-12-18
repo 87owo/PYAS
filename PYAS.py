@@ -611,26 +611,29 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
         done.wait(timeout)
 
     def close(self, *args, uninstall_driver=False, **kwargs):
-        if getattr(self, "closing", False):
-            return True
+        with self.lock_update:
+            if getattr(self, "closing", False):
+                return True
 
-        self.closing = True
+            self.closing = True
 
-        with self.lock_config:
-            driver_enabled = self.pyas_config.get("driver_switch", False)
+            with self.lock_config:
+                driver_enabled = self.pyas_config.get("driver_switch", False)
 
-        driver_loaded = driver_enabled or self.check_system_driver()
+            driver_loaded = driver_enabled or self.check_system_driver()
 
-        if uninstall_driver:
-            driver_stopped, driver_error = self.uninstall_system_driver()
-        elif driver_loaded:
-            driver_stopped = self.stop_system_driver()
-            driver_error = 0 if driver_stopped else 1051
-        else:
-            driver_stopped, driver_error = True, 0
+            if uninstall_driver:
+                driver_stopped, driver_error = self.uninstall_system_driver()
+            elif driver_loaded:
+                driver_stopped = self.stop_system_driver()
+                driver_error = 0 if driver_stopped else 1051
+            else:
+                driver_stopped, driver_error = True, 0
+
+            if not driver_stopped:
+                self.closing = False
 
         if not driver_stopped:
-            self.closing = False
             action = "uninstall" if uninstall_driver else "unload"
             self.write_log(
                 "WARN",

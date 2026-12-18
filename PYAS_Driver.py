@@ -13,6 +13,9 @@ from PYAS_WinAPI import (
     TOKEN_PRIVILEGES,
 )
 from PYAS_WinAPI import (
+    ERROR_FLT_DELETING_OBJECT,
+    ERROR_FLT_FILTER_NOT_FOUND,
+    ERROR_IO_INCOMPLETE,
     ERROR_NOT_FOUND,
     ERROR_OPERATION_ABORTED,
     FLT_PORT_FLAG_SYNC_HANDLE,
@@ -141,6 +144,21 @@ class DriverMixin:
                 self.advapi32.CloseServiceHandle(service)
 
             self.advapi32.CloseServiceHandle(scm)
+
+    def _query_filter_registration(self):
+        handle = ctypes.wintypes.HANDLE()
+        status = self.fltlib.FilterCreate("PYAS_Driver", ctypes.byref(handle)) & 0xFFFFFFFF
+        if status == 0:
+            self.fltlib.FilterClose(handle)
+            return True
+        if status == ERROR_FLT_DELETING_OBJECT:
+            return True
+        if status == ERROR_FLT_FILTER_NOT_FOUND:
+            return False
+        self.write_log(
+            "WARN", "Driver Protection", detail=f"FilterCreate failed: 0x{status:08X}", success=False
+        )
+        return None
 
     def _get_driver_client_image_path(self):
         buffer = ctypes.create_unicode_buffer(32768)
@@ -307,10 +325,11 @@ class DriverMixin:
             self.advapi32.CloseServiceHandle(scm)
 
     def uninstall_system_driver(self):
-        if not self.stop_system_driver():
-            return False, 1051
+        with self.lock_driver_unload:
+            if not self.stop_system_driver():
+                return False, 1051
 
-        return self._delete_driver_service()
+            return self._delete_driver_service()
 
     def _delete_driver_service(self, timeout=15.0):
         deadline = time.monotonic() + timeout
@@ -372,6 +391,10 @@ class DriverMixin:
         return False, last_error or 1072
 
     def install_system_driver(self):
+        with self.lock_driver_unload:
+            return self._install_system_driver()
+
+    def _install_system_driver(self):
         try:
             ensured, service_error = self._ensure_driver_service()
 
@@ -586,42 +609,51 @@ class DriverMixin:
 
         with self.lock_driver:
             thread = self.driver_listener_thread
-            port = self.driver_port
-
-        if port:
-            try:
-                self.kernel32.CancelIoEx(port, None)
-            except Exception:
-                log_exception("PYAS_Driver.DriverMixin._stop_driver_listener:373")
-                pass
 
         if thread and thread is not threading.current_thread():
-            thread.join(timeout=2.0)
+            thread.join(timeout=3.0)
 
-        alive = bool(thread and thread.is_alive())
+        if thread and thread.is_alive():
+            return False
 
-        if not alive:
-            with self.lock_driver:
-                if self.driver_listener_thread is thread:
-                    self.driver_listener_thread = None
-
-            self.driver_listener_ready_event.clear()
-            self._close_driver_port()
-
-        return not alive
+        self.driver_listener_ready_event.clear()
+        self._close_driver_port()
+        return True
 
     def _resume_driver_listener(self):
-        if not self.check_system_driver():
-            return False
-
         with self.lock_config:
-            enabled = bool(self.pyas_config.get("driver_switch", False))
+            if not self.pyas_config.get("driver_switch", False):
+                return False
 
-        if not enabled:
+        with self.lock_driver:
+            current = self.driver_listener_thread
+            if current and current.is_alive():
+                recovery = self.driver_listener_recovery_thread
+                if not recovery or not recovery.is_alive():
+                    recovery = threading.Thread(
+                        target=self._resume_after_listener_exit, args=(current,), daemon=True
+                    )
+                    self.driver_listener_recovery_thread = recovery
+                    recovery.start()
+                return True
+
+        state = self._query_driver_state()
+        if state == 4:
+            self.write_log(
+                "WARN", "Driver Protection",
+                detail="Driver cleanup is incomplete; retry unloading the driver", success=False,
+            )
+        if state != 2:
+            self._close_driver_port()
             return False
-
         self._close_driver_port()
         return self.start_driver_listener(wait_ready=True)
+
+    def _resume_after_listener_exit(self, listener):
+        listener.join()
+        with self.lock_driver_unload:
+            if self.driver_stop_event.is_set():
+                self._resume_driver_listener()
 
     def _set_driver_unload_authorization(self, enabled):
         msg = PYAS_USER_MESSAGE()
@@ -827,8 +859,7 @@ class DriverMixin:
                 if delay:
                     time.sleep(delay)
 
-                if not self.check_system_driver():
-                    result["status"] = 0
+                if self._query_filter_registration() is False:
                     unload_authorized = False
                     return result
 
@@ -839,6 +870,12 @@ class DriverMixin:
                 result["attempts"] += 1
                 unload_status = self.fltlib.FilterUnload(filter_name)
                 result["status"] = unload_status
+                self.write_log(
+                    "INFO" if unload_status == 0 else "WARN",
+                    "Driver Protection",
+                    detail=f"FilterUnload attempt {result['attempts']}: 0x{unload_status & 0xFFFFFFFF:08X}",
+                    success=unload_status == 0,
+                )
 
                 if unload_status == 0:
                     unload_authorized = False
@@ -878,113 +915,66 @@ class DriverMixin:
 
     def stop_system_driver(self):
         with self.lock_driver_unload:
-            runtime_unloaded = False
-            unload_confirmed = False
+            unloaded = False
 
             try:
                 if not self._stop_driver_listener():
                     self.write_log(
-                        "WARN",
-                        "Driver Protection",
-                        detail="Driver listener cancellation did not complete",
-                        success=False,
+                        "WARN", "Driver Protection",
+                        detail="Driver listener cancellation did not complete", success=False,
                     )
                     return False
 
-                if not self.check_system_driver():
-                    runtime_unloaded = True
-                    unload_confirmed = True
-                else:
-                    if not self._ensure_driver_port():
-                        if not self.check_system_driver():
-                            runtime_unloaded = True
-                            unload_confirmed = True
-                        else:
-                            self.write_log(
-                                "WARN",
-                                "Driver Protection",
-                                detail="Control port unavailable",
-                                success=False,
-                            )
-                            return False
+                if self._query_filter_registration() is False:
+                    unloaded = True
+                    return True
 
-                    if not runtime_unloaded:
-                        unload_result = self._filter_unload_with_privilege("PYAS_Driver")
+                error = "Control port unavailable"
+                if self._ensure_driver_port():
+                    result = self._filter_unload_with_privilege("PYAS_Driver")
+                    if result["privilege_error"]:
+                        error = f"SeLoadDriverPrivilege unavailable: 0x{result['privilege_error'] & 0xFFFFFFFF:08X}"
+                    elif result["authorization_failed"]:
+                        error = "Unload authorization rejected"
+                    elif result["exception"]:
+                        error = result["exception"]
+                    elif result["status"] == 0:
+                        error = "FilterUnload succeeded but filter disappearance was not confirmed"
+                        deadline = time.monotonic() + 1.0
+                        while time.monotonic() < deadline:
+                            registered = self._query_filter_registration()
+                            if registered is False:
+                                unloaded = True
+                                return True
+                            if registered is None:
+                                break
+                            time.sleep(0.05)
+                    elif result["status"] is not None:
+                        error = f"FilterUnload failed: 0x{result['status'] & 0xFFFFFFFF:08X}"
 
-                        if unload_result["privilege_error"]:
-                            error = unload_result["privilege_error"]
-                            self.write_log(
-                                "WARN",
-                                "Driver Protection",
-                                detail=f"SeLoadDriverPrivilege unavailable: 0x{error & 0xFFFFFFFF:08X}",
-                                success=False,
-                            )
-                            return False
+                if self._query_filter_registration() is False:
+                    unloaded = True
+                    return True
 
-                        if unload_result["authorization_failed"]:
-                            self.write_log(
-                                "WARN",
-                                "Driver Protection",
-                                detail="Unload authorization rejected",
-                                success=False,
-                            )
-                            return False
-
-                        if unload_result["exception"]:
-                            self.write_log(
-                                "WARN",
-                                "stop_system_driver",
-                                detail=unload_result["exception"],
-                                success=False,
-                            )
-                            return False
-
-                        unload_status = unload_result["status"]
-
-                        if unload_status == 0:
-                            runtime_unloaded = True
-                            unload_confirmed = True
-                        elif not self.check_system_driver():
-                            runtime_unloaded = True
-                            unload_confirmed = True
-                        else:
-                            attempts = unload_result["attempts"]
-                            self.write_log(
-                                "WARN",
-                                "Driver Protection",
-                                detail=f"FilterUnload failed after {attempts} attempt(s): 0x{unload_status & 0xFFFFFFFF:08X}",
-                                success=False,
-                            )
-                            return False
-
-                self._close_driver_port()
-
-                if unload_confirmed:
-                    deadline = time.monotonic() + 0.5
-
-                    while time.monotonic() < deadline and self.check_system_driver():
-                        time.sleep(0.01)
-
-                    if self.check_system_driver():
-                        self.write_log(
-                            "INFO",
-                            "Driver Protection",
-                            detail="Filter unloaded; SCM state is still settling",
-                        )
-
-                return runtime_unloaded
-            except Exception as e:
-                log_exception("PYAS_Driver.DriverMixin.stop_system_driver:689")
-                self.write_log("WARN", "stop_system_driver", detail=str(e), success=False)
+                self.write_log("WARN", "Driver Protection", detail=error, success=False)
+                return False
+            except Exception as error:
+                log_exception("PYAS_Driver.DriverMixin.stop_system_driver")
+                self.write_log("WARN", "Driver Protection", detail=str(error), success=False)
                 return False
             finally:
-                if not runtime_unloaded and self.check_system_driver():
-                    self._resume_driver_listener()
+                if unloaded:
+                    self._close_driver_port()
+                else:
+                    try:
+                        self._resume_driver_listener()
+                    except Exception:
+                        log_exception("PYAS_Driver.DriverMixin.restore_driver_listener")
 
     def check_system_driver(self):
         runtime_state = self._query_driver_state()
 
-        if runtime_state in (1, 2, 3, 4):
+        if runtime_state in (1, 2, 3, 4) or self._query_filter_registration() is True:
             return True
 
         service_state = self._query_driver_service_state()
@@ -1053,27 +1043,22 @@ class DriverMixin:
                 return False
 
     def _cancel_driver_receive(self, port, overlapped):
+        request = ctypes.byref(overlapped)
         try:
-            ctypes.set_last_error(0)
-            cancelled = self.kernel32.CancelIoEx(port, ctypes.byref(overlapped))
-            error = ctypes.get_last_error()
-
-            if not cancelled and error not in (0, ERROR_NOT_FOUND):
-                return False
-
-            wait_status = self.kernel32.WaitForSingleObject(overlapped.hEvent, 1000)
-
-            if wait_status != WAIT_OBJECT_0:
-                return False
-
-            transferred = ctypes.wintypes.DWORD(0)
-            self.kernel32.GetOverlappedResult(
-                port, ctypes.byref(overlapped), ctypes.byref(transferred), False
-            )
-            return True
-        except Exception:
-            log_exception("PYAS_Driver.DriverMixin._cancel_driver_receive:774")
-            return False
+            if not self.kernel32.CancelIoEx(port, request):
+                error = ctypes.get_last_error()
+                if error != ERROR_NOT_FOUND:
+                    self.write_log(
+                        "WARN", "Driver Protection",
+                        detail=f"CancelIoEx failed: 0x{error:08X}", success=False,
+                    )
+        finally:
+            transferred = ctypes.wintypes.DWORD()
+            completion = ctypes.byref(transferred)
+            while not self.kernel32.GetOverlappedResult(port, request, completion, True):
+                if ctypes.get_last_error() != ERROR_IO_INCOMPLETE:
+                    break
+                time.sleep(0.01)
 
     def _receive_driver_message(self, port):
         message = PYAS_FULL_MESSAGE_V2()
@@ -1122,6 +1107,8 @@ class DriverMixin:
 
                 error = ctypes.get_last_error()
 
+                if error == ERROR_IO_INCOMPLETE:
+                    continue
                 if error == ERROR_OPERATION_ABORTED and self.driver_stop_event.is_set():
                     return "stop", None
 
@@ -1249,12 +1236,6 @@ class DriverMixin:
 
         finally:
             if owned_port:
-                try:
-                    self.kernel32.CancelIoEx(owned_port, None)
-                except Exception:
-                    log_exception("PYAS_Driver.DriverMixin.pipe_server_thread:937")
-                    pass
-
                 self._close_driver_port(owned_port)
 
             if not ready and not self.driver_stop_event.is_set():

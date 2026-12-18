@@ -63,6 +63,7 @@ class RuntimeMixin:
         self.driver_listener_ready_event = threading.Event()
         self.driver_listener_failed_event = threading.Event()
         self.driver_listener_thread = None
+        self.driver_listener_recovery_thread = None
 
         self.ui_ready_event = threading.Event()
         self.engine_initialized = False
@@ -94,7 +95,7 @@ class RuntimeMixin:
         self.suspended_procs = set()
 
         self.lock_driver = threading.RLock()
-        self.lock_driver_unload = threading.Lock()
+        self.lock_driver_unload = threading.RLock()
         self.driver_unload_worker = None
         self.driver_unload_result = None
         self.closing = False

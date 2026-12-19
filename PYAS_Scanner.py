@@ -592,10 +592,13 @@ class ScannerMixin(CloudQueueMixin):
             self.write_log("WARN", "trigger_scan", detail=str(e), success=False)
             return self._finish_scan_cancelled()
 
-    def _queue_virus_delete(self, file_path):
-        self._schedule_file_task("delete", file_path, self._retry_virus_delete, 0.5)
+    def _queue_virus_delete(self, file_path, on_result=None):
+        callback = self._retry_virus_delete if on_result is None else (
+            lambda path: self._retry_virus_delete(path, on_result)
+        )
+        return self._schedule_file_task("delete", file_path, callback, 0.5)
 
-    def _retry_virus_delete(self, file_path):
+    def _retry_virus_delete(self, file_path, on_result=None):
         file_hash = self.calc_file_hash(file_path)
 
         try:
@@ -633,11 +636,16 @@ class ScannerMixin(CloudQueueMixin):
         except Exception as e:
             log_exception("PYAS_Scanner.ScannerMixin._retry_virus_delete:486")
             self._lock_file(file_path, True, quiet=True)
-            self._queue_virus_delete(file_path)
+            queued = self._queue_virus_delete(file_path, on_result)
             self.write_log("INFO", "Virus Delete Deferred", source=file_path, detail=str(e))
+            if on_result is not None and not queued:
+                on_result(False)
             return
 
-        self.remove_list_items("quarantine", [file_path])
+        try:
+            self.remove_list_items("quarantine", [file_path])
+        except Exception:
+            log_exception("ScannerMixin._retry_virus_delete.quarantine")
 
         with self.lock_virus:
             target_key = os.path.normcase(self.norm_path(file_path, must_exist=False) or file_path)
@@ -656,12 +664,20 @@ class ScannerMixin(CloudQueueMixin):
             operate=True,
             success=True,
         )
+        if on_result is not None:
+            on_result(True)
 
-    def solve_scan(self, file_paths):
+    def solve_scan(self, file_paths, operation_id=None):
         if not isinstance(file_paths, (list, tuple)) or not file_paths:
+            return []
+        if operation_id is not None and (
+            not isinstance(operation_id, str) or not 1 <= len(operation_id) <= 64
+        ):
             return []
 
         deleted_paths = []
+        retry_paths = []
+        deferred_paths = []
         proc_map = {}
 
         for proc in self.get_process_list():
@@ -673,13 +689,14 @@ class ScannerMixin(CloudQueueMixin):
                     proc_map.setdefault(os.path.normcase(norm_p), []).append(proc["pid"])
 
         last_update = 0.0
+        reported_deleted = 0
 
         with self.lock_virus:
             deleted_set = set()
             result_paths = {os.path.normcase(path): path for path in self.virus_results}
             handled = set()
 
-            for raw_path in file_paths:
+            for index, raw_path in enumerate(file_paths):
                 if not isinstance(raw_path, str) or not raw_path or "\0" in raw_path:
                     continue
                 normalized = self.norm_path(raw_path, must_exist=False)
@@ -691,14 +708,17 @@ class ScannerMixin(CloudQueueMixin):
                     continue
                 handled.add(path_key)
 
-                current_time = time.time()
+                current_time = time.monotonic()
 
                 if current_time - last_update >= 0.05:
                     if self._window:
+                        progress = [path.replace(os.sep, '/')]
+                        if operation_id is not None:
+                            progress.extend([operation_id, index, len(file_paths), deleted_paths[reported_deleted:]])
                         self.ui_queue.put(
-                            f"if(window.updateDeleteProgress) window.updateDeleteProgress({json.dumps(path.replace(os.sep, '/'))});"
+                            f"window.updateDeleteProgress?.(...{json.dumps(progress)});"
                         )
-
+                        reported_deleted = len(deleted_paths)
                     last_update = current_time
 
                 try:
@@ -719,14 +739,15 @@ class ScannerMixin(CloudQueueMixin):
 
                     try:
                         os.remove(path)
+                    except FileNotFoundError:
+                        pass
                     except Exception as e:
                         log_exception("PYAS_Scanner.ScannerMixin.solve_scan:544")
                         self._lock_file(path, True, quiet=True)
-                        self._queue_virus_delete(path)
+                        retry_paths.append((path, raw_path))
                         self.write_log("INFO", "Virus Delete Deferred", source=path, detail=str(e))
                         continue
 
-                    self.remove_list_items("quarantine", [path])
                     deleted_paths.append(raw_path)
                     deleted_set.add(path)
                     self.write_log(
@@ -755,6 +776,31 @@ class ScannerMixin(CloudQueueMixin):
                 self.virus_results = [p for p in self.virus_results if p not in deleted_set]
 
             remaining = len(self.virus_results)
+
+        if deleted_set:
+            try:
+                self.remove_list_items("quarantine", deleted_set)
+            except Exception:
+                log_exception("ScannerMixin.solve_scan.quarantine")
+
+        def report_retry(raw_path, success):
+            if self._window:
+                arguments = json.dumps([operation_id, raw_path, success])
+                self.ui_queue.put(f"window.finishDeleteRetry?.(...{arguments});")
+
+        for path, raw_path in retry_paths:
+            callback = None if operation_id is None else (
+                lambda success, selected=raw_path: report_retry(selected, success)
+            )
+            if self._queue_virus_delete(path, callback):
+                deferred_paths.append(raw_path)
+
+        if operation_id is not None:
+            return {
+                "deleted": deleted_paths,
+                "deferred": deferred_paths,
+                "failed": len(file_paths) - len(deleted_paths) - len(deferred_paths),
+            }
 
         messages = {
             "traditional_switch": f"剩餘 {remaining} 個病毒，已刪除 {len(deleted_paths)} 個檔案。",

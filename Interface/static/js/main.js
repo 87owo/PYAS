@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
         netmonActive: false,
         virusMap: new Map(),
         virusResults: [],
+        deletion: null,
         junkList: []
     };
 
@@ -315,6 +316,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.pyasThreatFlow?.translate();
 
         const progressText = document.getElementById('progress_text');
+        if (appState.deletion?.summary) showDeleteSummary(appState.deletion.summary);
         if (progressText && progressText.dataset.dynamicMsg) {
             try {
                 const msgs = JSON.parse(progressText.dataset.dynamicMsg);
@@ -583,6 +585,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const checkVirusListEmpty = () => {
+        if (appState.deletion?.running) return;
         updateCustomSelectUI('scan_method_select', 'none');
         if (appState.virusResults.length === 0) {
             appState.virusMap.clear();
@@ -602,7 +605,8 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const triggerScan = (method) => {
-        if (!window.pywebview) return;
+        if (!window.pywebview || appState.deletion?.running) return;
+        appState.deletion = null;
         appState.scanning = true;
         appState.virusMap.clear();
         appState.virusResults = [];
@@ -630,10 +634,69 @@ document.addEventListener('DOMContentLoaded', () => {
         return false;
     };
 
+    const removeVirusItems = (paths) => {
+        const removed = new Set(paths.filter(path => appState.virusMap.delete(path)));
+        if (!removed.size) return;
+        appState.virusResults = appState.virusResults.filter(result => !removed.has(result.path));
+        renderDataGrid('#scan_window', appState.virusResults, cols.virus, 'path', false);
+    };
+
+    const showDeleteSummary = (summary) => {
+        const title = document.querySelector('#scan_window .section-title');
+        const text = document.getElementById('progress_text');
+        if (title) { title.setAttribute('data-i18n', 'scan_virus'); title.textContent = getMsg('scan_virus'); }
+        if (text) {
+            text.removeAttribute('data-dynamic-msg');
+            if (summary) {
+                text.removeAttribute('data-i18n');
+                text.textContent = formatMsg('scan_delete_summary', summary.deleted, summary.pending.size, summary.failed);
+            } else {
+                text.setAttribute('data-i18n', 'scan_delete_error');
+                text.textContent = getMsg('scan_delete_error');
+            }
+        }
+    };
+
+    const applyDeleteRetries = (batch, removed) => {
+        for (const [path, success] of batch.retries) {
+            if (!batch.summary.pending.delete(path)) continue;
+            if (success) {
+                batch.summary.deleted++;
+                removed.push(path);
+            } else batch.summary.failed++;
+        }
+        batch.retries.clear();
+    };
+
+    const deleteScanResults = async (paths) => {
+        const select = document.getElementById('scan_method_select');
+        const batch = {id: crypto.randomUUID(), running: true, progress: '', removed: [], retries: new Map(), frame: null};
+        appState.deletion = batch;
+        select.disabled = true;
+        window.updateDeleteProgress('', batch.id, 0, paths.length, []);
+        try {
+            const result = await window.pywebview.api.solve_scan(paths, batch.id);
+            const removed = [...result.deleted];
+            batch.summary = {deleted: removed.length, pending: new Set(result.deferred), failed: result.failed};
+            applyDeleteRetries(batch, removed);
+            removeVirusItems(removed);
+        } catch (error) {
+            console.error('Scan result deletion failed:', error);
+        } finally {
+            if (batch.frame !== null) cancelAnimationFrame(batch.frame);
+            batch.running = false;
+            select.disabled = false;
+            changeScanSelectMode(appState.virusResults.length ? 'action' : 'scan');
+            showDeleteSummary(batch.summary);
+        }
+    };
+
     const handleVirusActions = async (action) => {
         if (!window.pywebview) return;
         const paths = Array.from(appState.virusMap.entries()).filter(([_, checked]) => checked).map(([p]) => p);
         if (!requireCheckedItems('scan_method_select', paths.length)) return;
+        if (action === 'delete') return deleteScanResults(paths);
+        if (!appState.deletion?.summary?.pending.size) appState.deletion = null;
 
         const wrapper = document.getElementById('scan_method_select').nextElementSibling;
         if (wrapper) wrapper.style.pointerEvents = 'none';
@@ -643,24 +706,15 @@ document.addEventListener('DOMContentLoaded', () => {
             checkVirusListEmpty();
         };
 
-        const removeItems = (removedPaths) => {
-            const removedSet = new Set(removedPaths);
-            removedPaths.forEach(p => appState.virusMap.delete(p));
-            appState.virusResults = appState.virusResults.filter(r => !removedSet.has(r.path));
-            renderDataGrid('#scan_window', appState.virusResults, cols.virus, 'path', false);
-        };
-
         try {
-            if (action === 'delete') {
-                removeItems(await window.pywebview.api.solve_scan(paths));
-            } else if (action === 'ignore') {
+            if (action === 'ignore') {
                 await window.pywebview.api.remove_virus_result(paths);
-                removeItems(paths);
+                removeVirusItems(paths);
             } else if (action === 'quarantine' || action === 'whitelist') {
                 const listKey = action === 'quarantine' ? 'quarantine' : 'white_list';
                 await window.pywebview.api.manage_named_list(listKey, paths, 'add');
                 await window.pywebview.api.remove_virus_result(paths);
-                removeItems(paths);
+                removeVirusItems(paths);
             }
         } catch (error) {
             console.error('Scan result action failed:', error);
@@ -844,20 +898,47 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.updateScanProgress = (path) => {
+        if (appState.deletion) return;
         const title = document.querySelector('#scan_window .section-title');
         const text = document.getElementById('progress_text');
         if (title) { title.setAttribute('data-i18n', 'status_scanning'); title.textContent = getMsg('status_scanning'); }
         if (text) { text.removeAttribute('data-i18n'); text.removeAttribute('data-dynamic-msg'); text.textContent = path; }
     };
 
-    window.updateDeleteProgress = (path) => {
-        const title = document.querySelector('#scan_window .section-title');
-        const text = document.getElementById('progress_text');
-        if (title) { title.setAttribute('data-i18n', 'status_deleting'); title.textContent = getMsg('status_deleting'); }
-        if (text) { text.removeAttribute('data-i18n'); text.removeAttribute('data-dynamic-msg'); text.textContent = path; }
+    window.updateDeleteProgress = (path, operationId, processed, total, removed) => {
+        const batch = appState.deletion;
+        if (!batch?.running || batch.id !== operationId) return;
+        batch.progress = path ? `${processed} / ${total} · ${path}` : `${processed} / ${total}`;
+        batch.removed.push(...removed);
+        if (batch.frame !== null) return;
+        batch.frame = requestAnimationFrame(() => {
+            batch.frame = null;
+            const title = document.querySelector('#scan_window .section-title');
+            const text = document.getElementById('progress_text');
+            if (title) { title.setAttribute('data-i18n', 'status_deleting'); title.textContent = getMsg('status_deleting'); }
+            if (text) { text.removeAttribute('data-i18n'); text.removeAttribute('data-dynamic-msg'); text.textContent = batch.progress; }
+            removeVirusItems(batch.removed.splice(0));
+        });
+    };
+
+    window.finishDeleteRetry = (operationId, path, success) => {
+        const batch = appState.deletion;
+        if (!batch || batch.id !== operationId || (!batch.running && !batch.summary)) return;
+        batch.retries.set(path, success);
+        if (batch.running || batch.frame !== null) return;
+        batch.frame = requestAnimationFrame(() => {
+            batch.frame = null;
+            if (appState.deletion !== batch) return;
+            const removed = [];
+            applyDeleteRetries(batch, removed);
+            removeVirusItems(removed);
+            if (appState.virusResults.length === 0) changeScanSelectMode('scan');
+            showDeleteSummary(batch.summary);
+        });
     };
 
     window.finishScan = (msgData, count) => {
+        if (appState.deletion) return;
         appState.scanning = false;
         const title = document.querySelector('#scan_window .section-title');
         const text = document.getElementById('progress_text');
@@ -884,6 +965,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateCustomSelectUI('scan_method_select', 'none');
     };
 
+    let pendingLogLines = [];
     window.updateLogs = (entry) => {
         const logWidget = document.querySelector('.log-text');
         if (logWidget) {
@@ -900,13 +982,17 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (entry.operate != null) parts.push(`${getMsg('Op')}: ${getMsg(String(entry.operate))}`);
             parts.push(`${getMsg('Success')}: ${getMsg(String(entry.success))}`);
-            let val = logWidget.value + parts.join(' | ') + '\n';
-            if (val.length > 100000) {
-                const newline = val.indexOf('\n', val.length - 90000);
-                val = newline >= 0 && newline < val.length - 1 ? val.slice(newline + 1) : val.slice(-90000);
-            }
-            logWidget.value = val;
-            logWidget.scrollTop = logWidget.scrollHeight;
+            pendingLogLines.push(parts.join(' | '));
+            if (pendingLogLines.length === 1) queueMicrotask(() => {
+                let val = logWidget.value + pendingLogLines.join('\n') + '\n';
+                pendingLogLines = [];
+                if (val.length > 100000) {
+                    const newline = val.indexOf('\n', val.length - 90000);
+                    val = newline >= 0 && newline < val.length - 1 ? val.slice(newline + 1) : val.slice(-90000);
+                }
+                logWidget.value = val;
+                logWidget.scrollTop = logWidget.scrollHeight;
+            });
         }
 
         refreshLogExport();
@@ -915,9 +1001,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.triggerContextScan = (targets) => {
-        if (appState.scanning) return;
+        if (appState.scanning || appState.deletion?.running) return;
         switchPage('scan_window');
         if (window.pywebview) {
+            appState.deletion = null;
             appState.scanning = true;
             appState.virusMap.clear();
             appState.virusResults = [];
@@ -956,7 +1043,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     document.getElementById('scan_method_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
-        if (val === 'none' || appState.scanning) return;
+        if (val === 'none' || appState.scanning || appState.deletion?.running) return;
         if (['smart', 'file', 'path', 'full'].includes(val)) triggerScan(val);
         else if (['delete', 'ignore', 'quarantine', 'whitelist'].includes(val)) handleVirusActions(val);
     });

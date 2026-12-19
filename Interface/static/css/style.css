@@ -175,6 +175,15 @@ body {
     align-items: center;
     gap: 16px;
     color: var(--accent-color);
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+}
+
+.state-widget.is-partial {
+    color: rgb(255, 149, 0);
 }
 
 .state-title {

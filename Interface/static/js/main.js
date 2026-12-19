@@ -128,6 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!protectionStatus || !protectionSwitches.includes(key)) return;
         const allEnabled = protectionSwitches.every(key => confirmedSwitches.get(key) === true);
         const status = allEnabled ? 'status_protected' : 'status_protection_partial';
+        protectionStatus.closest('.state-widget')?.classList.toggle('is-partial', !allEnabled);
         if (protectionStatus.getAttribute('data-i18n') === status) return;
         protectionStatus.setAttribute('data-i18n', status);
         protectionStatus.textContent = getMsg(status);

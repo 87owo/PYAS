@@ -76,6 +76,7 @@ class LogMixin:
             if len(context.encode("utf-8")) > 4096:
                 context = json.dumps({
                     "actor": threat.get("actor"), "actor_image": threat.get("actor_image"), "driver": threat.get("driver"),
+                    "registry_event_id": threat.get("registry_event_id"),
                     "observation": threat.get("observation"), "truncated": True,
                     "processes": [p for p in threat.get("processes", ()) if p["id"] == threat.get("actor")],
                 }, ensure_ascii=False, separators=(",", ":"))

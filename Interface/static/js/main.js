@@ -476,7 +476,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }));
 
             displayData.sort((a, b) => {
-                if (compareRows) return compareRows(a, b, state.sortKey, state.sortAsc);
+                const comparison = compareRows?.(a, b, state.sortKey, state.sortAsc);
+                if (comparison !== undefined) return comparison;
                 const valA = a[state.sortKey] ?? '', valB = b[state.sortKey] ?? '';
                 
                 const rawKeyMap = { 'sizeStr': 'size', 'downStr': 'down', 'upStr': 'up' };
@@ -604,9 +605,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    let deletionSession = null;
+    let nextDeletionBatch = 0;
+    let deferredRemovalFrame = null;
+    const deferredRemovals = new Set();
+    const resetDeletionState = () => {
+        appState.deletion = null;
+        deletionSession = null;
+        deferredRemovals.clear();
+        if (deferredRemovalFrame !== null) cancelAnimationFrame(deferredRemovalFrame);
+        deferredRemovalFrame = null;
+    };
+
     const triggerScan = (method) => {
         if (!window.pywebview || appState.deletion?.running) return;
-        appState.deletion = null;
+        resetDeletionState();
         appState.scanning = true;
         appState.virusMap.clear();
         appState.virusResults = [];
@@ -670,7 +683,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const deleteScanResults = async (paths) => {
         const select = document.getElementById('scan_method_select');
-        const batch = {id: crypto.randomUUID(), running: true, progress: '', removed: [], retries: new Map(), frame: null};
+        deletionSession ??= crypto.randomUUID();
+        const id = `${deletionSession}:${++nextDeletionBatch}`;
+        const batch = {id, running: true, progress: '', removed: [], retries: new Map(), frame: null};
         appState.deletion = batch;
         select.disabled = true;
         window.updateDeleteProgress('', batch.id, 0, paths.length, []);
@@ -835,11 +850,16 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const logs = await api.get_logs();
             if (request !== logExportRequest || !page.classList.contains('active')) return;
-            const entries = logs.reverse().map(log => ({
-                time_str: `[${log.time_str}]`, level: log.level, action: log.action,
-                source: log.source || '-', id: log.id
-            }));
-            renderDataGrid('#log_export_window', entries, cols.log, 'id', true, logExportResetPending);
+            const dates = window.pyasLogDates;
+            const entries = logs.slice().reverse().map(log => {
+                const timestamp = dates.eventTime(log);
+                return {
+                    time_str: dates.formatTime(timestamp), timestamp, level: log.level, action: log.action,
+                    source: log.source || '-', id: log.id,
+                };
+            });
+            renderDataGrid('#log_export_window', entries, cols.log, 'id', true, logExportResetPending,
+                (a, b, key, ascending) => key === 'time_str' ? dates.compareDate(a, b, ascending) : undefined);
             logExportResetPending = false;
         } catch (error) {
             console.error('PYAS log export:', error);
@@ -922,18 +942,26 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.finishDeleteRetry = (operationId, path, success) => {
+        if (!deletionSession || typeof operationId !== 'string' || !operationId.startsWith(`${deletionSession}:`)) return;
         const batch = appState.deletion;
-        if (!batch || batch.id !== operationId || (!batch.running && !batch.summary)) return;
-        batch.retries.set(path, success);
-        if (batch.running || batch.frame !== null) return;
-        batch.frame = requestAnimationFrame(() => {
-            batch.frame = null;
-            if (appState.deletion !== batch) return;
-            const removed = [];
-            applyDeleteRetries(batch, removed);
+        if (batch?.id === operationId && (batch.running || batch.summary)) {
+            if (!batch.running && !batch.summary.pending.has(path)) return;
+            batch.retries.set(path, success);
+            if (batch.running) return;
+        } else if (!success) return;
+        if (success) deferredRemovals.add(path);
+        if (deferredRemovalFrame !== null) return;
+        deferredRemovalFrame = requestAnimationFrame(() => {
+            deferredRemovalFrame = null;
+            const current = appState.deletion;
+            const removed = [...deferredRemovals];
+            deferredRemovals.clear();
+            if (current?.summary) applyDeleteRetries(current, removed);
             removeVirusItems(removed);
-            if (appState.virusResults.length === 0) changeScanSelectMode('scan');
-            showDeleteSummary(batch.summary);
+            if (!current?.running) {
+                if (appState.virusResults.length === 0) changeScanSelectMode('scan');
+                if (current?.summary) showDeleteSummary(current.summary);
+            }
         });
     };
 
@@ -1004,7 +1032,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appState.scanning || appState.deletion?.running) return;
         switchPage('scan_window');
         if (window.pywebview) {
-            appState.deletion = null;
+            resetDeletionState();
             appState.scanning = true;
             appState.virusMap.clear();
             appState.virusResults = [];

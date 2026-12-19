@@ -1,6 +1,6 @@
 (() => {
     const SVG = 'http://www.w3.org/2000/svg';
-    const registry = /^(?:CreateOrOpenKey|CreateKey|DeleteKey|SetValue|DeleteValue|RenameKey|RestoreKey|SetKeySecurity)\b/i;
+    const registry = /^(?:CreateOrOpenKey|CreateKey|OpenKey|DeleteKey|SetValue|DeleteValue|RenameKey|RestoreKey|SetKeySecurity)\b/i;
     const execute = /^Execute\b/i;
     const basename = value => String(value || '').split(/[\\/]/).pop();
     const isBlock = entry => entry?.level === 'BLOCK';
@@ -84,7 +84,7 @@
     }
 
     function savedTime(value) {
-        let stamp = typeof value === 'string' ? value.trim().replace(/^\[|\]$/g, '') : '';
+        let stamp = typeof value === 'string' ? value.trim().replace(/^\[+|\]+$/g, '').trim() : '';
         const legacy = /^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):([0-5]\d):([0-5]\d)\s+(AM|PM)$/i.exec(stamp);
         if (legacy) {
             const [, month, day, year, hour, minute, second, period] = legacy;
@@ -126,8 +126,44 @@
         return (ascending ? comparison : -comparison) || compareDate(a, b, false);
     }
 
-    function buildGraph(entry) {
-        const context = threatContext(entry);
+    const registryEvents = context => Array.isArray(context?.registry) ? context.registry.slice(0, 6) : [];
+    const registryObservationKey = event => event.event_id ?
+        JSON.stringify(['registry-event', event.event_id]) :
+        JSON.stringify(['registry-observation', event.owner, event.target, event.detail, eventTime(event)]);
+
+    function coveredRegistryObservations(entries, contexts) {
+        const covered = new Set();
+        const lastDriverTime = new Map();
+        entries.forEach((entry, index) => {
+            const context = contexts[index];
+            const actor = context?.actor;
+            if (!actor || entry.action !== 'Driver Block') return;
+            const time = eventTime(entry);
+            const earlier = lastDriverTime.get(actor);
+            if (time !== null) lastDriverTime.set(actor, time);
+            if (context.registry_event_id) {
+                covered.add(registryObservationKey({event_id: context.registry_event_id}));
+                return;
+            }
+            const request = context.driver?.request;
+            if ((request < 1 || request > 8 || !request) && !registry.test(entry.detail || '')) return;
+            if (time === null || typeof entry.target !== 'string' || typeof entry.detail !== 'string') return;
+
+            const next = contexts.find((candidate, following) => following > index &&
+                candidate?.actor === actor && entries[following].action === 'Driver Block');
+            const observation = registryEvents(next).filter(event => event?.owner === actor).at(-1);
+            if (!observation || observation.event_id) return;
+            const observed = eventTime(observation);
+            if (observed === null || observed > time || (earlier !== undefined && observed <= earlier)) return;
+            if (observation.target === [...entry.target].slice(0, 260).join('') &&
+                observation.detail === [...entry.detail].slice(0, 120).join('')) {
+                covered.add(registryObservationKey(observation));
+            }
+        });
+        return covered;
+    }
+
+    function buildGraph(entry, context = threatContext(entry), coveredRegistry = null) {
         const processes = Array.isArray(context?.processes) ? context.processes.slice(0, 20) : [];
         const byId = new Map(processes.filter(process => typeof process?.id === 'string' && /^\d+:\d{1,20}$/.test(process.id))
             .map(process => [process.id, process]));
@@ -135,7 +171,7 @@
         if (!actor) byId.clear();
         const nodes = [];
         const edges = [];
-        const add = (id, lane, kind, label, fields) => nodes.push({id, lane, kind, label, fields});
+        const add = (id, lane, kind, label, fields, observationKey) => nodes.push({id, lane, kind, label, fields, observationKey});
         const connect = (from, to) => edges.push({from, to});
         const time = displayEventTime(entry);
         const driver = context?.driver;
@@ -176,13 +212,14 @@
             add(id, 2, 'threat_network', event.target, {Tgt: event.target, col_date: eventTime(event)});
             connect(event.owner, id);
         });
-        const priorRegistry = Array.isArray(context?.registry) ? context.registry.slice(0, 6) : [];
-        priorRegistry.forEach((event, index) => {
+        registryEvents(context).forEach((event, index) => {
             if (!event || !byId.has(event.owner) || typeof event.target !== 'string') return;
+            const observationKey = registryObservationKey(event);
+            if (coveredRegistry?.has(observationKey)) return;
             const id = `registry-${index}`;
             const priorOperation = driverOperation(event.detail);
             add(id, 2, 'threat_prior_registry', event.target, {col_type: 'threat_prior_registry', Tgt: event.target, col_date: eventTime(event),
-                ...(priorOperation ? {threat_operation_col: priorOperation} : {Detail: event.detail})});
+                ...(priorOperation ? {threat_operation_col: priorOperation} : {Detail: event.detail})}, observationKey);
             connect(event.owner, id);
         });
 
@@ -211,7 +248,9 @@
         if (entries.length === 1) return buildGraph(entries[0]);
         const nodes = new Map();
         const edges = new Map();
-        const graphs = entries.map(buildGraph);
+        const contexts = entries.map(threatContext);
+        const covered = coveredRegistryObservations(entries, contexts);
+        const graphs = entries.map((entry, index) => buildGraph(entry, contexts[index], covered));
         let truncated = graphs.some(graph => graph.truncated);
         let contextCount = 0;
         graphs.forEach((graph, index) => {
@@ -221,7 +260,7 @@
                 const observation = /^(connection|registry)-/.test(node.id);
                 const owner = observation && graph.edges.find(edge => edge.to === node.id)?.from;
                 const id = incident ? `${index}-${node.id}` : observation ?
-                    JSON.stringify([node.kind, owner, node.fields.Tgt, node.fields.col_date, node.fields.threat_operation_col, node.fields.Detail]) : node.id;
+                    node.observationKey || JSON.stringify([node.kind, owner, node.fields.Tgt, node.fields.col_date]) : node.id;
                 if (!nodes.has(id)) {
                     if (!incident && contextCount >= 24) { truncated = true; return; }
                     if (!incident) contextCount++;
@@ -693,7 +732,10 @@
 
     if (typeof module !== 'undefined' && module.exports) module.exports = {
         buildGraph, buildCaseGraph, groupThreatEntries, driverOperation, describeOperation, isBlock,
-        compareThreatRows, eventTime, formatThreatTime,
+        compareThreatRows, eventTime, formatThreatTime, compareDate,
     };
-    else window.createThreatFlow = createThreatFlow;
+    else {
+        window.pyasLogDates = {eventTime, formatTime: formatThreatTime, compareDate};
+        window.createThreatFlow = createThreatFlow;
+    }
 })();

@@ -1,6 +1,7 @@
 from PYAS_Diagnostics import log_exception
 import os
 import time
+import uuid
 import winreg
 import threading
 import ctypes
@@ -121,8 +122,10 @@ class DriverMixin:
                 context = history.incident(message.Data.ProcessId, created, source) or {}
                 if context:
                     context["observation"] = "driver_receipt"
-                if 1 <= message.Request <= 8:
-                    history.registry_block(message.Data.ProcessId, created, target, detail, time.time())
+                if context and target and 1 <= message.Request <= 8:
+                    event_id = uuid.uuid4().hex
+                    history.registry_block(message.Data.ProcessId, created, target, detail, time.time(), event_id)
+                    context["registry_event_id"] = event_id
             except Exception:
                 log_exception("DriverMixin._driver_threat_context")
         context["driver"] = {"request": message.Request, "operations": message.Operations, "access_mask": message.AccessMask}

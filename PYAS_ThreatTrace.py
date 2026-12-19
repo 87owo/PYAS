@@ -48,13 +48,16 @@ class ThreatHistory:
             while len(self.connections) > 512:
                 self.connections.popitem(last=False)
 
-    def registry_block(self, pid, created, target, detail, timestamp):
+    def registry_block(self, pid, created, target, detail, timestamp, event_id=None):
         key = self.identity(pid, created)
         if not key or not target:
             return
         with self.lock:
             events = self.registry.setdefault(key, deque(maxlen=5))
-            events.append({"owner": key, "target": target[:260], "detail": detail[:120], "timestamp": timestamp})
+            event = {"owner": key, "target": target[:260], "detail": detail[:120], "timestamp": timestamp}
+            if event_id is not None:
+                event["event_id"] = event_id
+            events.append(event)
             self.registry.move_to_end(key)
             while len(self.registry) > 256:
                 self.registry.popitem(last=False)

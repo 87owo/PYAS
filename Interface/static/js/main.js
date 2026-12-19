@@ -344,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (appState.theme === "system_switch") applyTheme("system_switch");
     });
 
-    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false, resetChecked = false, compareRows = null, initializing = false) => {
+    const renderDataGrid = (containerSelector, dataList, columns, valKey, defaultChecked = false, resetChecked = false, compareRows = null, emptyMessage = '') => {
         const widget = document.querySelector(`${containerSelector} .manage-widget`) || document.querySelector(`${containerSelector} .virus-widget`);
         const listUl = document.querySelector(`${containerSelector} .manage-list`) || document.querySelector(`${containerSelector} .virus-list`);
         const searchInput = document.querySelector(`${containerSelector} .search-box input`);
@@ -519,8 +519,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 return `<li class="manage-list-item"><input type="checkbox" value="${escapeHtml(itemValStr)}" ${isChecked ? 'checked' : ''} data-path="${escapeHtml(item.path || '')}" data-created="${escapeHtml(item.created || '')}"><div class="manage-list-item-content">${rowColsHtml}</div></li>`;
             }).join('');
 
-            if (initializing && !dataList.length) {
-                htmlContent = `<li class="manage-list-item" style="pointer-events: none; justify-content: center; height: 100%; border: none;"><div role="status" data-i18n="msg_init" style="color: var(--text-secondary); padding: 40px; font-size: 15px;">${getMsg('msg_init')}</div></li>`;
+            if (emptyMessage && !dataList.length) {
+                htmlContent = `<li class="manage-list-item" style="pointer-events: none; justify-content: center; height: 100%; border: none;"><div role="status" data-i18n="${escapeHtml(emptyMessage)}" style="color: var(--text-secondary); padding: 40px; font-size: 15px;">${escapeHtml(getMsg(emptyMessage))}</div></li>`;
             } else if (displayData.length > itemLimit) {
                 htmlContent += `<li class="manage-list-item" style="pointer-events: none; justify-content: center;"><div style="color: var(--text-secondary); padding: 10px;">${escapeHtml(formatMsg("msg_too_many", MAX_ITEMS))}</div></li>`;
             }
@@ -649,10 +649,10 @@ document.addEventListener('DOMContentLoaded', () => {
             text.removeAttribute('data-dynamic-msg');
             if (summary) {
                 text.removeAttribute('data-i18n');
-                text.textContent = formatMsg('scan_delete_summary', summary.deleted, summary.pending.size, summary.failed);
+                text.textContent = formatMsg('scan_delete_summary', appState.virusResults.length, summary.deleted);
             } else {
-                text.setAttribute('data-i18n', 'scan_delete_error');
-                text.textContent = getMsg('scan_delete_error');
+                text.setAttribute('data-i18n', 'scan_virus_desc');
+                text.textContent = getMsg('scan_virus_desc');
             }
         }
     };
@@ -663,7 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (success) {
                 batch.summary.deleted++;
                 removed.push(path);
-            } else batch.summary.failed++;
+            }
         }
         batch.retries.clear();
     };
@@ -677,7 +677,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const result = await window.pywebview.api.solve_scan(paths, batch.id);
             const removed = [...result.deleted];
-            batch.summary = {deleted: removed.length, pending: new Set(result.deferred), failed: result.failed};
+            batch.summary = {deleted: removed.length, pending: new Set(result.deferred)};
             applyDeleteRetries(batch, removed);
             removeVirusItems(removed);
         } catch (error) {
@@ -768,7 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const showInitializingGrid = (selector, columns, key, defaultChecked = false) => {
         const listUl = document.querySelector(`${selector} .manage-list`);
         if (listUl && !listUl.children.length) {
-            renderDataGrid(selector, [], columns, key, defaultChecked, false, null, true);
+            renderDataGrid(selector, [], columns, key, defaultChecked, false, null, 'msg_init');
         }
     };
 
@@ -905,10 +905,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (text) { text.removeAttribute('data-i18n'); text.removeAttribute('data-dynamic-msg'); text.textContent = path; }
     };
 
-    window.updateDeleteProgress = (path, operationId, processed, total, removed) => {
+    window.updateDeleteProgress = (path, operationId, _processed, _total, removed) => {
         const batch = appState.deletion;
         if (!batch?.running || batch.id !== operationId) return;
-        batch.progress = path ? `${processed} / ${total} · ${path}` : `${processed} / ${total}`;
+        batch.progress = path;
         batch.removed.push(...removed);
         if (batch.frame !== null) return;
         batch.frame = requestAnimationFrame(() => {

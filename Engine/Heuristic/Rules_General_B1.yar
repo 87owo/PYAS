@@ -602,6 +602,7 @@ rule TrojanSpy_Script_ClipBanker
         $coin_2 = "ethereum" ascii wide nocase
         $coin_3 = "monero" ascii wide nocase
         $coin_4 = "wallet" ascii wide nocase
+        $coin_5 = /\b(nano|xrb)_[13][13-9a-km-uw-z]{59}\b/ ascii wide
         $replace_1 = "Replace(" ascii wide nocase
         $replace_2 = "re.sub(" ascii wide nocase
     condition:

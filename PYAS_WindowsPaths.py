@@ -141,27 +141,40 @@ class _WindowsFileSecurity:
             owner_is_trusted = self.sid(owner) in trusted
             owner_rights = False
             inherit_owner_rights = False
+            denied = {}
             count = ctypes.c_ushort.from_address(acl.value + 4).value
             for index in range(count):
                 ace = wt.LPVOID()
                 if not self.security.GetAce(acl, index, ctypes.byref(ace)):
                     raise ctypes.WinError(ctypes.get_last_error())
                 kind, flags = (ctypes.c_ubyte * 2).from_address(ace.value)
-                if kind in (1, 6, 10, 12):
+                inherit_only = bool(flags & 0x08)
+                applies_to_children = managed and directory and bool(flags & 0x03)
+                if kind in (6, 10, 12) or (inherit_only and not (managed and directory)):
                     continue
-                only_inherited = bool(flags & 0x08)
-                if kind != 0:
-                    if only_inherited and not (managed and directory):
-                        continue
+                if kind not in (0, 1):
                     raise PermissionError("Unsupported Windows file access rule")
                 mask = wt.DWORD.from_address(ace.value + 4).value
                 trustee = self.sid(ace.value + 8)
+                if kind == 1:
+                    if not inherit_only:
+                        denied[trustee] = denied.get(trustee, 0) | (mask & _SPECIFIC_MODIFY)
+                    continue
                 if trustee == "S-1-3-4":
-                    owner_rights |= not only_inherited
+                    owner_rights |= not inherit_only
                     inherit_owner_rights |= bool(flags & 0x01)
-                if mask & forbidden and trustee not in trusted:
-                    if not only_inherited or (managed and directory):
-                        raise PermissionError("Non-administrator can modify Windows file or directory")
+                    if owner_is_trusted and not applies_to_children:
+                        continue
+                if trustee in trusted:
+                    continue
+
+                # Only earlier unconditional denies for this SID apply to this object.
+                # A child can have a different owner and a different order of ACEs.
+                unsafe = mask & forbidden
+                if not applies_to_children and not inherit_only:
+                    unsafe &= ~denied.get(trustee, 0)
+                if unsafe:
+                    raise _UnsafeGrant(trustee, unsafe, index)
             if not owner_is_trusted and not (managed and not directory and owner_rights):
                 raise PermissionError("Untrusted Windows file owner")
             if managed and directory and not inherit_owner_rights:
@@ -222,6 +235,9 @@ class _WindowsFileSecurity:
                 descriptor = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
                 handle = None
                 return os.fdopen(descriptor, "r", encoding=encoding)
+        except _UnsafeGrant as error:
+            error.filename = str(path)
+            raise PermissionError("Non-administrator can modify Windows file or directory") from error
         finally:
             if handle is not None:
                 k.CloseHandle(handle)
@@ -261,7 +277,13 @@ class _WindowsFileSecurity:
                 raise ctypes.WinError(error)
 
 
-_FILE_MODIFY = 0x500D0156
+class _UnsafeGrant(PermissionError):
+    def __init__(self, sid, mask, index):
+        super().__init__(13, f"ACE={index}, SID={sid}, mask=0x{mask:08X}")
+
+
+_SPECIFIC_MODIFY = 0x000D0156
+_FILE_MODIFY = 0x50000000 | _SPECIFIC_MODIFY
 _DIRECTORY_REPLACE = 0x500D0040
 
 

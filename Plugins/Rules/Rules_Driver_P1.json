@@ -567,10 +567,14 @@
                 "\\Device\\HarddiskVolume*\\Users\\*\\.keras\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.matplotlib\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.ssh\\*",
-                "\\Device\\HarddiskVolume*\\Users\\*\\Documents\\Tencent Files\\*",
+                "\\Device\\HarddiskVolume*\\Users\\*\\.android\\*",
+                "\\Device\\HarddiskVolume*\\Users\\*\\.cc-switch\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.thumbnails\\large\\*.png",
+                "\\Device\\HarddiskVolume*\\Users\\*\\Documents\\Tencent Files\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.png",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.jpg",
+                "\\Device\\HarddiskVolume*\\Users\\*\\build\\*",
+                "\\Device\\HarddiskVolume*\\Users\\*\\dist\\*",
             ],
             "Extensions": [
                 ".zip",
@@ -602,14 +606,15 @@
                 ".avi",
                 ".mov",
                 ".wmv",
-                ".mkv"
+                ".mkv",
+                ".lnk"
             ],
             "Operations": [
                 "Write",
                 "Delete",
                 "Rename"
             ],
-            "Threshold": 10,
+            "Threshold": 12,
             "TimeWindow": 3000
         },
         {

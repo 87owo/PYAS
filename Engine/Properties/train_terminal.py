@@ -44,7 +44,7 @@ LGBM_PARAMS = {
     'seed': RANDOM_SEED,
     'n_jobs': -1,
     'max_depth': -1,
-    'min_data_in_leaf': 50,
+    'min_data_in_leaf': 100,
 }
 
 ####################################################################################################
@@ -136,9 +136,9 @@ def _chunk_worker(args):
             if not line:
                 break
                 
+            row_start = len(rows)
             try:
                 data = JSON_LOADS(line)
-                y_list.append(data.get('Label', 0))
 
                 base_data = data.get('Base')
                 if base_data:
@@ -167,8 +167,12 @@ def _chunk_worker(args):
                         cols.append(offset_api + idx)
                         vals.append(1.0)
 
+                y_list.append(data.get('Label', 0))
                 row_idx += 1
-            except Exception:
+            except (ValueError, TypeError, AttributeError, OverflowError):
+                del rows[row_start:]
+                del cols[row_start:]
+                del vals[row_start:]
                 continue
                 
     y_arr = np.frombuffer(y_list, dtype=np.int8)
@@ -194,7 +198,7 @@ def train_process(X, y, feature_names):
     n_neg = (y_train == 0).sum()
     
     base_weight = n_neg / n_pos if n_pos > 0 else 1.0
-    weight_ratio_target = 0.001
+    weight_ratio_target = 0.0001
     final_pos_weight = base_weight * weight_ratio_target
     
     print(f"[*] Sample distribution: Safe={n_neg}, Malware={n_pos}")

@@ -543,7 +543,8 @@
                 "*\\Blender\\blender.exe",
                 "*\\Everything\\es.exe",
                 "*\\Anaconda\\python.exe",
-                "*\\DeepSeek Harness\\DeepSeek Harness.exe"
+                "*\\DeepSeek Harness\\DeepSeek Harness.exe",
+                "*\\Pixiv-Viewer\\Pixiv-Viewer.exe"
             ],
             "Target": [
                 "\\Device\\HarddiskVolume*\\Users\\*"
@@ -567,7 +568,9 @@
                 "\\Device\\HarddiskVolume*\\Users\\*\\.matplotlib\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\.ssh\\*",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Documents\\Tencent Files\\*",
-                "\\Device\\HarddiskVolume*\\Users\\*\\.thumbnails\\large\\*.png"
+                "\\Device\\HarddiskVolume*\\Users\\*\\.thumbnails\\large\\*.png",
+                "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.png",
+                "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.jpg",
             ],
             "Extensions": [
                 ".zip",
@@ -882,6 +885,136 @@
                 "Create"
             ],
             "Priority": 175
+        },
+        {
+            "Name": "Attack_Inhibit_Recovery_Chain",
+            "Code": 1010,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*\\cmd.exe\" /c vssadmin delete shadows /all /quiet && wmic shadowcopy delete",
+                "*\\cmd.exe\" /c vssadmin delete shadows /all /quiet & wmic shadowcopy delete & bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no",
+                "*\\cmd.exe\" /c vssadmin delete shadows /all /quiet & wmic shadowcopy delete & bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no & wbadmin delete catalog -quiet"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 145
+        },
+        {
+            "Name": "Attack_OnLogon_Task_User_Profile_Masquerade",
+            "Code": 1011,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*\\cmd.exe\" /c schtasks /create /f /sc onlogon /rl highest /tn \"svchost\" /tr '\"?:\\Users\\*\\AppData\\Roaming\\svchost.exe\"' & exit",
+                "*\\cmd.exe\" /c schtasks /create /f /sc onlogon /rl highest /tn \"Windows\\WindowsUpdater\" /tr '\"?:\\Users\\*\\AppData\\Roaming\\explorer.exe\"' & exit",
+                "*\\cmd.exe\" /c schtasks /create /sc onlogon /tn * /tr ?:\\Users\\*\\AppData\\Roaming\\winlogon.exe /ru SYSTEM /rl highest /f"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 145
+        },
+        {
+            "Name": "Attack_Temp_Script_System_Loader",
+            "Code": 1012,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\rundll32.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\rundll32.exe"
+            ],
+            "CommandLine": [
+                "rundll32.exe javascript:\"\\..\\mshtml,RunHTMLApplication \";document.write(*ActiveXObject*"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 145
+        },
+        {
+            "Name": "Attack_Startup_System_Image_Masquerade",
+            "Code": 2007,
+            "Kill": false,
+            "Category": "File",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\winlogon.exe",
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\winlogon.exe"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 145
+        },
+        {
+            "Name": "Attack_Temp_IFEO_Admin_Tool_Hijack",
+            "Code": 3007,
+            "Kill": false,
+            "Category": "Registry",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\regedit.exe\\Debugger",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\msconfig.exe\\Debugger"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 145
+        },
+        {
+            "Name": "Attack_Script_COM_Service_Injection_Access",
+            "Code": 4001,
+            "Kill": false,
+            "Category": "Memory",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\dllhost.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\svchost.exe"
+            ],
+            "InitiatorParent": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "OperationMatch": "All",
+            "HandleTypes": [
+                "Create"
+            ],
+            "ObjectTypes": [
+                "Process"
+            ],
+            "Operations": [
+                "WriteMemory",
+                "VmOperation",
+                "CreateThread",
+                "VmRead"
+            ],
+            "Priority": 145
         }
     ]
 }

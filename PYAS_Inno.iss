@@ -1,6 +1,6 @@
 #define AppId "{{a7d7bac3-93b8-4630-8308-c7a56bf7fdf4}"
 #define AppName "PYAS"
-#define AppVersion "3.7.6.0"
+#define AppVersion "3.7.7.0"
 #define AppPublisher "PYAS Security"
 #define AppURL "https://github.com/87owo/PYAS"
 #define AppExeName "PYAS.exe"
@@ -428,16 +428,35 @@ function NeedRestart: Boolean;
 begin
   Result := DependencyRestartRequired;
 end;
+function IsInstalledPyasStartupTask(Task: Variant; ExecutablePath: string): Boolean;
+var
+  Actions: Variant;
+begin
+  Result := False;
+  try
+    Actions := Task.Definition.Actions;
+    if Actions.Count = 1 then
+      Result := CompareText(Actions.Item(1).Path, ExecutablePath) = 0;
+  except
+    Log('Could not verify PYAS startup task executable');
+  end;
+end;
+
 procedure RemoveLegacyStartupTask;
 var
-  TaskService: Variant;
-  RootFolder: Variant;
+  TaskService, RootFolder, Task: Variant;
 begin
   try
     TaskService := CreateOleObject('Schedule.Service');
     TaskService.Connect();
     RootFolder := TaskService.GetFolder('\');
     try
+      Task := RootFolder.GetTask('PYAS_Security_ATS');
+      if not IsInstalledPyasStartupTask(Task, ExpandConstant('{app}\{#AppExeName}')) then
+      begin
+        Log('Legacy startup task does not target this PYAS installation');
+        Exit;
+      end;
       RootFolder.DeleteTask('PYAS_Security_ATS', 0);
       Log('Removed legacy PYAS scheduled startup task');
     except
@@ -474,8 +493,7 @@ begin
       TaskName := Task.Name;
       if (TaskName = 'PYAS_Security_ATS') or (Pos('PYAS_Security_ATS_S-1-', TaskName) = 1) then
       begin
-        if (Task.Definition.Actions.Count = 1) and
-           (CompareText(Task.Definition.Actions.Item(1).Path, ExecutablePath) = 0) then
+        if IsInstalledPyasStartupTask(Task, ExecutablePath) then
         begin
           RootFolder.DeleteTask(TaskName, 0);
           Log('Removed PYAS startup task: ' + TaskName);

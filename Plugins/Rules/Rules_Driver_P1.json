@@ -574,7 +574,7 @@
                 "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.png",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.jpg",
                 "\\Device\\HarddiskVolume*\\Users\\*\\build\\*",
-                "\\Device\\HarddiskVolume*\\Users\\*\\dist\\*",
+                "\\Device\\HarddiskVolume*\\Users\\*\\dist\\*"
             ],
             "Extensions": [
                 ".zip",
@@ -906,7 +906,8 @@
             "CommandLine": [
                 "*\\cmd.exe\" /c vssadmin delete shadows /all /quiet && wmic shadowcopy delete",
                 "*\\cmd.exe\" /c vssadmin delete shadows /all /quiet & wmic shadowcopy delete & bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no",
-                "*\\cmd.exe\" /c vssadmin delete shadows /all /quiet & wmic shadowcopy delete & bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no & wbadmin delete catalog -quiet"
+                "*\\cmd.exe\" /c vssadmin delete shadows /all /quiet & wmic shadowcopy delete & bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no & wbadmin delete catalog -quiet",
+                "\"?:\\Windows\\System32\\cmd.exe\" /c vssadmin.exe delete shadows /all /quiet & wmic.exe shadowcopy delete & bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no & wbadmin delete catalog -quiet"
             ],
             "FileOpenNameAvailable": true,
             "Operations": [
@@ -1001,7 +1002,9 @@
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\dllhost.exe"
             ],
             "Target": [
-                "\\Device\\HarddiskVolume*\\Windows\\System32\\svchost.exe"
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\svchost.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\winlogon.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\lsass.exe"
             ],
             "InitiatorParent": [
                 "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
@@ -1020,6 +1023,592 @@
                 "VmRead"
             ],
             "Priority": 145
+        },
+        {
+            "Name": "Attack_Script_Host_Shellcode_Payload",
+            "Code": 1013,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\mshta.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "*\\powershell.exe\" -w hidden -nop -noni -exec bypass *iex(*downloadstring(*invoke-shellcode -payload *meterpreter* -lhost * -lport * -force*"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Service_Reflective_Native_Assembly",
+            "Code": 1014,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\svchost.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "*\\powershell.exe \"function *reflection.emit*marshal]::getdelegateforfunctionpointer*marshal]::copy*assembly]::load*entrypoint*"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Hidden_Compressed_Assembly_Invoke",
+            "Code": 1015,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\????????????????????.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "*\\powershell.exe\" -windowstyle hidden -command if (*frombase64string(*gzipstream*system.reflection.assembly]::load*getmethod(*invoke(*"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Inline_HTA_Temp_Shell_Launch",
+            "Code": 1016,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\mshta.exe"
+            ],
+            "CommandLine": [
+                "*\\mshta.exe\" *vbscript:*close(*createobject*wscript.shell*run*?:\\Users\\*\\AppData\\Local\\Temp\\*.exe*?:\\Users\\*\\AppData\\Local\\Temp\\*.exe*"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Minute_Task_Temp_System_Masquerade",
+            "Code": 1017,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\client.exe",
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\system.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\schtasks.exe"
+            ],
+            "CommandLine": [
+                "schtasks /create /sc minute /mo 1 /tn \"MicrosoftEdgeUpdate\" /tr ?:\\Users\\*\\AppData\\Local\\Temp\\client.exe",
+                "schtasks /create /sc minute /mo 1 /tn \"MicrosoftEdgeUpdateTaskMachine\" /tr ?:\\Users\\*\\AppData\\Local\\Temp\\client.exe",
+                "schtasks /create /sc minute /mo 1 /tn \"Windows\" /tr ?:\\Users\\*\\AppData\\Local\\Temp\\system.exe"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Minute_Task_Temp_Updater_Persistence",
+            "Code": 1018,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\??????????\\pdates.exe",
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\??????????\\oneetx.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\schtasks.exe"
+            ],
+            "CommandLine": [
+                "*\\schtasks.exe\" /create /sc minute /mo 1 /tn pdates.exe /tr \"?:\\Users\\*\\AppData\\Local\\Temp\\??????????\\pdates.exe\" /f",
+                "*\\schtasks.exe\" /create /sc minute /mo 1 /tn oneetx.exe /tr \"?:\\Users\\*\\AppData\\Local\\Temp\\??????????\\oneetx.exe\" /f"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_RAT_Highest_Logon_Task_Masquerade",
+            "Code": 1019,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\schtasks.exe"
+            ],
+            "CommandLine": [
+                "\"schtasks\" /create /tn \"svchost\" /sc onlogon /tr \"?:\\Users\\*\\AppData\\Roaming\\SubDir\\svchost.exe\" /rl highest /f",
+                "\"schtasks\" /create /tn \"java startup\" /sc onlogon /tr \"?:\\Users\\*\\AppData\\Roaming\\subdir\\crash_logs.exe\" /rl highest /f",
+                "\"schtasks\" /create /tn \"mssafetystartup\" /sc onlogon /tr \"?:\\Users\\*\\AppData\\Roaming\\subdir\\mssafetyscanner.exe\" /rl highest /f"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Defender_Process_Exclusion",
+            "Code": 1021,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\????????????????????.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "*\\powershell.exe\" Add-MpPreference -ExclusionPath \"?:\\Users\\*\\AppData\\Local\\Temp\\????????????????????.exe\"",
+                "*\\powershell.exe\" Add-MpPreference -ExclusionPath \"?:\\Users\\*\\AppData\\Local\\Temp\\????????????????????.exe\" -Force"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Ransom_Startup_Note_Script_Launch",
+            "Code": 1022,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\mshta.exe"
+            ],
+            "CommandLine": [
+                "*\\mshta.exe\" \"?:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Info.hta\"",
+                "*\\mshta.exe\" \"?:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Info.hta\""
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_BadRabbit_Infpub_Ordinal_Load",
+            "Code": 1023,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\rundll32.exe"
+            ],
+            "CommandLine": [
+                "?:\\Windows\\System32\\rundll32.exe ?:\\Windows\\infpub.dat,#1 15"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Updates_Task_XML_Loader",
+            "Code": 1024,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\????????????????????.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\schtasks.exe"
+            ],
+            "CommandLine": [
+                "*\\schtasks.exe\" /create /tn \"Updates\\??????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\???????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\????????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\?????????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\??????????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\???????????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\????????????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\?????????????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\"",
+                "*\\schtasks.exe\" /create /tn \"Updates\\??????????????\" /xml \"?:\\Users\\*\\AppData\\Local\\Temp\\tmp????.tmp\""
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Profile_Elevated_Impersonation_Task",
+            "Code": 1025,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\WindowsUpdater\\updater.exe",
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\SubDir\\client.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\schtasks.exe"
+            ],
+            "CommandLine": [
+                "\"schtasks\" /create /tn \"Malwarebytes\" /sc onlogon /tr \"?:\\Users\\*\\AppData\\Roaming\\WindowsUpdater\\updater.exe\" /rl highest /f",
+                "\"schtasks\" /create /tn \"Windows Sercurity Notification\" /sc onlogon /tr \"?:\\Users\\*\\AppData\\Roaming\\SubDir\\client.exe\" /rl highest /f"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Targeted_Log_Recovery_Wipe",
+            "Code": 1026,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*\\cmd.exe\" /c vssadmin.exe delete shadows /all /quiet*reg delete *reg delete *for /f *wevtutil.exe el*do wevtutil.exe cl *"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Startup_Disguised_Dropper",
+            "Code": 2008,
+            "Kill": false,
+            "Category": "File",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Microsoft Corporation.exe",
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\system.js"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Run_System_Name_Persistence",
+            "Code": 3008,
+            "Kill": false,
+            "Category": "Registry",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\REGISTRY\\USER\\S-1-5-21-*\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\winlogon",
+                "\\REGISTRY\\USER\\S-1-5-21-*\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\RuntimeBroker",
+                "\\REGISTRY\\USER\\S-1-5-21-*\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\csrss",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\winlogon",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Run\\winlogon",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Run\\RuntimeBroker",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Run\\csrss"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Run_Ransom_Launcher",
+            "Code": 3009,
+            "Kill": false,
+            "Category": "Registry",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\REGISTRY\\USER\\S-1-5-21-*\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\Hanta_Ransom",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\?:\\Windows\\System32\\Info.hta",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\?:\\Users\\*\\AppData\\Roaming\\Info.hta"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Script_COM_Private_RWX_Remote_Start",
+            "Code": 5001,
+            "Kill": false,
+            "Category": "Thread",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\dllhost.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\winlogon.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\lsass.exe"
+            ],
+            "InitiatorParent": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "ThreadMemoryTypes": [
+                "Private"
+            ],
+            "ThreadMemoryProtections": [
+                "ExecuteWrite"
+            ],
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Roaming_Service_Recovery_Sabotage",
+            "Code": 1027,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\svchost.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe"
+            ],
+            "CommandLine": [
+                "\"?:\\Windows\\System32\\cmd.exe\" /c vssadmin delete shadows /all /quiet & wmic shadowcopy delete",
+                "\"?:\\Windows\\System32\\cmd.exe\" /c bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no",
+                "\"?:\\Windows\\System32\\cmd.exe\" /c wbadmin delete catalog -quiet"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Roaming_Service_Defender_Self_Exclusion",
+            "Code": 1028,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\svchost.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "\"?:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" Add-MpPreference -ExclusionPath \"?:\\Users\\*\\AppData\\Roaming\\svchost.exe\" -Force"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Disguised_Service_Inbound_Exception",
+            "Code": 1029,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\netsh.exe"
+            ],
+            "CommandLine": [
+                "\"?:\\Windows\\System32\\netsh.exe\" advfirewall firewall add rule name=\"Host-Process for Services of Windows\" dir=in action=allow program=\"?:\\Windows\\SysWOW64\\svchost.exe\" enable=yes>nul"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146,
+            "InitiatorExclude": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe"
+            ]
+        },
+        {
+            "Name": "Attack_RAT_Paired_Highest_Task_ProgramData",
+            "Code": 1030,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\schtasks.exe"
+            ],
+            "CommandLine": [
+                "schtasks /create /f /ru \"*\" /tr \"?:\\ProgramData\\mpgph131\\mpgph131.exe\" /tn \"mpgph131 HR\" /sc hourly /rl highest",
+                "schtasks /create /f /ru \"*\" /tr \"?:\\ProgramData\\mpgph131\\mpgph131.exe\" /tn \"mpgph131 LG\" /sc onlogon /rl highest"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146,
+            "InitiatorExclude": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe"
+            ]
+        },
+        {
+            "Name": "Attack_Roaming_Service_Startup_Shortcut",
+            "Code": 2009,
+            "Kill": false,
+            "Category": "File",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\svchost.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\svchost.url"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_HelpMe_Startup_Shortcut",
+            "Code": 2010,
+            "Kill": false,
+            "Category": "File",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\HelpMe.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Soft.lnk"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_HelpMe_Winlogon_Shell_Replacement",
+            "Code": 3010,
+            "Kill": false,
+            "Category": "Registry",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\HelpMe.exe"
+            ],
+            "Target": [
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Shell"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Fake_COM_Update_Autorun",
+            "Code": 3011,
+            "Kill": false,
+            "Category": "Registry",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\dllhost.exe",
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Roaming\\dllhost.exe"
+            ],
+            "Target": [
+                "\\REGISTRY\\USER\\S-1-5-21-*\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\Windows Update",
+                "\\REGISTRY\\MACHINE\\SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Run\\Windows Update"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_Startup_Double_Extension_Copy",
+            "Code": 1031,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "\"powershell.exe\" -ExecutionPolicy Bypass -Command Copy-Item '?:\\Users\\*\\AppData\\Local\\Temp\\????????????????????.exe' '?:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\AnyDesk.exe.exe'",
+                "\"powershell.exe\" -ExecutionPolicy Bypass -Command Copy-Item '?:\\Users\\*\\AppData\\Local\\Temp\\????????????????????.exe' '?:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\svchost.exe.exe'"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146,
+            "InitiatorExclude": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe"
+            ]
+        },
+        {
+            "Name": "Attack_WSH_Managed_Byte_Array_Invocation",
+            "Code": 1032,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\wscript.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "*\\powershell.exe\" *[byte[]]*[system.convert]::frombase64string(*currentdomain*load(*gettype(*getmethod(*.invoke(*[object[]]*",
+                "*\\powershell.exe\" *[system.convert]::frombase64string(*reflection.assembly*::load(*gettype(*getmethod(*.invoke(*"
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 146
+        },
+        {
+            "Name": "Attack_Temp_WMI_Recovery_Sabotage",
+            "Code": 1033,
+            "Kill": false,
+            "Category": "Process",
+            "Initiator": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\wbem\\wmic.exe"
+            ],
+            "CommandLine": [
+                "\"?:\\Windows\\System32\\wbem\\wmic.exe\" process call create \"cmd.exe /c vssadmin.exe delete shadows /all /quiet & bcdedit.exe /set {default} recoveryenabled no & bcdedit.exe /set {default} bootstatuspolicy ignoreallfailures\""
+            ],
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 145,
+            "InitiatorExclude": [
+                "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe"
+            ]
         }
     ]
 }

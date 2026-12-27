@@ -7,7 +7,10 @@ import msvcrt
 import os
 from pathlib import Path
 import stat
+import time
 import uuid
+
+from PYAS_Storage import atomic_write_json
 
 @lru_cache(maxsize=None)
 def windows_directory(system=False):
@@ -242,6 +245,55 @@ class _WindowsFileSecurity:
             if handle is not None:
                 k.CloseHandle(handle)
 
+    def replace_config(self, temporary, target):
+        # Never import the old configuration. Retry only transient sharing violations.
+        delays = iter((0.05, 0.15, 0.30))
+        while True:
+            try:
+                self._replace_config_once(temporary, target)
+                return
+            except PermissionError as error:
+                delay = next(delays, None)
+                if getattr(error, "winerror", None) not in (32, 33) or delay is None:
+                    raise
+                time.sleep(delay)
+
+    def _replace_config_once(self, temporary, target):
+        try:
+            self.open_checked(target, None)
+        except FileNotFoundError:
+            pass
+
+        try:
+            os.replace(temporary, target)
+            return
+        except PermissionError as error:
+            if getattr(error, "winerror", None) != 5:
+                raise
+
+        # Windows 10 1809+: replace a read-only file without changing its permissions.
+        # FileRenameInfoEx uses the temporary file's handle and leaves the old ACL untouched.
+        name = str(target).encode("utf-16-le")
+
+        class RenameInfo(ctypes.Structure):
+            _fields_ = [
+                ("flags", wt.DWORD), ("root", wt.HANDLE), ("length", wt.DWORD),
+                ("name", ctypes.c_char * len(name)),
+            ]
+
+        info = RenameInfo()
+        info.flags = 0x01 | 0x02 | 0x40  # REPLACE_IF_EXISTS | POSIX_SEMANTICS | IGNORE_READONLY_ATTRIBUTE
+        info.length = len(name)
+        ctypes.memmove(ctypes.addressof(info) + RenameInfo.name.offset, name, len(name))
+        handle = self.kernel.CreateFileW(temporary, 0x10000, 7, None, 3, 0x00200000, None)
+        if handle == ctypes.c_void_p(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            if not self.kernel.SetFileInformationByHandle(handle, 22, ctypes.byref(info), ctypes.sizeof(info)):
+                raise ctypes.WinError(ctypes.get_last_error())
+        finally:
+            self.kernel.CloseHandle(handle)
+
     @contextmanager
     def directory_descriptor(self):
         descriptor = wt.LPVOID()
@@ -344,6 +396,12 @@ def machine_state_path(name, *, directory=False, fallback=False):
         except FileNotFoundError:
             pass
     return str(target)
+
+
+def reset_machine_config(defaults):
+    parent = machine_data_directory()
+    permissions = protected_data_directory(parent)
+    atomic_write_json(parent / "Config.json", defaults, replace=permissions.replace_config)
 
 
 def remove_checked_local_path(path, directory=False):

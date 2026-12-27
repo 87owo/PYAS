@@ -3,7 +3,7 @@ import os
 import tempfile
 
 
-def atomic_write_json(path, data):
+def atomic_write_json(path, data, *, replace=None):
     directory = os.path.dirname(os.path.abspath(path))
     os.makedirs(directory, exist_ok=True)
     descriptor, temporary_path = tempfile.mkstemp(prefix=".pyas-", suffix=".tmp", dir=directory)
@@ -17,7 +17,9 @@ def atomic_write_json(path, data):
             stream.flush()
             os.fsync(stream.fileno())
 
-        os.replace(temporary_path, path)
+        if replace is None:
+            replace = os.replace
+        replace(temporary_path, path)
     finally:
         if descriptor is not None:
             os.close(descriptor)

@@ -4,7 +4,7 @@ import copy
 import json
 import threading
 from PYAS_Storage import atomic_write_json
-from PYAS_WindowsPaths import machine_state_path
+from PYAS_WindowsPaths import machine_state_path, reset_machine_config
 
 
 STARTUP_LANGUAGES = frozenset((
@@ -79,13 +79,13 @@ class ConfigMixin:
                     self.pyas_config = copy.deepcopy(self.pyas_default)
                     self.write_log("WARN", "load_config", detail=str(e), success=False)
 
-    def save_config(self):
+    def save_config(self, *, reset=False):
         with self.lock_config:
             try:
-                config = self.pyas_config
+                config = self.pyas_default if reset else self.pyas_config
                 pending = getattr(self, "_pending_config_update", None)
 
-                if pending is not None:
+                if not reset and pending is not None:
                     key, existed, previous_value = pending
                     config = config.copy()
 
@@ -94,7 +94,10 @@ class ConfigMixin:
                     else:
                         config.pop(key, None)
 
-                atomic_write_json(self._config_storage_path(), config)
+                if reset and getattr(self, "_validate_machine_config", False):
+                    reset_machine_config(config)
+                else:
+                    atomic_write_json(self._config_storage_path(), config)
                 return True
             except Exception as error:
                 log_exception("PYAS_Config.ConfigMixin.save_config:49")
@@ -273,12 +276,10 @@ class ConfigMixin:
     def reset_config(self):
         with self.lock_update:
             with self.lock_config:
-                previous = self.pyas_config
-                self.pyas_config = copy.deepcopy(self.pyas_default)
-
-                if self.save_config() is False:
-                    self.pyas_config = previous
+                defaults = copy.deepcopy(self.pyas_default)
+                if self.save_config(reset=True) is False:
                     return False
+                self.pyas_config = defaults
 
                 self.write_log("INFO", "Config Update", detail="Reset to default")
 

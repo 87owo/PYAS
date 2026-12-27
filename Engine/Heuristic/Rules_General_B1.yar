@@ -1347,7 +1347,7 @@ rule TrojanDownloader_JS_WSHNetLoader
         author = "PYAS Security"
         date = "2026-09-21"
         scope = "JScript and Windows Script Host JavaScript files"
-        evidence = "compound condition requires WScript, ActiveX, WSH shell, process launch, function-based reconstruction and an encoded or network payload marker"
+        evidence = "compound condition requires WScript, ActiveX, WSH shell, process launch, function-based reconstruction and encoded data, a network object, or a reconstructed file or script delivery chain"
         attribution = "capability cluster; not a verified malware-family attribution"
     strings:
         $host = "WScript" ascii wide nocase
@@ -1361,9 +1361,34 @@ rule TrojanDownloader_JS_WSHNetLoader
         $payload_2 = "XMLHTTP" ascii wide nocase
         $payload_3 = "http://" ascii wide nocase
         $payload_4 = "https://" ascii wide nocase
+        $fs = "Scripting.FileSystemObject" ascii wide nocase
+        $script_host = "WScript.Sleep" ascii wide nocase
+        $stage_ps = "powershell" ascii wide nocase
+        $conceal_1 = "bypass" ascii wide nocase
+        $conceal_2 = "FromBase64String" ascii wide nocase
+        $conceal_3 = " -nop " ascii wide nocase
+        $conceal_4 = "DownloadString" ascii wide nocase
+        $conceal_5 = " -enc " ascii wide nocase
+        $drop_1 = "ADODB.Stream" ascii wide nocase
+        $drop_2 = "SaveToFile" ascii wide nocase
+        $drop_3 = "ResponseBody" ascii wide nocase
+        $fetch = "WinHttpRequest" ascii wide nocase
+$host_call = ".Run(" ascii wide nocase
+        $decode_chars = "fromCharCode" ascii wide
+        $slice = "substr(" ascii wide nocase
+        $dispatch = "eval(" ascii wide
+        $wait = "WScript.Sleep" ascii wide nocase
+        $hidden = "hidden" ascii wide nocase
+        $file = ".exe" ascii wide nocase
     condition:
         Script_Text_Reasonable and $host and $activex and $shell and 1 of ($run_*) and
-        1 of ($construct_*) and 1 of ($payload_*)
+        1 of ($construct_*) and (1 of ($payload_1, $payload_2) or
+         (1 of ($payload_3, $payload_4) and
+          (($construct_2 and ($fs or $script_host)) or
+           ($stage_ps and 1 of ($conceal_*)) or
+           ($host_call and $slice and (($decode_chars and $hidden and #decode_chars >= 2) or
+            ($wait and $file and $dispatch))) or
+           (2 of ($drop_*) and $fetch))))
 }
 
 rule Trojan_Script_EncodedAssembly
@@ -1600,4 +1625,287 @@ rule Trojan_JS_SparseArrayDecoder
         $eval = "eval(" ascii wide nocase
     condition:
         Script_Text_Reasonable and #assignment >= 250 and all of ($array, $join, $eval)
+}
+
+rule TrojanDownloader_Linux_BulkArchExecution
+{
+    meta:
+        description = "Repeated cross-architecture fetch, world-writable staging and local payload execution"
+        author = "PYAS Security"
+        scope = "Shell deployment stagers"
+        evidence = "Multiple named CPU architectures linked to repeated fetch, permissions and direct execution"
+    strings:
+        $fetch_1 = "wget " nocase
+        $fetch_2 = "curl " nocase
+        $fetch_3 = "tftp " nocase
+        $url_1 = "http://"
+        $url_2 = "https://"
+        $chmod = "chmod 777 "
+        $execute = "./"
+        $arch_1 = "mips" nocase
+        $arch_2 = "arm" nocase
+        $arch_3 = "x86" nocase
+        $arch_4 = "sh4" nocase
+        $arch_5 = "m68k" nocase
+        $arch_6 = "sparc" nocase
+        $arch_7 = "ppc" nocase
+        $arch_8 = "i686" nocase
+        $arch_9 = "powerpc" nocase
+        $arch_10 = "i586" nocase
+        $route_1 = "/tmp"
+        $route_2 = "/var/run"
+        $route_3 = "rm -rf "
+        $route_4 = "/dev/shm"
+        $route_5 = "/bin/busybox"
+    condition:
+        Script_Text_Reasonable and filesize < 2MB and 3 of ($arch_*) and
+        (#url_1 + #url_2 >= 4) and (#fetch_1 + #fetch_2 + #fetch_3 >= 4) and
+        #chmod >= 4 and #execute >= 4 and
+        (1 of ($route_*) or 5 of ($arch_*)) and
+        for any i in (1..3) : (
+            @chmod[i] < @execute[i] and @execute[i] - @chmod[i] < 200
+        )
+}
+
+rule TrojanDropper_PS_EncodedAssemblyEntry
+{
+    meta:
+        description = "Encoded managed assembly reconstructed in memory and dispatched by a script"
+        author = "PYAS Security"
+        scope = "PowerShell stages with byte conversion and indirect invocation"
+        evidence = "Requires encoded data, managed loading, an invocation mechanism and a separate loader signal"
+    strings:
+        $b64 = "FromBase64String" ascii wide nocase
+        $assembly_1 = "Reflection.Assembly" ascii wide nocase
+        $assembly_2 = "[Assembly]::Load" ascii wide nocase
+        $load_1 = "::Load(" ascii wide nocase
+        $load_2 = "::Load (" ascii wide nocase
+        $entry_1 = ".EntryPoint" ascii wide nocase
+        $entry_2 = ".GetMethod(" ascii wide nocase
+        $entry_3 = "InvokeMember(" ascii wide nocase
+        $invoke_1 = ".Invoke(" ascii wide nocase
+        $invoke_2 = "Invoke-Expression" ascii wide nocase
+        $invoke_3 = "IEX" ascii wide fullword nocase
+        $stage_1 = "GZipStream" ascii wide nocase
+        $stage_2 = "DeflateStream" ascii wide nocase
+        $stage_3 = "DownloadString" ascii wide nocase
+        $stage_4 = "AmsiUtils" ascii wide nocase
+        $stage_5 = "DownloadData" ascii wide nocase
+        $stage_6 = " -WindowStyle Hidden" ascii wide nocase
+        $stage_7 = " -W Hidden" ascii wide nocase
+        $stage_8 = " -nop " ascii wide nocase
+        $stage_9 = "-EncodedCommand " ascii wide nocase
+        $buf_1 = "MemoryStream" ascii wide nocase
+        $buf_2 = "[byte[]]" ascii wide nocase
+        $buf_3 = "[convert]" ascii wide nocase
+        $buf_4 = "[system.convert]" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and $b64 and 1 of ($assembly_*) and 1 of ($load_*) and
+        1 of ($entry_*) and 1 of ($invoke_*) and 1 of ($stage_*) and
+        (2 of ($buf_*) or #b64 > 1)
+}
+
+rule TrojanDownloader_PS_ProtectionChangeAndLaunch
+{
+    meta:
+        description = "Script reducing Defender protection and launching an executable fetched into user space"
+        author = "PYAS Security"
+        scope = "PowerShell commands and scripts"
+        evidence = "A real-time monitoring or exclusion change plus a user-writable download and local launch"
+    strings:
+        $disable_1 = "Set-MpPreference" ascii wide nocase
+        $disable_2 = "-DisableRealtimeMonitoring" ascii wide nocase
+        $exclude_1 = "Add-MpPreference" ascii wide nocase
+        $exclude_2 = "-ExclusionPath" ascii wide nocase
+        $download_1 = "Invoke-WebRequest" ascii wide nocase
+        $download_2 = "DownloadFile(" ascii wide nocase
+        $download_3 = "Start-BitsTransfer" ascii wide nocase
+        $download_4 = "iwr " ascii wide fullword nocase
+        $out_1 = "-OutFile" ascii wide nocase
+        $out_2 = "-Destination" ascii wide nocase
+        $dir_1 = "$env:temp" ascii wide nocase
+        $dir_2 = "$env:appdata" ascii wide nocase
+        $dir_3 = "\\AppData\\Roaming\\" ascii wide nocase
+        $dir_4 = "\\Users\\Public\\" ascii wide nocase
+        $launch_1 = "Start-Process" ascii wide nocase
+        $launch_2 = "Invoke-Item" ascii wide nocase
+        $launch_3 = "WScript.Shell" ascii wide nocase
+        $bin = ".exe" ascii wide nocase
+        $link_1 = "https://" ascii wide nocase
+        $link_2 = "http://" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and (all of ($disable_*) or all of ($exclude_*)) and
+        1 of ($download_*) and ($download_2 or 1 of ($out_*)) and
+        1 of ($dir_*) and 1 of ($launch_*) and $bin and 1 of ($link_*)
+}
+
+rule TrojanDownloader_LNK_RemoteEvalPipeline
+{
+    meta:
+        description = "Windows shortcut with inline PowerShell remote content evaluation"
+        author = "PYAS Security"
+        scope = "Shell Link files with explicit arguments"
+        evidence = "Shell Link header, argument flag, interpreter reference, network retrieval and pipeline evaluation"
+    strings:
+        $ps_1 = "powershell" ascii wide nocase
+        $ps_2 = "pwsh.exe" ascii wide nocase
+        $get_1 = "Invoke-WebRequest " ascii wide nocase
+        $get_2 = "Invoke-RestMethod " ascii wide nocase
+        $get_3 = "iwr " ascii wide nocase
+        $get_4 = "irm " ascii wide nocase
+        $pipe_1 = /\|[ \t]{0,8}iex\b/ ascii wide nocase
+        $pipe_2 = /\|[ \t]{0,8}invoke-expression\b/ ascii wide nocase
+        $eval_1 = "DownloadString(" ascii wide nocase
+        $eval_2 = "DownloadString (" ascii wide nocase
+        $sink_1 = "IEX(" ascii wide nocase
+        $sink_2 = "IEX " ascii wide nocase
+        $sink_3 = "Invoke-Expression" ascii wide nocase
+        $net_1 = "https://" ascii wide nocase
+        $net_2 = "http://" ascii wide nocase
+        $hide_1 = "hidden" ascii wide nocase
+        $hide_2 = "bypass" ascii wide nocase
+        $hide_3 = "-nop" ascii wide nocase
+        $hide_4 = " -w h" ascii wide nocase
+    condition:
+        filesize >= 76 and filesize < 20MB and uint32(0) == 0x4c and
+        uint32(4) == 0x00021401 and uint32(16) == 0x46000000 and
+        (uint32(20) & 0x20) != 0 and 1 of ($ps_*) and 1 of ($net_*) and
+        ((1 of ($pipe_*) and 1 of ($get_*)) or
+         (1 of ($eval_*) and 1 of ($sink_*) and 1 of ($hide_*)))
+}
+
+rule Trojan_JS_NumericEvaluatorNetwork
+{
+    meta:
+        description = "Repeated numeric reconstruction into dynamic JavaScript evaluation coupled to hidden script-host execution"
+        author = "PYAS Security"
+        scope = "JScript remote code stagers"
+        evidence = "Multiple decoder sites, evaluation, host automation and inline remote command execution"
+    strings:
+        $char = "fromCharCode" ascii wide
+        $num = "parseInt(" ascii wide
+        $invoke = "eval(" ascii wide
+        $function = "function(" ascii wide
+        $host_1 = "ActiveXObject" ascii wide
+        $host_2 = "WScript" ascii wide nocase
+        $fetch_1 = "https://" ascii wide nocase
+        $fetch_2 = "http://" ascii wide nocase
+        $exec_1 = "Invoke-Expression" ascii wide nocase
+        $exec_2 = "IEX" ascii wide fullword nocase
+        $mask_1 = "bypass" ascii wide nocase
+        $mask_2 = "WindowStyle" ascii wide nocase
+        $mask_3 = " -nop " ascii wide nocase
+        $mask_4 = "hidden" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and #char >= 5 and #num >= 5 and
+        $function and $invoke and 1 of ($host_*) and 1 of ($fetch_*) and
+        1 of ($exec_*) and 1 of ($mask_*) and
+        (#invoke >= 4 or (#char >= 10 and #num >= 10)) and
+        for any i in (1..5) : (@num[i] > @char[1] and @num[i] < @invoke[#invoke])
+}
+rule Trojan_VBS_DynamicTempHost
+{
+    meta:
+        description = "VBScript character reconstruction paired with dynamic dispatch and a staged executable"
+        author = "PYAS Security"
+        scope = "VBScript and HTA code"
+        evidence = "COM shell execution coupled to character arithmetic, string manipulation and a second delivery or persistence mechanism"
+    strings:
+        $make = "CreateObject" ascii wide nocase
+        $host = "WScript.Shell" ascii wide nocase
+        $exec_1 = "Execute " ascii wide nocase fullword
+        $exec_2 = "Execute(" ascii wide nocase
+        $exec_3 = "ExecuteGlobal" ascii wide nocase
+        $decode_1 = "Chr(" ascii wide nocase
+        $decode_2 = "ChrW(" ascii wide nocase
+        $decode_3 = "Mid(" ascii wide nocase
+        $decode_4 = "Replace(" ascii wide nocase
+        $decode_5 = "StrReverse(" ascii wide nocase
+        $path_1 = "%temp%" ascii wide nocase
+        $path_2 = "GetSpecialFolder(2)" ascii wide nocase
+        $path_3 = "%appdata%" ascii wide nocase
+        $file = ".exe" ascii wide nocase
+        $stage_1 = ".RegWrite" ascii wide nocase
+        $stage_2 = "CurrentVersion\\Run" ascii wide nocase
+        $stage_3 = "FromBase64String" ascii wide nocase
+        $stage_4 = "WinHttpRequest" ascii wide nocase
+        $stage_5 = "XMLHTTP" ascii wide nocase
+        $stage_6 = "EncodedCommand" ascii wide nocase
+        $stage_7 = "Add-MpPreference" ascii wide nocase
+        $stage_8 = "ExecutionPolicy" ascii wide nocase
+        $stage_9 = "ADODB.Stream" ascii wide nocase
+        $stage_10 = "winmgmts:" ascii wide nocase
+        $stage_11 = "powershell" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and $make and $host and 1 of ($exec_*) and
+        $decode_1 and 3 of ($decode_*) and 1 of ($path_*) and $file and
+        (2 of ($stage_*) or ($stage_1 and #decode_1 >= 6))
+}
+
+rule TrojanDownloader_LNK_ConcealedScriptDecode
+{
+    meta:
+        description = "Shortcut instructing a concealed interpreter to decode and directly evaluate a second stage"
+        author = "PYAS Security"
+        scope = "Windows shortcuts containing a command argument block"
+        evidence = "Link header and arguments, interpreter, stealth switches, binary decoding and evaluation linked by proximity"
+    strings:
+        $shell = "powershell" ascii wide nocase
+        $quiet_1 = " -nop" ascii wide nocase
+        $quiet_2 = "hidden" ascii wide nocase
+        $quiet_3 = "bypass" ascii wide nocase
+        $quiet_4 = " -w h" ascii wide nocase
+        $quiet_5 = " -ep " ascii wide nocase
+        $decode = "FromBase64String" ascii wide nocase
+        $text_1 = "GetString(" ascii wide nocase
+        $text_2 = "Encoding]::" ascii wide nocase
+        $text_3 = "Text.Encoding" ascii wide nocase
+        $run_1 = "IEX" fullword ascii wide nocase
+        $run_2 = "Invoke-Expression" ascii wide nocase
+    condition:
+        filesize >= 76 and filesize < 20MB and uint32(0) == 0x4c and
+        uint32(4) == 0x21401 and uint32(16) == 0x46000000 and (uint32(20) & 0x20) != 0 and
+        $shell and 2 of ($quiet_*) and $decode and 1 of ($text_*) and
+        for any i in (1..#decode) : (
+            1 of ($run_*) in (@decode[i]-768 .. @decode[i]+768)
+        )
+}
+
+rule TrojanDownloader_WSH_PipelineExecution
+{
+    meta:
+        description = "Shell automation launching a concealed or decoded network-to-expression pipeline"
+        author = "PYAS Security"
+        scope = "Windows script hosts, HTA and nested command wrappers"
+        evidence = "The shell dispatch and network pipeline must be close, alongside concealment or additional decoding"
+    strings:
+        $com_1 = "WScript.Shell" ascii wide nocase
+        $com_2 = "Shell.Application" ascii wide nocase
+        $host_1 = ".Run(" ascii wide nocase
+        $host_2 = ".Run " ascii wide nocase
+        $host_3 = ".Exec(" ascii wide nocase
+        $host_4 = ".ShellExecute" ascii wide nocase
+        $interpreter = "powershell" ascii wide nocase
+        $get_1 = "iwr " fullword ascii wide nocase
+        $get_2 = "irm " fullword ascii wide nocase
+        $get_3 = "Invoke-RestMethod " ascii wide nocase
+        $get_4 = "Invoke-WebRequest " ascii wide nocase
+        $net_1 = "http://" ascii wide nocase
+        $net_2 = "https://" ascii wide nocase
+        $eval_1 = /\|[ \t]{0,6}iex\b/ ascii wide nocase
+        $eval_2 = /\|[ \t]{0,6}invoke-expression\b/ ascii wide nocase
+        $extra_1 = "FromBase64String" ascii wide nocase
+        $extra_2 = "bypass" ascii wide nocase
+        $extra_3 = "hidden" ascii wide nocase
+        $extra_4 = " -nop" ascii wide nocase
+        $extra_5 = " -w h" ascii wide nocase
+        $extra_6 = " -w 1" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and 1 of ($com_*) and 1 of ($host_*) and
+        1 of ($extra_*) and 1 of ($net_*) and $interpreter and
+        for any i in (1..#interpreter) : (
+            1 of ($host_*) in (@interpreter[i]-100 .. @interpreter[i]) and
+            1 of ($get_*) in (@interpreter[i] .. @interpreter[i]+950) and
+            1 of ($eval_*) in (@interpreter[i] .. @interpreter[i]+1150)
+        )
 }

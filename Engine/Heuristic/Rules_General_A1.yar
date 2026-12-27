@@ -16,6 +16,46 @@ private rule General_WinPE_ValidPE
         uint16(0) == 0x5A4D and
         uint32(uint32(0x3C)) == 0x00004550
 }
+
+private rule InstallerStub_RequiresPayloadEvidence
+{
+    strings:
+        $nsis = { EF BE AD DE 4E 75 6C 6C 73 6F 66 74 49 6E 73 74 }
+        $inno = "Inno Setup" ascii
+        $backup_1 = "delete shadows" ascii wide nocase
+        $backup_2 = "shadowcopy delete" ascii wide nocase
+        $backup_3 = "recoveryenabled no" ascii wide nocase
+        $credential_1 = "Login Data" ascii wide
+        $credential_2 = "password_value" ascii wide
+        $credential_3 = "CryptUnprotectData" ascii
+        $remote_1 = "VirtualAllocEx" ascii
+        $remote_2 = "WriteProcessMemory" ascii
+        $remote_3 = "CreateRemoteThread" ascii
+        $remote_4 = "SetThreadContext" ascii
+        $startup_1 = "CurrentVersion\\Run" ascii wide nocase
+        $startup_2 = "schtasks " ascii wide nocase
+        $startup_3 = "\\Programs\\Startup" ascii wide nocase
+        $shell_1 = "powershell" ascii wide nocase
+        $shell_2 = "DownloadString" ascii wide nocase
+        $shell_3 = "FromBase64String" ascii wide nocase
+        $shell_4 = "ExecutionPolicy Bypass" ascii wide nocase
+        $shell_5 = " -WindowStyle Hidden" ascii wide nocase
+    condition:
+        (pe.overlay.size > 0 and (
+            $nsis in (pe.overlay.offset .. pe.overlay.offset+32) or
+            ($inno in (0..pe.overlay.offset) and
+                uint32(pe.overlay.offset) == 0x1a626c7a) or
+            (pe.overlay.size > (filesize >> 1) and
+                uint8(pe.overlay.offset) == 0x78 and
+                (uint8(pe.overlay.offset + 1) == 0x01 or uint8(pe.overlay.offset + 1) == 0x5e or
+                 uint8(pe.overlay.offset + 1) == 0x9c or uint8(pe.overlay.offset + 1) == 0xda))
+        )) and not (
+            2 of ($backup_*) or all of ($credential_*) or
+            (3 of ($remote_*) and 1 of ($startup_*)) or
+            ($shell_1 and 3 of ($shell_*))
+        )
+}
+
 
 rule Backdoor_WinPE_CobaltStrike
 {
@@ -5173,7 +5213,7 @@ rule TrojanDropper_WinPE_Agent
                 or ($code_048_7 at (pe.entry_point + 48) and $code_160_6 at (pe.entry_point + 160) and $code_208_5 at (pe.entry_point + 208))
                 or (pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_6 at (pe.entry_point + 0) and $code_064_7 at (pe.entry_point + 64))
                 or ($code_160_13 at (pe.entry_point + 160) and $code_192_8 at (pe.entry_point + 192) and $code_224_7 at (pe.entry_point + 224))
-                or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_9 at (pe.entry_point + 0) and $code_064_10 at (pe.entry_point + 64))
+                or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_9 at (pe.entry_point + 0) and $code_064_10 at (pe.entry_point + 64) and not InstallerStub_RequiresPayloadEvidence)
                 or (pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_10 at (pe.entry_point + 0) and $code_064_9 at (pe.entry_point + 64))
                 or ($code_064_11 at (pe.entry_point + 64) and $code_096_9 at (pe.entry_point + 96) and $code_160_10 at (pe.entry_point + 160))))
 }
@@ -6175,7 +6215,7 @@ rule Trojan_WinPE_General
                 or ($ep_11 at (pe.entry_point + 0) and $code_048_6 at (pe.entry_point + 48) and $code_112_5 at (pe.entry_point + 112))
                 or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $code_064_8 at (pe.entry_point + 64) and $code_224_8 at (pe.entry_point + 224))
                 or (pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_14 at (pe.entry_point + 0) and $code_240_13 at (pe.entry_point + 240))
-                or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $code_128_1 at (pe.entry_point + 128) and $code_224_10 at (pe.entry_point + 224))
+                or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $code_128_1 at (pe.entry_point + 128) and $code_224_10 at (pe.entry_point + 224) and not InstallerStub_RequiresPayloadEvidence)
                 or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_22 at (pe.entry_point + 0) and $code_240_12 at (pe.entry_point + 240))
                 or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_7 at (pe.entry_point + 0) and $code_240_8 at (pe.entry_point + 240))
                 or (pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $code_080_2 at (pe.entry_point + 80) and $code_208_4 at (pe.entry_point + 208))
@@ -6250,7 +6290,7 @@ rule Trojan_WinPE_Injector
                 or (pe.imports("kernel32.dll", "VirtualAllocEx") and pe.imports("kernel32.dll", "WriteProcessMemory") and $code_048_2 at (pe.entry_point + 48) and $code_112_2 at (pe.entry_point + 112))
                 or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $code_016_2 at (pe.entry_point + 16) and $code_080_3 at (pe.entry_point + 80))
                 or ($code_112_3 at (pe.entry_point + 112) and $code_144_2 at (pe.entry_point + 144) and $code_176_2 at (pe.entry_point + 176))
-                or (pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_4 at (pe.entry_point + 0) and $code_096_3 at (pe.entry_point + 96))
+                or (pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_4 at (pe.entry_point + 0) and $code_096_3 at (pe.entry_point + 96) and not InstallerStub_RequiresPayloadEvidence)
                 or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_5 at (pe.entry_point + 0) and $code_128_3 at (pe.entry_point + 128))
                 or (pe.imports("kernel32.dll", "VirtualProtect") and pe.imports("kernel32.dll", "GetProcAddress") and $ep_3 at (pe.entry_point + 0) and $code_224_4 at (pe.entry_point + 224))
                 or ($ep_7 at (pe.entry_point + 0) and $code_032_5 at (pe.entry_point + 32) and $code_064_4 at (pe.entry_point + 64))
@@ -7424,7 +7464,7 @@ rule Adware_WinPE_CrossRider
     condition:
         (General_WinPE_ValidPE and
             pe.sections[pe.section_index(pe.entry_point)].characteristics & pe.SECTION_MEM_EXECUTE != 0 and
-            ((pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $code_032_1 at (pe.entry_point + 32) and $code_112_1 at (pe.entry_point + 112))))
+            ((pe.imports("kernel32.dll", "LoadLibraryA") and pe.imports("kernel32.dll", "GetProcAddress") and $code_032_1 at (pe.entry_point + 32) and $code_112_1 at (pe.entry_point + 112) and not InstallerStub_RequiresPayloadEvidence)))
 }
 
 rule Backdoor_Win64_CobaltStrike
@@ -8030,4 +8070,155 @@ rule TEST_WinPE_NOTAVIRUS
    condition:
       uint16(0) == 0x5a4d and filesize > 20MB and
       7 of them
+}
+
+rule Ransom_WinPE_RecoveryAndExtortion
+{
+    meta:
+        description = "File encryption and extortion coupled with independent recovery destruction actions"
+        author = "PYAS Security"
+        scope = "Native or managed Windows executables"
+        evidence = "Backup or restore sabotage plus a victim-facing demand and a recursive file or cryptographic workflow"
+    strings:
+        $shadow_1 = "delete shadows" ascii wide nocase
+        $shadow_2 = "shadowcopy delete" ascii wide nocase
+        $shadow_3 = "Win32_ShadowCopy" ascii wide
+        $loss_1 = "recoveryenabled no" ascii wide nocase
+        $loss_2 = "delete catalog" ascii wide nocase
+        $loss_3 = "ignoreallfailures" ascii wide nocase
+        $loss_4 = "delete systemstatebackup" ascii wide nocase
+        $notice_1 = "your files" ascii wide nocase
+        $notice_2 = "your data" ascii wide nocase
+        $notice_3 = "personal files" ascii wide nocase
+        $crypto_1 = "encrypted" ascii wide nocase
+        $crypto_2 = "decrypt" ascii wide nocase
+        $demand_1 = "bitcoin" ascii wide nocase
+        $demand_2 = "ransom" ascii wide nocase
+        $demand_3 = ".onion" ascii wide nocase
+        $demand_4 = "pay us" ascii wide nocase
+        $walk_1 = "FindFirstFile" ascii
+        $walk_2 = "FindNextFile" ascii
+        $walk_3 = "GetLogicalDrives" ascii
+        $walk_4 = "GetFiles" ascii
+        $walk_5 = "GetDirectories" ascii
+        $change_1 = "WriteFile" ascii
+        $change_2 = "MoveFile" ascii
+        $change_3 = "CryptEncrypt" ascii
+        $change_4 = "CreateEncryptor" ascii
+    condition:
+        General_WinPE_ValidPE and 1 of ($shadow_*) and 1 of ($notice_*) and
+        all of ($crypto_*) and 1 of ($demand_*) and
+        2 of ($walk_*) and 1 of ($change_*) and (1 of ($loss_*) or 2 of ($change_*))
+}
+
+rule TrojanSpy_WinPE_ChromiumAndGeckoVaults
+{
+    meta:
+        description = "Browser password and session extraction across Chromium and Gecko databases"
+        author = "PYAS Security"
+        scope = "Native and managed browser credential collectors"
+        evidence = "Credential decryption, secret database columns, session material and a second application vault"
+    strings:
+        $dpapi = "CryptUnprotectData" ascii wide
+        $login = "Login Data" ascii wide
+        $password = "password_value" ascii wide
+        $name_1 = "username_value" ascii wide
+        $name_2 = "origin_url" ascii wide
+        $cookie_1 = "encrypted_value" ascii wide
+        $cookie_2 = "host_key" ascii wide
+        $cookie_3 = "cookies" ascii wide nocase
+        $gecko_1 = "logins.json" ascii wide
+        $gecko_2 = "key4.db" ascii wide
+        $gecko_3 = "signons.sqlite" ascii wide
+        $gecko_4 = "PK11SDR_Decrypt" ascii wide
+        $gecko_5 = "key3.db" ascii wide
+        $extra_1 = "wallet.dat" ascii wide
+        $extra_2 = "FileZilla" ascii wide
+        $extra_3 = "sitemanager.xml" ascii wide
+        $extra_4 = "recentservers.xml" ascii wide
+        $extra_5 = "Steam\\config" ascii wide
+        $extra_6 = "Discord\\Local Storage" ascii wide nocase
+        $extra_7 = "Telegram Desktop" ascii wide
+        $extra_8 = "WinSCP" ascii wide
+
+        $exfil_1 = "api.telegram.org" ascii wide
+        $exfil_2 = "/api/webhooks/" ascii wide
+        $exfil_3 = "multipart/form-data" ascii wide
+        $exfil_4 = "SmtpClient" ascii wide
+    condition:
+        General_WinPE_ValidPE and $dpapi and $login and $password and 1 of ($name_*) and
+        2 of ($cookie_*) and 2 of ($gecko_*) and
+        (2 of ($extra_*) or (1 of ($extra_*) and 1 of ($exfil_*))) and
+        ($extra_1 or $extra_3 or $extra_5 or $extra_6 or $exfil_1 or $exfil_2 or $exfil_4)
+}
+
+rule TrojanSpy_MSIL_WindowCaptureMail
+{
+    meta:
+        description = "Managed keyboard interception and window capture with authenticated mail delivery"
+        author = "PYAS Security"
+        scope = "Windows managed surveillance payloads"
+        evidence = "Hook installation and key state, foreground window tracking, capture and mail transport"
+    strings:
+        $hook = "SetWindowsHookEx" ascii
+        $key_1 = "GetAsyncKeyState" ascii
+        $key_2 = "GetKeyState" ascii
+        $window_1 = "GetForegroundWindow" ascii
+        $window_2 = "GetWindowText" ascii
+        $capture_1 = "CopyFromScreen" ascii
+        $capture_2 = "Clipboard" ascii
+        $capture_3 = "GetClipboardData" ascii
+        $mail_1 = "SmtpClient" ascii
+        $mail_2 = "MailMessage" ascii
+        $mail_3 = "NetworkCredential" ascii
+        $mail_4 = "Attachment" ascii
+        $collect_1 = "FromBase64String" ascii
+        $collect_2 = "ToBase64String" ascii
+        $collect_3 = "get_Password" ascii
+        $collect_4 = "get_SpecialFolder" ascii
+        $collect_5 = "CurrentVersion\\Run" wide
+        $managed = "BSJB"
+    condition:
+        General_WinPE_ValidPE and $managed and $hook and 1 of ($key_*) and
+        all of ($window_*) and $capture_1 and 2 of ($capture_*) and
+        3 of ($mail_*) and 1 of ($collect_*)
+}
+
+rule Trojan_WinPE_SuspendedImageReplacement
+{
+    meta:
+        description = "Process image replacement with context redirection and a separate persistence or theft capability"
+        author = "PYAS Security"
+        scope = "PE loaders and process hollowing"
+        evidence = "Combines remote mapping operations, context transfer and independent high-risk payload indicators"
+    strings:
+        $new = "CreateProcess" ascii
+        $map_1 = "NtUnmapViewOfSection" ascii
+        $map_2 = "ZwUnmapViewOfSection" ascii
+        $map_3 = "NtUnmapViewOfSection" wide
+        $alloc = "VirtualAllocEx" ascii
+        $write = "WriteProcessMemory" ascii
+        $read_1 = "GetThreadContext" ascii
+        $read_2 = "Wow64GetThreadContext" ascii
+        $set_1 = "SetThreadContext" ascii
+        $set_2 = "Wow64SetThreadContext" ascii
+        $resume = "ResumeThread" ascii
+        $steal_1 = "CryptUnprotectData" ascii
+        $steal_2 = "GetAsyncKeyState" ascii
+        $steal_3 = "SetWindowsHookEx" ascii
+        $persist_1 = "CurrentVersion\\Run" ascii wide nocase
+        $persist_2 = "schtasks" ascii wide nocase
+        $persist_3 = "Start Menu\\Programs\\Startup" ascii wide nocase
+        $remote_1 = "DownloadData" ascii
+        $remote_2 = "DownloadString" ascii
+        $remote_3 = "URLDownloadToFile" ascii
+        $remote_4 = "InternetReadFile" ascii
+        $remote_5 = "SmtpClient" ascii
+        $remote_6 = "GetStream" ascii
+    condition:
+        General_WinPE_ValidPE and (uint16(uint32(0x3c) + 22) & 0x2000) == 0 and
+        $new and 1 of ($map_*) and $alloc and $write and
+        1 of ($read_*) and 1 of ($set_*) and $resume and
+        (2 of ($steal_*) or (1 of ($persist_*) and 1 of ($remote_*))) and
+        1 of ($remote_1, $remote_2, $remote_5, $remote_6) and 1 of ($persist_*)
 }

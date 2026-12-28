@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const protectionSwitches = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch"];
-    const switchMap = [...protectionSwitches, "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
+    const switchMap = [...protectionSwitches, "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch", "game_mode_switch", "game_auto_switch"];
     const confirmedSwitches = new Map();
     const protectionStatus = document.getElementById('home_protection_status');
 

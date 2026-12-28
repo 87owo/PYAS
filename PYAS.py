@@ -148,9 +148,10 @@ from PYAS_WinAPI import WindowsMixin
 from PYAS_Config import ConfigMixin
 from PYAS_Logs import LogMixin
 from PYAS_Runtime import RuntimeMixin
+from PYAS_GameMode import GameModeMixin
 
 
-class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
+class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin, GameModeMixin):
     def __init__(self):
         self._window = None
         self.tray_icon = None
@@ -400,6 +401,20 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 "slovenian_switch": "Optimizacija",
                 "german_switch": "Speicheroptimierung",
             },
+            "game_mode": {
+                "traditional_switch": "遊戲模式",
+                "simplified_switch": "游戏模式",
+                "english_switch": "Game Mode",
+                "japanese_switch": "ゲームモード",
+                "korean_switch": "게임 모드",
+                "french_switch": "Mode Jeu",
+                "spanish_switch": "Modo Juego",
+                "hindi_switch": "गेम मोड",
+                "arabic_switch": "وضع اللعبة",
+                "russian_switch": "Игровой режим",
+                "slovenian_switch": "Igralni način",
+                "german_switch": "Spielmodus",
+            },
             "check_update": {
                 "traditional_switch": "檢查更新",
                 "simplified_switch": "检查更新",
@@ -453,6 +468,14 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 pystray.MenuItem(lambda item: self.get_tray_text("optimize_mem"), self.optimize_memory),
                 pystray.MenuItem(
                     lambda item: self.get_tray_text("check_update"), self.tray_check_update
+                ),
+                pystray.MenuItem(
+                    lambda item: self.get_tray_text("game_mode"),
+                    lambda icon=None, item=None: self.update_config(
+                        "game_mode_switch",
+                        not bool(self.pyas_config.get("game_mode_switch", False)),
+                    ),
+                    checked=lambda item: bool(self.pyas_config.get("game_mode_switch", False)),
                 ),
                 pystray.MenuItem(lambda item: self.get_tray_text("exit_app"), self.close),
             )
@@ -858,6 +881,8 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
         message = self._loc(messages)
 
         try:
+            if self._game_mode_notification_muted():
+                return
             self.tray_icon.notify(message, title)
         except Exception:
             log_exception("PYAS._MainMixin.trigger_block_notification:483")

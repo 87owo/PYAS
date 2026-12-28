@@ -112,7 +112,7 @@ class ConfigMixin:
             "first_launch", "process_switch", "suspend_switch", "load_switch",
             "document_switch", "system_switch", "network_switch", "driver_switch",
             "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch",
-            "autostart_switch", "context_switch",
+            "autostart_switch", "context_switch", "game_mode_switch", "game_auto_switch",
         ):
             if not isinstance(value, bool):
                 return None
@@ -173,6 +173,8 @@ class ConfigMixin:
                     return bool(self.stop_system_driver())
                 elif key == "context_switch":
                     return self.register_context_menu(state) is not False
+                elif key in ("game_mode_switch", "game_auto_switch"):
+                    return self._apply_game_mode_switches()
                 elif key == "autostart_switch":
                     return bool(self.manage_autostart(state))
                 elif key == "document_switch" and not state:

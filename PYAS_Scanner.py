@@ -56,8 +56,17 @@ class ScannerMixin(CloudQueueMixin):
             with self.lock_config:
                 driver_enabled = self.pyas_config.get("driver_switch", False)
                 context_enabled = self.pyas_config.get("context_switch", True)
+                game_mode_enabled = bool(
+                    self.pyas_config.get("game_mode_switch")
+                    or self.pyas_config.get("game_auto_switch")
+                )
 
             self.register_context_menu(context_enabled)
+            if game_mode_enabled:
+                try:
+                    self._ensure_game_mode_monitor()
+                except Exception:
+                    log_exception("PYAS_Scanner.init_engine_thread.game_mode")
 
             with self.lock_config:
                 for switch, target in (

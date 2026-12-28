@@ -168,6 +168,8 @@ class RuntimeMixin:
             "suffix_switch": True,
             "autostart_switch": True,
             "context_switch": True,
+            "game_mode_switch": False,
+            "game_auto_switch": False,
             "custom_rule": [],
             "white_list": [],
             "quarantine": [],

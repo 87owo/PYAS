@@ -129,6 +129,25 @@ class PEScanner(PEFeatureMixin):
                 if full_path.endswith(".onnx"):
                     self.load_model(full_path)
 
+    def _create_model_session(self, model_path):
+        import onnxruntime
+
+        try:
+            options = onnxruntime.SessionOptions()
+            options.intra_op_num_threads = 1
+            options.inter_op_num_threads = 1
+            options.execution_mode = onnxruntime.ExecutionMode.ORT_SEQUENTIAL
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+            options.add_session_config_entry("session.inter_op.allow_spinning", "0")
+            return onnxruntime.InferenceSession(
+                model_path, sess_options=options, providers=["CPUExecutionProvider"]
+            )
+        except Exception:
+            # Older onnxruntime versions may not support custom session options.
+            return onnxruntime.InferenceSession(
+                model_path, providers=["CPUExecutionProvider"]
+            )
+
     def load_model(self, model_path):
         if not os.path.exists(model_path):
             return
@@ -136,7 +155,7 @@ class PEScanner(PEFeatureMixin):
         try:
             import onnxruntime
 
-            model = onnxruntime.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+            model = self._create_model_session(model_path)
             input_name = model.get_inputs()[0].name
             feat_path = os.path.join(os.path.dirname(model_path), "features.json")
             feature_order = self.feature_order

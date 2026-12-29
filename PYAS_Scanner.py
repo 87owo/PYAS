@@ -59,6 +59,17 @@ class ScannerMixin(CloudQueueMixin):
 
             self.register_context_menu(context_enabled)
 
+            created_decoys = []
+            if driver_enabled:
+                ensure_decoys = getattr(self, "ensure_ransom_decoys", None)
+                if callable(ensure_decoys):
+                    try:
+                        created = ensure_decoys()
+                        if isinstance(created, list):
+                            created_decoys = created
+                    except Exception:
+                        log_exception("PYAS_Scanner.ScannerMixin.init_engine_thread.decoys")
+
             with self.lock_config:
                 for switch, target in (
                     ("process_switch", self.protect_proc_thread),
@@ -73,6 +84,13 @@ class ScannerMixin(CloudQueueMixin):
                 self.install_system_driver() and self.start_driver_listener(wait_ready=True)
             ):
                 self.stop_system_driver()
+                if created_decoys:
+                    remove_decoys = getattr(self, "remove_ransom_decoys", None)
+                    if callable(remove_decoys):
+                        try:
+                            remove_decoys(created_decoys)
+                        except Exception:
+                            log_exception("PYAS_Scanner.ScannerMixin.init_engine_thread.decoy_cleanup")
                 with self.lock_config:
                     self.pyas_config["driver_switch"] = False
                     self.save_config()

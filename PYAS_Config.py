@@ -169,12 +169,28 @@ class ConfigMixin:
                     self.start_feature_thread(target, key)
                 elif key == "driver_switch":
                     if state:
+                        created_decoys = []
+                        ensure_decoys = getattr(self, "ensure_ransom_decoys", None)
+                        if callable(ensure_decoys):
+                            try:
+                                created = ensure_decoys()
+                                if isinstance(created, list):
+                                    created_decoys = created
+                            except Exception:
+                                log_exception("PYAS_Config.ConfigMixin.update_config.decoys")
                         if self.install_system_driver() and self.start_driver_listener(
                             wait_ready=True
                         ):
                             return True
 
                         self.stop_system_driver()
+                        if created_decoys:
+                            remove_decoys = getattr(self, "remove_ransom_decoys", None)
+                            if callable(remove_decoys):
+                                try:
+                                    remove_decoys(created_decoys)
+                                except Exception:
+                                    log_exception("PYAS_Config.ConfigMixin.update_config.decoy_cleanup")
                         return False
 
                     return bool(self.stop_system_driver())

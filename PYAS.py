@@ -652,6 +652,14 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
             return False
 
+        if uninstall_driver:
+            remove_decoys = getattr(self, "remove_ransom_decoys", None)
+            if callable(remove_decoys):
+                try:
+                    remove_decoys()
+                except Exception:
+                    log_exception("PYAS._MainMixin.close:remove_ransom_decoys")
+
         with self.lock_config:
             if self.tray_icon:
                 try:

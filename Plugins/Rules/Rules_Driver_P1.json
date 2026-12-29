@@ -1616,6 +1616,30 @@
             "InitiatorExclude": [
                 "\\Device\\HarddiskVolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe"
             ]
+        },
+        {
+            "Name": "Ransomguard_Decoy_Protect_File",
+            "Code": 2011,
+            "Kill": true,
+            "Category": "File",
+            "InitiatorExclude": [
+                "*\\PYAS.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\explorer.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\explorer.exe",
+                "*\\notepad*.exe"
+            ],
+            "Target": [
+                "*\\Supplier_Payments_2026.mdf",
+                "*\\Project_Archive_2025.bak",
+                "*\\Family_Album_2025.psd",
+                "*\\Customer_Data_Backup_2025.sql"
+            ],
+            "Operations": [
+                "Write",
+                "Delete",
+                "Rename"
+            ],
+            "Priority": 200
         }
     ]
 }

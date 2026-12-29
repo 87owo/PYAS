@@ -35,6 +35,9 @@ def known_folder(folder):
         "local": "f1b32785-6fba-4fcf-9d55-7b8e7f157091",
         "roaming": "3eb685db-65f9-4cf6-a03a-e3ef65729f3d",
         "profile": "5e6c858f-0e22-4760-9afe-ea3317b67173",
+        "documents": "fdd39ad0-238f-46af-adb4-6c85480369c7",
+        "desktop": "b4bfcc3a-db2c-424c-b029-7fe99a87c641",
+        "pictures": "33e28130-4e1e-4676-835a-98395c3bc3bb",
     }
     guid = (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(identifiers[folder]).bytes_le)
     path = wt.LPWSTR()

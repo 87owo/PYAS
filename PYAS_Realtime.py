@@ -1,4 +1,5 @@
 from PYAS_WinAPI import iter_file_notifications
+from PYAS_RansomGuard import RansomGuardMixin
 from PYAS_Scheduler import TaskScheduler
 from PYAS_Diagnostics import log_exception
 from PYAS_Diagnostics import observe_future
@@ -26,7 +27,7 @@ from PYAS_WinAPI import (
 )
 
 
-class RealtimeMixin:
+class RealtimeMixin(RansomGuardMixin):
     def protect_proc_thread(self):
         with self.lock_proc:
             self.exist_process = self.get_process_list_pids()
@@ -176,6 +177,7 @@ class RealtimeMixin:
                 scan_targets.append(file_path)
 
             if not scan_targets:
+                self._check_ransom_precursor(pid, h, process_file, cmdline, observation)
                 return
 
             virus_found = False
@@ -206,6 +208,10 @@ class RealtimeMixin:
                         file_hash=self.calc_file_hash(hidden_virus_path), success=terminated,
                         threat=trace, block_scope="process",
                     )
+                    virus_found = True
+
+            if not virus_found:
+                self._check_ransom_precursor(pid, h, process_file, cmdline, observation)
 
         finally:
             if suspended:

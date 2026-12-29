@@ -32,6 +32,8 @@ class ScannerMixin(CloudQueueMixin):
             self.start_daemon_thread(self.relock_file)
             self.start_daemon_thread(self.init_whitelist)
             self.start_daemon_thread(self.popup_intercept_thread)
+            if self.pyas_config.get("game_list"):
+                self._games.configure()
 
             def log_callback(path):
                 self.write_log("INFO", "Load Engine", source=os.path.basename(path))
@@ -288,8 +290,7 @@ class ScannerMixin(CloudQueueMixin):
         messages = messages or self._scan_result_messages(count, scanned, elapsed)
 
         if self._window:
-            js_cmd = f"if(window.finishScan) window.finishScan({json.dumps(messages)}, {count});"
-            self.ui_queue.put(js_cmd)
+            self.ui_queue.put(("finishScan", messages, count))
 
         return False
 
@@ -387,9 +388,8 @@ class ScannerMixin(CloudQueueMixin):
                 current_time = time.time()
 
                 if current_time - last_update >= 0.05:
-                    if self._window:
-                        js_cmd = f"if(window.updateScanProgress) window.updateScanProgress({json.dumps(norm_path.replace(os.sep, '/'))});"
-                        self.ui_queue.put(js_cmd)
+                    if self._window and self.ui_queue.empty():
+                        self.ui_queue.put(("updateScanProgress", norm_path.replace(os.sep, "/")))
 
                     last_update = current_time
 
@@ -432,8 +432,7 @@ class ScannerMixin(CloudQueueMixin):
                             self.virus_results.append(norm_path)
 
                         if self._window:
-                            js_cmd = f"if(window.addVirusResult) window.addVirusResult({json.dumps(result)}, {json.dumps(norm_path.replace(os.sep, '/'))});"
-                            self.ui_queue.put(js_cmd)
+                            self.ui_queue.put(("addVirusResult", result, norm_path.replace(os.sep, "/")))
 
                         self.write_log(
                             "SCAN",
@@ -471,10 +470,7 @@ class ScannerMixin(CloudQueueMixin):
             log_detail = f"Found {count} viruses, scanned {scanned} files, time {elapsed}s"
 
             if self._window:
-                js_cmd = (
-                    f"if(window.finishScan) window.finishScan({json.dumps(messages)}, {count});"
-                )
-                self.ui_queue.put(js_cmd)
+                self.ui_queue.put(("finishScan", messages, count))
 
             self.write_log("INFO", "Scan Summary", detail=log_detail)
 
@@ -744,9 +740,7 @@ class ScannerMixin(CloudQueueMixin):
                         progress = [path.replace(os.sep, '/')]
                         if operation_id is not None:
                             progress.extend([operation_id, index, len(file_paths), deleted_paths[reported_deleted:]])
-                        self.ui_queue.put(
-                            f"window.updateDeleteProgress?.(...{json.dumps(progress)});"
-                        )
+                        self.ui_queue.put(("updateDeleteProgress", *progress))
                         reported_deleted = len(deleted_paths)
                     last_update = current_time
 
@@ -814,8 +808,7 @@ class ScannerMixin(CloudQueueMixin):
 
         def report_retry(raw_path, success):
             if self._window:
-                arguments = json.dumps([operation_id, raw_path, success])
-                self.ui_queue.put(f"window.finishDeleteRetry?.(...{arguments});")
+                self.ui_queue.put(("finishDeleteRetry", operation_id, raw_path, success))
 
         for path, raw_path in retry_paths:
             callback = None if operation_id is None else (
@@ -847,9 +840,7 @@ class ScannerMixin(CloudQueueMixin):
         }
 
         if self._window:
-            self.ui_queue.put(
-                f"if(window.finishScan) window.finishScan({json.dumps(messages)}, {remaining});"
-            )
+            self.ui_queue.put(("finishScan", messages, remaining))
 
         return deleted_paths
 

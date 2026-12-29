@@ -210,7 +210,7 @@ class MaintenanceMixin:
             self.write_log("WARN", "clean_system_junk", detail=str(e), operate=True, success=False)
             return 0
 
-    def optimize_memory(self, icon=None, item=None):
+    def optimize_memory(self, icon=None, item=None, *, quiet=False):
         def _optimize():
             try:
                 hwnd = self.user32.GetForegroundWindow()
@@ -242,8 +242,12 @@ class MaintenanceMixin:
                 for pid in pids:
                     if pid <= 4 or pid == self.pid_pyas or pid == fg_pid.value:
                         continue
+                    if pid in getattr(self, "_game_pids", ()):
+                        continue
 
-                    name, _ = self.get_exe_info(pid)
+                    name, image = self.get_exe_info(pid)
+                    if quiet and self._games.matches(image):
+                        continue
 
                     if name and name.lower() in skip_set:
                         continue
@@ -293,7 +297,8 @@ class MaintenanceMixin:
                     }
                 )
 
-                self.show_notification(title, msg)
+                if not quiet:
+                    self.show_notification(title, msg)
                 self.write_log(
                     "INFO",
                     "Memory Boost",

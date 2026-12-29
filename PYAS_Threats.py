@@ -6,6 +6,8 @@ import shutil
 
 class ThreatMixin:
     def manage_named_list(self, list_key, files, action="add", lock_func=None):
+        if list_key == "game_list":
+            return self._games.change(files, action)
         if list_key == "quarantine" and lock_func is None:
             lock_func = self._lock_file
 
@@ -135,7 +137,7 @@ class ThreatMixin:
         return len(acted_items)
 
     def remove_list_items(self, list_key, paths_to_remove):
-        if list_key == "custom_rule":
+        if list_key in ("custom_rule", "game_list"):
             return self.manage_named_list(list_key, paths_to_remove, action="remove") > 0
 
         with self.lock_config:

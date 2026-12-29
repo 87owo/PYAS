@@ -756,6 +756,8 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
         return None
 
     def trigger_block_notification(self, action, source, target, code):
+        if getattr(self, "_game_pids", ()):
+            return
         if action not in [
             "Process Block",
             "Process DLL Block",
@@ -824,7 +826,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             },
             "Driver Block": {
                 "traditional_switch": "驅動防護",
-                "simplified_switch": "驱动防护",
+                "simplified_switch": "内核防护",
                 "english_switch": "Driver Protection",
                 "japanese_switch": "ドライバー保護",
                 "korean_switch": "드라이버 보호",
@@ -865,7 +867,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
     def show_notification(self, title, message):
         try:
-            if self.tray_icon:
+            if self.tray_icon and not getattr(self, "_game_pids", ()):
                 self.tray_icon.notify(message, title)
 
         except Exception as e:

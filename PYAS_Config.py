@@ -64,6 +64,15 @@ class ConfigMixin:
                         data = json.load(f)
                         self.pyas_config = copy.deepcopy(self.pyas_default)
                         self.pyas_config.update(data)
+                    if "game_list" in data:
+                        games = self.pyas_config.get("game_list", [])
+                        if not isinstance(games, list):
+                            games = []
+                        self.pyas_config["game_list"] = [
+                            item for item in games if isinstance(item, dict)
+                            and isinstance(item.get("file"), str) and os.path.isabs(item["file"])
+                            and isinstance(item.get("is_dir"), bool)
+                        ]
 
                     self.pyas_config["version"] = self.pyas_default["version"]
                     whitelist_metadata_updated = False
@@ -109,6 +118,14 @@ class ConfigMixin:
                 log_exception("PYAS_Config.ConfigMixin.save_config:49")
                 self._write_config_log("WARN", "save_config", detail=str(error), success=False)
                 return False
+
+    def _resume_pending_scans(self):
+        with self.lock_proc:
+            for handle in list(getattr(self, "suspended_procs", ())):
+                if self.ntdll.NtResumeProcess(handle) != 0:
+                    raise OSError("Could not resume suspended process")
+
+                self.suspended_procs.discard(handle)
 
     def update_config(self, key, value):
         if key in ("theme", "language"):
@@ -185,12 +202,7 @@ class ConfigMixin:
                 elif key == "document_switch" and not state:
                     self._cancel_pending_file_scans()
                 elif key == "suspend_switch" and not state:
-                    with self.lock_proc:
-                        for handle in list(getattr(self, "suspended_procs", ())):
-                            if self.ntdll.NtResumeProcess(handle) != 0:
-                                raise OSError("Could not resume suspended process")
-
-                            self.suspended_procs.discard(handle)
+                    self._resume_pending_scans()
 
                 return True
 
@@ -268,6 +280,7 @@ class ConfigMixin:
     def get_config(self):
         with self.lock_config:
             cfg = self.pyas_config.copy()
+            cfg["game_active"] = bool(getattr(self, "_game_pids", ()))
             api_key = cfg.pop("api_key", None)
             cfg["api_key_configured"] = isinstance(api_key, str) and bool(api_key.strip())
             cfg["autostart_mode"] = self.autostart_mode
@@ -290,6 +303,8 @@ class ConfigMixin:
                 if self.save_config(reset=True) is False:
                     return False
                 self.pyas_config = defaults
+                if hasattr(self, "_games"):
+                    self._games.configure()
 
                 self._write_config_log("INFO", "Config Update", detail="Reset to default")
 

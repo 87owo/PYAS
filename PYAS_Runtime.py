@@ -4,11 +4,33 @@ import os
 import sys
 import time
 import queue
+import json
+from PYAS_Games import GameMode
 import threading
 from PYAS_ThreatTrace import ThreatHistory
 from concurrent.futures import ThreadPoolExecutor
 from PYAS_Engine import rule_scanner, pe_scanner, cloud_scanner
 from PYAS_Version import VERSION
+
+
+def _post_ui_events(window, events):
+    payload = json.dumps(events, separators=(",", ":"))
+    control = getattr(getattr(window, "native", None), "webview", None)
+    if control is not None:
+        try:
+            from System import Action
+
+            def post():
+                core = control.CoreWebView2
+                if core and (not window.original_url or core.Source.split("#", 1)[0] == window.original_url):
+                    core.PostWebMessageAsJson(payload)
+
+            control.Invoke(Action(post))
+            return
+        except Exception:
+            log_exception("RuntimeMixin.post_ui_events")
+
+    window.run_js(f"window.receivePyasEvents?.({payload});")
 
 
 class RuntimeMixin:
@@ -94,6 +116,7 @@ class RuntimeMixin:
         self.last_tcp_counters = {}
         self.last_tcp_time = None
         self.suspended_procs = set()
+        self._games = GameMode(self)
 
         self.lock_driver = threading.RLock()
         self.lock_driver_unload = threading.RLock()
@@ -169,6 +192,7 @@ class RuntimeMixin:
             "autostart_switch": True,
             "context_switch": True,
             "custom_rule": [],
+            "game_list": [],
             "white_list": [],
             "quarantine": [],
             "block_list": [],
@@ -202,7 +226,19 @@ class RuntimeMixin:
                         break
 
                 if self._window:
-                    self._window.evaluate_js("".join(batch))
+                    events = []
+                    for command in batch:
+                        if isinstance(command, str):
+                            if events:
+                                _post_ui_events(self._window, events)
+                                events.clear()
+                            self._window.evaluate_js(command)
+                        elif events and command[0] == events[-1][0] == "updateScanProgress":
+                            events[-1] = command
+                        else:
+                            events.append(command)
+                    if events:
+                        _post_ui_events(self._window, events)
             except queue.Empty:
                 continue
             except Exception:

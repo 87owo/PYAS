@@ -60,16 +60,25 @@ def _accumulate_string_chunk(chunk, array, state, pattern):
     middle_start = first_separator + 1
     middle_end = last_separator
 
-    if middle_end > middle_start:
-        matches = pattern.findall(chunk[middle_start:middle_end])
-
-        if matches:
-            combined = b"".join(matches)
+    length = middle_end - middle_start
+    if length >= 5:
+        if length < 1024:
+            matches = pattern.findall(chunk, middle_start, middle_end)
             state["count"] += len(matches)
-            state["total_length"] += len(combined)
-            state["counts"] += numpy.bincount(
-                numpy.frombuffer(combined, dtype=numpy.uint8), minlength=256
-            )
+            matched = numpy.frombuffer(b"".join(matches), dtype=numpy.uint8)
+        else:
+            printable = ~separators[middle_start:middle_end]
+            # Each run of overlapping five-byte windows represents one printable string.
+            starts = printable[:-4] & printable[1:-3] & printable[2:-2] & printable[3:-1] & printable[4:]
+            state["count"] += int(starts[0]) + int(numpy.count_nonzero(starts[1:] & ~starts[:-1]))
+            covered = numpy.zeros_like(printable)
+            for offset in range(5):
+                covered[offset:offset + len(starts)] |= starts
+            matched = array[middle_start:middle_end][covered]
+
+        if matched.size:
+            state["total_length"] += matched.size
+            state["counts"] += numpy.bincount(matched, minlength=256)
 
     trailing_start = last_separator + 1
 
@@ -131,6 +140,23 @@ def _collect_resource_ranges(pe, file_size):
     return ranges
 
 
+_STREAM_CHUNK_BYTES = 128 * 1024
+_MAX_RANGE_SNAPSHOTS = 128  # 256 KiB of int64 counters per scan.
+
+
+def _read_range_entropy(source, start, end):
+    counts = numpy.zeros(256, dtype=numpy.int64)
+    source.seek(start)
+    remaining = end - start
+    while remaining:
+        chunk = source.read(min(_STREAM_CHUNK_BYTES, remaining))
+        if not chunk:
+            break
+        counts += numpy.bincount(numpy.frombuffer(chunk, dtype=numpy.uint8), minlength=256)
+        remaining -= len(chunk)
+    return _entropy_from_counts(counts, end - start)
+
+
 def _extract_stream_features(file_path, file_size, ranges, extractor):
     normalized = []
 
@@ -140,7 +166,17 @@ def _extract_stream_features(file_path, file_size, ranges, extractor):
         normalized.append((start, end))
 
     byte_counts = numpy.zeros(256, dtype=numpy.int64)
-    range_counts = [numpy.zeros(256, dtype=numpy.int64) for _ in normalized]
+    # Identical resources share both the prefix and the final entropy.
+    entropies = dict.fromkeys(normalized, 0.0)
+    active = {}
+    deferred = []
+    boundaries = {}
+    for start, end in entropies:
+        if start < end:
+            boundaries.setdefault(start, []).append(end)
+            boundaries.setdefault(end, []).append(start)
+    offsets = iter(sorted(boundaries))
+    boundary = next(offsets, None)
     entropy_histogram = numpy.zeros(256, dtype=numpy.float64)
     string_state = {
         "count": 0,
@@ -154,7 +190,8 @@ def _extract_stream_features(file_path, file_size, ranges, extractor):
 
     with open(file_path, "rb") as source:
         while True:
-            chunk = source.read(4194304)
+            # Keep the overlap at a whole 1024-byte stride and bound NumPy scratch arrays.
+            chunk = source.read(_STREAM_CHUNK_BYTES)
 
             if not chunk:
                 break
@@ -167,35 +204,46 @@ def _extract_stream_features(file_path, file_size, ranges, extractor):
                 extractor._C_LOG_C_TABLE,
             )
 
+            cursor = 0
             chunk_end = position + len(chunk)
-            boundaries = {0, len(chunk)}
+            while boundary is not None and boundary <= chunk_end:
+                stop = boundary - position
+                if cursor < stop:
+                    byte_counts += numpy.bincount(array[cursor:stop], minlength=256)
+                    cursor = stop
+                # Ranges with the same start share one immutable prefix histogram.
+                for other in boundaries.pop(boundary):
+                    if other < boundary:
+                        if other in active:
+                            initial, last_end = active[other]
+                            entropies[other, boundary] = _entropy_from_counts(byte_counts - initial, boundary - other)
+                            if last_end == boundary:
+                                del active[other]
+                    elif boundary in active:
+                        initial, last_end = active[boundary]
+                        active[boundary] = (initial, max(last_end, other))
+                    elif len(active) < _MAX_RANGE_SNAPSHOTS:
+                        active[boundary] = (byte_counts.copy(), other)
+                    else:
+                        deferred.append((boundary, other))
+                boundary = next(offsets, None)
 
-            for start, end in normalized:
-                if position < start < chunk_end:
-                    boundaries.add(start - position)
-
-                if position < end < chunk_end:
-                    boundaries.add(end - position)
-
-            ordered = sorted(boundaries)
-
-            for index in range(len(ordered) - 1):
-                local_start = ordered[index]
-                local_end = ordered[index + 1]
-
-                if local_end <= local_start:
-                    continue
-
-                counts = numpy.bincount(array[local_start:local_end], minlength=256)
-                byte_counts += counts
-                absolute_start = position + local_start
-                absolute_end = position + local_end
-
-                for range_index, (start, end) in enumerate(normalized):
-                    if start <= absolute_start and absolute_end <= end:
-                        range_counts[range_index] += counts
-
+            if cursor < len(array):
+                byte_counts += numpy.bincount(array[cursor:], minlength=256)
             position = chunk_end
+
+        # Only pathological overlaps need another pass on the same open file.
+        for start, end in deferred:
+            entropies[start, end] = _read_range_entropy(source, start, end)
+
+    if position < file_size:
+        # Keep the original denominator even if the file was truncated during the scan.
+        empty = numpy.zeros_like(byte_counts)
+        for start, end in entropies:
+            if start >= position:
+                entropies[start, end] = _entropy_from_counts(empty, end - start)
+            elif end > position and start in active:
+                entropies[start, end] = _entropy_from_counts(byte_counts - active[start][0], end - start)
 
     if string_state["pending_length"] >= 5:
         string_state["count"] += 1
@@ -238,11 +286,7 @@ def _extract_stream_features(file_path, file_size, ranges, extractor):
 
     result.update(dict(zip(extractor._BYTE_ENT_KEYS, entropy_histogram)))
 
-    range_entropies = [
-        _entropy_from_counts(counts, end - start)
-        for counts, (start, end) in zip(range_counts, normalized)
-    ]
-    return result, range_entropies
+    return result, [entropies[interval] for interval in normalized]
 
 
 class PEFeatureMixin:

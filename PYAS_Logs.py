@@ -98,8 +98,7 @@ class LogMixin:
             self.logs_dirty = True
 
             if self._window and is_ui_log_entry(entry):
-                js_cmd = f"if(window.updateLogs) window.updateLogs({json.dumps(entry)});"
-                self.ui_queue.put(js_cmd)
+                self.ui_queue.put(("updateLogs", entry))
 
     def get_logs(self):
         with self.lock_logs:

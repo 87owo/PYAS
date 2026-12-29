@@ -56,7 +56,7 @@ class RealtimeMixin:
                         with self.lock_config:
                             should_suspend = self.pyas_config.get("suspend_switch", True)
 
-                        suspended = should_suspend and self._suspend_for_scan(h)
+                        suspended = should_suspend and self._suspend_for_scan(h, pid)
 
                         try:
                             observe_future(
@@ -70,10 +70,7 @@ class RealtimeMixin:
                             log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread:39")
 
                             if suspended:
-                                self.ntdll.NtResumeProcess(h)
-
-                                with self.lock_proc:
-                                    self.suspended_procs.discard(h)
+                                self._resume_after_scan(h)
 
                             self.kernel32.CloseHandle(h)
             except Exception as e:
@@ -103,15 +100,25 @@ class RealtimeMixin:
                 log_exception("RealtimeMixin._threat_incident")
         return None
 
-    def _suspend_for_scan(self, handle):
-        status = self.ntdll.NtSuspendProcess(handle)
-        if status & 0x80000000:
-            return False
+    def _suspend_for_scan(self, handle, pid):
+        games = getattr(self, "_games", None)
+        if games:
+            games.observe_start(pid, handle)
+        with self.lock_config:
+            if getattr(self, "_game_pids", ()) or not self.pyas_config.get("suspend_switch", True):
+                return False
+            with self.lock_proc:
+                status = self.ntdll.NtSuspendProcess(handle)
+                if status & 0x80000000:
+                    return False
+                self.suspended_procs.add(handle)
+                return True
 
+    def _resume_after_scan(self, handle):
         with self.lock_proc:
-            self.suspended_procs.add(handle)
-
-        return True
+            if handle in self.suspended_procs:
+                self.ntdll.NtResumeProcess(handle)
+                self.suspended_procs.discard(handle)
 
     def handle_new_process(self, pid, h=None, suspended=None, observation=None):
         if suspended is None:
@@ -125,7 +132,7 @@ class RealtimeMixin:
                 return
 
             if suspended:
-                suspended = self._suspend_for_scan(h)
+                suspended = self._suspend_for_scan(h, pid)
 
         try:
             if observation:
@@ -210,13 +217,10 @@ class RealtimeMixin:
         finally:
             if suspended:
                 try:
-                    self.ntdll.NtResumeProcess(h)
+                    self._resume_after_scan(h)
                 except Exception:
                     log_exception("PYAS_Realtime.RealtimeMixin.handle_new_process:123")
                     pass
-
-                with self.lock_proc:
-                    self.suspended_procs.discard(h)
 
             try:
                 self.kernel32.CloseHandle(h)

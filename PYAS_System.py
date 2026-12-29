@@ -537,6 +537,8 @@ class SystemMixin:
             self.write_log("WARN", "repair_system_wallpaper", detail=str(e), success=False)
 
     def execute_system_repair(self, items):
+        if getattr(self, "_game_pids", ()):
+            return False
         if not isinstance(items, (list, tuple)) or not items or len(items) > 1000:
             return False
         if any(not isinstance(item, str) or not item for item in items):
@@ -568,6 +570,8 @@ class SystemMixin:
                 return False
 
             for _, repair in actions:
+                if getattr(self, "_game_pids", ()):
+                    return False
                 repair()
 
             self.write_log(
@@ -603,18 +607,20 @@ class SystemMixin:
         return self.user32.MessageBoxW(0, message, "PYAS Security", 0x124) == 6
 
     def protect_system_thread(self):
+        checks = (
+            self.repair_system_mbr, self.repair_system_restrict, self.repair_system_file_type,
+            self.repair_system_file_icon, self.repair_system_image, self.check_process_survival,
+        )
         while True:
             with self.lock_config:
                 if not self.pyas_config.get("system_switch", False):
                     break
 
             try:
-                self.repair_system_mbr()
-                self.repair_system_restrict()
-                self.repair_system_file_type()
-                self.repair_system_file_icon()
-                self.repair_system_image()
-                self.check_process_survival()
+                for repair in checks:
+                    if getattr(self, "_game_pids", ()):
+                        break
+                    repair()
                 time.sleep(0.5)
 
             except Exception as e:

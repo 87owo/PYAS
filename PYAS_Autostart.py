@@ -736,11 +736,18 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                     ("schtasks.exe",),
                     ["/query", "/fo", "csv", "/v"],
                     capture_output=True,
-                    text=True,
+                    timeout=20,
                 )
 
+                output = ''
                 if proc is not None and proc.returncode == 0:
-                    reader = csv.reader(io.StringIO(proc.stdout))
+                    try:
+                        output = proc.stdout.decode('oem')
+                    except UnicodeDecodeError:
+                        log_exception("PYAS_Autostart.get_tasks.decode")
+
+                if output.strip():
+                    reader = csv.reader(io.StringIO(output))
                     next(reader, None)
 
                     for row in reader:
@@ -777,7 +784,7 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                     "} | ConvertTo-Json -Compress"
                 )
                 proc = self._run_powershell(
-                    command, capture_output=True, text=True, encoding="utf-8", errors="replace"
+                    command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20
                 )
 
                 if not proc or proc.returncode != 0 or not proc.stdout.strip():

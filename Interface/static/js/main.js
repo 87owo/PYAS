@@ -561,7 +561,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (scrollContainer) scrollContainer.scrollTop = scrollTop;
             widget.updateSelectAllState();
         };
-        widget.renderData(state.filterText, isInit || resetChecked);
+        widget.renderData(searchInput?.value ?? state.filterText, isInit || resetChecked);
     };
 
     const getCheckedValues = (selector) => {
@@ -831,19 +831,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let toolListRequest = 0;
     const loadToolGrid = async (selector, columns, key, defaultChecked, request, mapRows) => {
-        const api = window.pywebview?.api;
         const page = document.querySelector(selector);
-        if (!api || !page?.classList.contains('active')) return;
+        if (!page?.classList.contains('active')) return;
 
         const id = ++toolListRequest;
         const current = () => id === toolListRequest && page.classList.contains('active');
-        renderDataGrid(selector, [], columns, key, defaultChecked, false, null, 'msg_init');
+        let stage = 'init';
         try {
-            const rows = await request(api);
-            if (current()) renderDataGrid(selector, mapRows ? mapRows(rows) : rows, columns, key, defaultChecked);
+            renderDataGrid(selector, [], columns, key, defaultChecked, false, null, 'msg_init');
+            if (!window.pywebview?.api) {
+                window.addEventListener('pywebviewready', () => {
+                    if (current()) loadToolGrid(selector, columns, key, defaultChecked, request, mapRows);
+                }, {once: true});
+                return;
+            }
+            stage = 'request';
+            const rows = await request(window.pywebview.api);
+            if (!current()) return;
+            if (!Array.isArray(rows)) throw new TypeError('Invalid tool list response');
+            stage = 'render';
+            renderDataGrid(selector, mapRows ? mapRows(rows) : rows, columns, key, defaultChecked);
         } catch (error) {
-            if (current()) renderDataGrid(selector, [], columns, key, defaultChecked);
             console.error('Tool list refresh failed', selector, error);
+            window.pywebview?.api?.report_ui_error?.(selector + '.' + stage, error?.name || 'Error').catch(() => {});
+            if (current() && stage !== 'init') renderDataGrid(selector, [], columns, key, defaultChecked);
         }
     };
 
@@ -956,11 +967,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 logRefreshTimer = null;
                 logRefreshPending = false;
                 renderDataGrid('#log_export_window', [], cols.log, 'id', true, true);
-            } else if (oldActive.id === 'junk_window') {
-                appState.junkList = [];
-                renderDataGrid('#junk_window', [], cols.junk, 'path', true);
-                const input = document.querySelector('#junk_window .search-box input');
+            } else if (oldActive.id === 'startup_window' || oldActive.id === 'junk_window') {
+                const input = oldActive.querySelector('.search-box input');
                 if (input) input.value = '';
+                if (oldActive.id === 'junk_window') {
+                    appState.junkList = [];
+                    renderDataGrid('#junk_window', [], cols.junk, 'path', true);
+                }
             } else if (oldActive.id === 'repair_window') {
                 renderDataGrid('#repair_window', [], cols.repair, 'id', true);
             }

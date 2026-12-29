@@ -1,6 +1,6 @@
 #define AppId "{{a7d7bac3-93b8-4630-8308-c7a56bf7fdf4}"
 #define AppName "PYAS"
-#define AppVersion "3.7.7.0"
+#define AppVersion "3.7.8.0"
 #define AppPublisher "PYAS Security"
 #define AppURL "https://github.com/87owo/PYAS"
 #define AppExeName "PYAS.exe"
@@ -11,6 +11,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
+AppCopyright=Copyright (C) 2020-2027 87owo (PYAS Security). All rights reserved.
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}
 AppUpdatesURL={#AppURL}
@@ -128,6 +129,16 @@ german.LegacyVersionDetected=Eine ältere Version von PYAS wurde erkannt. Bitte 
 var
   DependencyRestartRequired: Boolean;
   DependenciesReady: Boolean;
+
+function FindNextWindow(Parent, Previous: HWND; ClassName: THandle; Caption: string): HWND;
+  external 'FindWindowExW@user32.dll stdcall';
+
+function ReadWindowClass(Wnd: HWND; Buffer: string; Size: Integer): Integer;
+  external 'GetClassNameW@user32.dll stdcall';
+
+function QueryProcessPath(ProcessHandle: THandle; Flags: Cardinal; Buffer: string;
+  var Size: Cardinal): Boolean;
+  external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
 
 function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: Cardinal): Cardinal;
   external 'GetWindowThreadProcessId@user32.dll stdcall';
@@ -291,63 +302,134 @@ begin
   Result := FmtMessage(CustomMessage('WebView2InstallFailed'), [Detail]);
 end;
 
+function PyasRunning: Boolean;
+begin
+  Result := CheckForMutexes('PYAS_Security_Mutex,PYAS_Security_Recovery_Mutex');
+end;
+
+function InstalledPyasPath: string;
+var
+  Directory: string;
+begin
+  if IsUninstaller then
+    Directory := ExpandConstant('{app}')
+  else if not RegQueryStringValue(HKLM64,
+    ExpandConstant('Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1'),
+    'Inno Setup: App Path', Directory) or (Directory = '') then
+    Directory := ExpandConstant('{autopf}\{#AppName}');
+  Result := AddBackslash(Directory) + '{#AppExeName}';
+end;
+
+function IsPyasMainWindow(Wnd: HWND; ProcessId: Cardinal): Boolean;
+var
+  Owner: Cardinal;
+  ClassName: string;
+  Count: Integer;
+begin
+  Result := False;
+  Owner := 0;
+  if (GetWindowThreadProcessId(Wnd, Owner) = 0) or (Owner <> ProcessId) then Exit;
+  SetLength(ClassName, 256);
+  Count := ReadWindowClass(Wnd, ClassName, Length(ClassName));
+  SetLength(ClassName, Count);
+  Result := Pos('WindowsForms10.Window.', ClassName) = 1;
+end;
+
+function FindPyasInstance(const ExpectedPath: string; var Wnd: HWND;
+  var ProcessId: Cardinal; var ProcessHandle: THandle): Boolean;
+var
+  ImagePath: string;
+  Size, Attempts: Cardinal;
+begin
+  Result := False;
+  Wnd := 0;
+  ProcessHandle := 0;
+  Attempts := 0;
+  repeat
+    Wnd := FindNextWindow(0, Wnd, 0, 'PYAS Security');
+    if Wnd = 0 then Exit;
+    Attempts := Attempts + 1;
+    ProcessId := 0;
+    if (GetWindowThreadProcessId(Wnd, ProcessId) <> 0) and (ProcessId <> 0) and
+      IsPyasMainWindow(Wnd, ProcessId) then
+    begin
+      { SYNCHRONIZE and PROCESS_QUERY_LIMITED_INFORMATION }
+      ProcessHandle := OpenProcess($00101000, False, ProcessId);
+      if ProcessHandle <> 0 then
+      begin
+        try
+          Size := 32768;
+          SetLength(ImagePath, Size);
+          if QueryProcessPath(ProcessHandle, 0, ImagePath, Size) then
+          begin
+            SetLength(ImagePath, Size);
+            if CompareText(ImagePath, ExpectedPath) = 0 then
+            begin
+              Result := True;
+              Exit;
+            end;
+          end;
+        finally
+          if not Result then
+          begin
+            CloseHandle(ProcessHandle);
+            ProcessHandle := 0;
+          end;
+        end;
+      end;
+    end;
+  until Attempts >= 256;
+end;
+
 function QuitRunningInstance: Boolean;
 var
   Wnd: HWND;
   ProcessId, Started, WaitResult: Cardinal;
   ProcessHandle: THandle;
   MessageResult: LongWord;
+  ExpectedPath: string;
 begin
   Result := True;
+  if not PyasRunning then
+  begin
+    Log('PYAS is not running; no exit request is needed');
+    Exit;
+  end;
+
+  ExpectedPath := InstalledPyasPath;
   Started := GetTickCount;
   repeat
-    Wnd := FindWindowByWindowName('PYAS Security');
-    if Wnd <> 0 then Break;
-    if not CheckForMutexes('PYAS_Security_Mutex,PYAS_Security_Recovery_Mutex') then
-    begin
-      Log('PYAS is not running; no exit request is needed');
-      Exit;
-    end;
+    if FindPyasInstance(ExpectedPath, Wnd, ProcessId, ProcessHandle) then Break;
+    if not PyasRunning then Exit;
     Sleep(100);
   until GetTickCount - Started >= 10000;
 
   Result := False;
-  if Wnd = 0 then
-  begin
-    Log('PYAS is running but its exit message window is not available');
-    Exit;
-  end;
-
-  ProcessId := 0;
-  GetWindowThreadProcessId(Wnd, ProcessId);
-  if ProcessId = 0 then
-  begin
-    Result := FindWindowByWindowName('PYAS Security') = 0;
-    Exit;
-  end;
-
-  ProcessHandle := OpenProcess($00100000, False, ProcessId);
   if ProcessHandle = 0 then
   begin
-    Result := (FindWindowByWindowName('PYAS Security') = 0) and
-      not CheckForMutexes('PYAS_Security_Mutex,PYAS_Security_Recovery_Mutex');
-    Log('Could not open the PYAS process for exit monitoring');
+    Log('PYAS mutex present but no verified PYAS main window was found');
     Exit;
   end;
 
   try
     if WaitForSingleObject(ProcessHandle, 0) = 0 then
     begin
-      Result := True;
+      Result := not PyasRunning;
       Exit;
     end;
 
-    Log('Sending an exit request to PYAS; the application owns driver shutdown');
+    if not IsPyasMainWindow(Wnd, ProcessId) then
+    begin
+      Log('PYAS window owner or class changed before the exit request');
+      Exit;
+    end;
+
+    Log(Format('Verified PYAS main window, PID %d; requesting exit', [ProcessId]));
     MessageResult := 0;
     if SendMessageTimeout(Wnd, $8501, 4, 0, $0022, 5000, MessageResult) = 0 then
       Log('PYAS exit message delivery failed or timed out')
     else if MessageResult <> 1 then
-      Log('PYAS rejected the exit request; its maintenance channel may not be ready')
+      Log(Format('PYAS exit request was not accepted (reply %d)', [MessageResult]))
     else
       Log('PYAS accepted the exit request; waiting for process termination');
 
@@ -356,8 +438,7 @@ begin
       WaitResult := WaitForSingleObject(ProcessHandle, 0);
       if WaitResult = 0 then
       begin
-        Result := (FindWindowByWindowName('PYAS Security') = 0) and
-          not CheckForMutexes('PYAS_Security_Mutex,PYAS_Security_Recovery_Mutex');
+        Result := not PyasRunning;
         if Result then Log('PYAS process exited');
         Exit;
       end;
@@ -406,10 +487,7 @@ begin
     Result := False;
     Exit;
   end;
-
-  Result := QuitRunningInstance;
-  if not Result then
-    MsgBox(CustomMessage('QuitFailed'), mbCriticalError, MB_OK);
+  Result := True;
 end;
 
 function InitializeUninstall(): Boolean;

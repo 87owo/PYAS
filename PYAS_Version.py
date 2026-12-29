@@ -1,4 +1,4 @@
-VERSION = "3.7.7"
+VERSION = "3.7.8"
 FILE_VERSION = VERSION + ".0"
 
 

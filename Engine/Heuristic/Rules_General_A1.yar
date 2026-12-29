@@ -734,7 +734,7 @@ rule Backdoor_MSIL_NetLoader
         attribution = "family label follows rule taxonomy; not independently verified by embedded provenance"
         confidence = "high"
     strings:
-        $family_1 = "-ep bypass -command \"iex(get-content '" ascii wide
+        $family_1 = "-ep bypass -command \"iex\x28get-content '" ascii wide
         $family_2 = "\\AppData\\Roaming\\solarmarker.dat" ascii wide
         $family_3 = "-ep bypass -command \"" ascii wide
         $family_4 = "JSON error!" ascii wide

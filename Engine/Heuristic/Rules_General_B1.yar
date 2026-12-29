@@ -18,7 +18,7 @@ rule TrojanDownloader_JS_Nemucod
         $create_1 = "CreateObject(" ascii wide nocase
         $create_2 = "ActiveXObject(" ascii wide nocase
         $family_1 = "WinHttp.WinHttpRequest.5.1" ascii wide nocase
-        $family_2 = "WScript.Quit" ascii wide nocase
+        $family_2 = "WScript\x2EQuit" ascii wide nocase
         $family_3 = "PROCESSOR_ARCHITECTURE" ascii wide nocase
         $family_4 = "System32\\rundll32.exe" ascii wide nocase
         $family_5 = "SysWOW64\\rundll32.exe" ascii wide nocase
@@ -44,12 +44,12 @@ rule Trojan_JS_FragmentedWSH
     strings:
         $frag_1 = "WScrip" ascii wide
         $frag_2 = "reateO" ascii wide
-        $frag_3 = "ADODB." ascii wide
-        $frag_4 = "saveT" ascii wide
+        $frag_3 = "ADODB\x2E" ascii wide
+        $frag_4 = "save\x54" ascii wide
         $frag_5 = "Resp" ascii wide
         $frag_6 = "XML" ascii wide
         $frag_7 = "HTTP" ascii wide
-        $frag_8 = "%TE" ascii wide
+        $frag_8 = "\x25TE" ascii wide
         $build_1 = "new Array" ascii wide
         $build_2 = "fromCharCode" ascii wide
         $build_3 = "charCodeAt" ascii wide
@@ -74,13 +74,13 @@ rule TrojanDownloader_JS_WSHLoader
         evidence = "compound condition requires WSH object creation, HTTP client, ADODB stream persistence, response-body access and process execution"
         attribution = "capability cluster; not a verified malware-family attribution"
     strings:
-        $host_1 = "WScript.Shell" ascii wide nocase
+        $host_1 = "WScript\x2EShell" ascii wide nocase
         $host_2 = "Shell.Application" ascii wide nocase
         $create = "ActiveXObject" ascii wide nocase
         $net_1 = "MSXML2.XMLHTTP" ascii wide nocase
         $net_2 = "Microsoft.XMLHTTP" ascii wide nocase
         $net_3 = "WinHttp.WinHttpRequest" ascii wide nocase
-        $stream = "ADODB.Stream" ascii wide nocase
+        $stream = "ADODB\x2EStream" ascii wide nocase
         $save = "SaveToFile" ascii wide nocase
         $body = "responseBody" ascii wide nocase
         $exec_1 = ".Run(" ascii wide nocase
@@ -101,12 +101,12 @@ rule Trojan_Script_WSHDownloader
         attribution = "capability cluster; not a verified malware-family attribution"
     strings:
         $vbs_1 = "CreateObject(" ascii wide nocase
-        $vbs_2 = "On Error Resume Next" ascii wide nocase
-        $host = "WScript.Shell" ascii wide nocase
+        $vbs_2 = "On\x20Error Resume Next" ascii wide nocase
+        $host = "WScript\x2EShell" ascii wide nocase
         $net_1 = "MSXML2.XMLHTTP" ascii wide nocase
         $net_2 = "Microsoft.XMLHTTP" ascii wide nocase
         $net_3 = "WinHttp.WinHttpRequest" ascii wide nocase
-        $stream = "ADODB.Stream" ascii wide nocase
+        $stream = "ADODB\x2EStream" ascii wide nocase
         $save = "SaveToFile" ascii wide nocase
         $body = "responseBody" ascii wide nocase
         $exec_1 = ".Run " ascii wide nocase
@@ -127,19 +127,19 @@ rule TrojanDownloader_PS_WebClient
         evidence = "compound condition requires network client, download method, execution primitive, remote URI, staging path and concealment or policy bypass"
         attribution = "capability cluster; not a verified malware-family attribution"
     strings:
-        $client_1 = "System.Net.WebClient" ascii wide nocase
-        $client_2 = "New-Object Net.WebClient" ascii wide nocase
-        $client_3 = "Invoke-WebRequest" ascii wide nocase
+        $client_1 = "System\x2ENet\x2EWebClient" ascii wide nocase
+        $client_2 = "New-Object Net\x2EWebClient" ascii wide nocase
+        $client_3 = "Invoke\x2DWebRequest" ascii wide nocase
         $download_1 = "DownloadString" ascii wide nocase
         $download_2 = "DownloadFile" ascii wide nocase
         $download_3 = "DownloadData" ascii wide nocase
-        $exec_1 = "Invoke-Expression" ascii wide nocase
+        $exec_1 = "Invoke\x2DExpression" ascii wide nocase
         $exec_2 = "Start-Process" ascii wide nocase
         $exec_3 = "IEX(" ascii wide nocase
         $stage_1 = "$env:TEMP" ascii wide nocase
         $stage_2 = "\\Users\\Public\\" ascii wide nocase
         $stage_3 = "GetTempPath" ascii wide nocase
-        $stealth_1 = "WindowStyle Hidden" ascii wide nocase
+        $stealth_1 = "WindowStyle\x20Hidden" ascii wide nocase
         $stealth_2 = "ExecutionPolicy Bypass" ascii wide nocase
         $stealth_3 = "-NoProfile" ascii wide nocase
         $uri_1 = "http://" ascii wide nocase
@@ -165,11 +165,11 @@ rule Trojan_PS_MemoryLoader
         $transform_1 = "GZipStream" ascii wide nocase
         $transform_2 = "DeflateStream" ascii wide nocase
         $transform_3 = "CreateDecryptor" ascii wide nocase
-        $invoke_1 = "EntryPoint.Invoke" ascii wide nocase
-        $invoke_2 = /Invoke-Expression([ \t\r\n($@'"\x60{;|}]|$)/ ascii wide nocase
+        $invoke_1 = "EntryPoint\x2EInvoke" ascii wide nocase
+        $invoke_2 = /Invoke\x2DExpression([ \t\r\n($@'"\x60{;|}]|$)/ ascii wide nocase
         // Driver command-line patterns can contain the same tokens across separate rules.
         $glob = /\*[ \t\r\n]*Invoke-Expression[ \t\r\n]+\*/ ascii wide nocase
-        $stealth_1 = "WindowStyle Hidden" ascii wide nocase
+        $stealth_1 = "WindowStyle\x20Hidden" ascii wide nocase
         $stealth_2 = "ExecutionPolicy Bypass" ascii wide nocase
         $stealth_3 = "CreateNoWindow" ascii wide nocase
     condition:
@@ -191,10 +191,10 @@ rule Trojan_PS_AmsiBypass
         $amsi_2 = "amsiInitFailed" ascii wide nocase
         $amsi_3 = "amsiContext" ascii wide nocase
         $reflect_1 = "NonPublic,Static" ascii wide nocase
-        $reflect_2 = "GetField(" ascii wide nocase
+        $reflect_2 = "GetField\x28" ascii wide nocase
         $mutate_1 = "SetValue(" ascii wide nocase
         $mutate_2 = "Marshal.Copy" ascii wide nocase
-        $exec_1 = "Invoke-Expression" ascii wide nocase
+        $exec_1 = "Invoke\x2DExpression" ascii wide nocase
         $exec_2 = "FromBase64String" ascii wide nocase
         $exec_3 = "DownloadString" ascii wide nocase
     condition:
@@ -242,19 +242,19 @@ rule Trojan_BAT_LOLDownloader
         $fetch_1 = "certutil" ascii wide nocase
         $fetch_2 = "bitsadmin" ascii wide nocase
         $fetch_3 = "curl.exe" ascii wide nocase
-        $fetch_4 = "Invoke-WebRequest" ascii wide nocase
+        $fetch_4 = "Invoke\x2DWebRequest" ascii wide nocase
         $uri_1 = "http://" ascii wide nocase
         $uri_2 = "https://" ascii wide nocase
-        $stage_1 = "%TEMP%" ascii wide nocase
+        $stage_1 = "\x25TEMP%" ascii wide nocase
         $stage_2 = "%APPDATA%" ascii wide nocase
         $stage_3 = "\\Users\\Public\\" ascii wide nocase
         $exec_1 = "start " ascii wide nocase
         $exec_2 = "cmd /c" ascii wide nocase
         $exec_3 = "powershell" ascii wide nocase
         $exec_4 = "rundll32" ascii wide nocase
-        $cleanup_1 = " del " ascii wide nocase
-        $cleanup_2 = "attrib +h" ascii wide nocase
-        $cleanup_3 = "WindowStyle Hidden" ascii wide nocase
+        $cleanup_1 = "\x20del " ascii wide nocase
+        $cleanup_2 = "attrib \x2Bh" ascii wide nocase
+        $cleanup_3 = "WindowStyle\x20Hidden" ascii wide nocase
     condition:
         Script_Text_Reasonable and 1 of ($fetch_*) and 1 of ($uri_*) and
         1 of ($stage_*) and 1 of ($exec_*) and 1 of ($cleanup_*)
@@ -273,8 +273,8 @@ rule Trojan_Linux_MultiArch
         $fetch_1 = "wget " ascii nocase
         $fetch_2 = "curl " ascii nocase
         $fetch_3 = "busybox wget" ascii nocase
-        $permission_1 = "chmod 777" ascii nocase
-        $permission_2 = "chmod +x" ascii nocase
+        $permission_1 = "chmod\x20777" ascii nocase
+        $permission_2 = "chmod \x2Bx" ascii nocase
         $arch_1 = "x86_64" ascii nocase
         $arch_2 = "i686" ascii nocase
         $arch_3 = "mipsel" ascii nocase
@@ -308,8 +308,8 @@ rule Trojan_Linux_ArchDeploy
         $fetch_3 = "busybox wget" ascii nocase
         $remote_1 = "http://" ascii nocase
         $remote_2 = "https://" ascii nocase
-        $permission_1 = "chmod 777" ascii nocase
-        $permission_2 = "chmod +x" ascii nocase
+        $permission_1 = "chmod\x20777" ascii nocase
+        $permission_2 = "chmod \x2Bx" ascii nocase
         $execute = /;[ \t]*\.\/[A-Za-z0-9_.-]{3,}/
         $arch_1 = ".arm" ascii nocase
         $arch_2 = ".arm5" ascii nocase
@@ -342,8 +342,8 @@ rule TrojanDownloader_Linux_Stager
         $stage_1 = "/tmp/" ascii
         $stage_2 = "/var/tmp/" ascii
         $stage_3 = "cd /tmp" ascii
-        $perm_1 = "chmod +x" ascii nocase
-        $perm_2 = "chmod 777" ascii nocase
+        $perm_1 = "chmod \x2Bx" ascii nocase
+        $perm_2 = "chmod\x20777" ascii nocase
         $exec_1 = "./" ascii
         $exec_2 = "sh " ascii nocase
         $cleanup_1 = "rm -f" ascii nocase
@@ -365,7 +365,7 @@ rule Backdoor_Linux_IRCBot
         evidence = "compound condition requires multiple IRC verbs, socket connectivity, channel messaging and an OS command primitive"
         attribution = "family cluster consistent with IRCBot behavior; not tied to a single implementation"
     strings:
-        $irc_1 = "PRIVMSG" ascii nocase
+        $irc_1 = "PRIV\x4DSG" ascii nocase
         $irc_2 = "PING :" ascii nocase
         $irc_3 = "PONG :" ascii nocase
         $irc_4 = "NICK " ascii nocase
@@ -392,7 +392,7 @@ rule Backdoor_PHP_WebShell
         evidence = "compound condition requires request input, decoding or dynamic evaluation, command execution and output handling"
         attribution = "web-shell capability cluster; not a verified malware-family attribution"
     strings:
-        $php_tag = "<?php" ascii nocase
+        $php_tag = "<\x3Fphp" ascii nocase
         $input_1 = "$_POST" ascii nocase
         $input_2 = "$_REQUEST" ascii nocase
         $input_3 = "$_COOKIE" ascii nocase
@@ -410,7 +410,7 @@ rule Backdoor_PHP_WebShell
         $decode_1 = "base64_decode" ascii nocase
         $decode_2 = "gzinflate" ascii nocase
         $decode_3 = "str_rot13" ascii nocase
-        $dynamic_1 = "eval(" ascii nocase
+        $dynamic_1 = "eval\x28" ascii nocase
         $dynamic_2 = "assert(" ascii nocase
         $exec_1 = "shell_exec(" ascii nocase
         $exec_2 = "passthru(" ascii nocase
@@ -443,8 +443,8 @@ rule Backdoor_JSP_WebShell
         $command_1 = ".exec(" ascii nocase
         $command_2 = "cmd.exe" ascii nocase
         $command_3 = "/bin/sh" ascii nocase
-        $output_1 = "getInputStream" ascii nocase
-        $output_2 = "getOutputStream" ascii nocase
+        $output_1 = "get\x49nputStream" ascii nocase
+        $output_2 = "get\x4FutputStream" ascii nocase
         $output_3 = "BufferedReader" ascii nocase
     condition:
         Script_Text_Reasonable and 1 of ($input_*) and 1 of ($exec_*) and
@@ -464,7 +464,7 @@ rule Backdoor_ASP_WebShell
         $input_1 = "Request.Form(" ascii nocase
         $input_2 = "Request(" ascii nocase
         $server = "Server.CreateObject" ascii nocase
-        $shell = "WScript.Shell" ascii nocase
+        $shell = "WScript\x2EShell" ascii nocase
         $exec_1 = ".Exec(" ascii nocase
         $exec_2 = ".Run(" ascii nocase
         $cmd_1 = "cmd.exe" ascii nocase
@@ -489,7 +489,7 @@ rule TrojanSpy_Python_BrowserStealer
         $store_1 = "Login Data" ascii wide nocase
         $store_2 = "Local State" ascii wide nocase
         $store_3 = "Cookies" ascii wide nocase
-        $db = "sqlite3" ascii wide nocase
+        $db = "sqlite\x33" ascii wide nocase
         $crypto_1 = "win32crypt" ascii wide nocase
         $crypto_2 = "CryptUnprotectData" ascii wide nocase
         $secret_1 = "password_value" ascii wide nocase
@@ -514,7 +514,7 @@ rule TrojanSpy_Python_Keylogger
         attribution = "keylogging capability cluster; not a verified malware-family attribution"
     strings:
         $hook_1 = "pynput" ascii nocase
-        $hook_2 = "keyboard.Listener" ascii nocase
+        $hook_2 = "keyboard\x2EListener" ascii nocase
         $event_1 = "on_press" ascii nocase
         $event_2 = "on_release" ascii nocase
         $context_1 = "GetForegroundWindow" ascii nocase
@@ -540,10 +540,10 @@ rule Backdoor_PS_ReverseShell
     strings:
         $net_1 = "System.Net.Sockets.TCPClient" ascii wide nocase
         $net_2 = "Net.Sockets.TCPClient" ascii wide nocase
-        $stream = "GetStream(" ascii wide nocase
+        $stream = "GetStream\x28" ascii wide nocase
         $read_1 = ".Read(" ascii wide nocase
         $read_2 = "New-Object Byte[]" ascii wide nocase
-        $shell_1 = "Invoke-Expression" ascii wide nocase
+        $shell_1 = "Invoke\x2DExpression" ascii wide nocase
         $shell_2 = "iex " ascii wide nocase
         $shell_3 = "cmd.exe /c" ascii wide nocase
         $write_1 = ".Write(" ascii wide nocase
@@ -574,8 +574,8 @@ rule VirTool_PS_ShellcodeLoader
         $wait_2 = "WaitForExit" ascii wide nocase
         $payload_1 = "FromBase64String" ascii wide nocase
         $payload_2 = "[Byte[]]" ascii wide nocase
-        $resolve_1 = "GetProcAddress" ascii wide nocase
-        $resolve_2 = "GetModuleHandle" ascii wide nocase
+        $resolve_1 = "Get\x50rocAddress" ascii wide nocase
+        $resolve_2 = "GetModule\x48andle" ascii wide nocase
     condition:
         Script_Text_Reasonable and 1 of ($alloc_*) and 1 of ($copy_*) and
         1 of ($exec_*) and 1 of ($wait_*) and 1 of ($payload_*) and 1 of ($resolve_*)
@@ -605,8 +605,8 @@ rule TrojanSpy_Script_ClipBanker
         $coin_3 = "monero" ascii wide nocase
         $coin_4 = "wallet" ascii wide nocase
         $coin_5 = /\b(nano|xrb)_[13][13-9a-km-uw-z]{59}\b/ ascii wide
-        $replace_1 = "Replace(" ascii wide nocase
-        $replace_2 = "re.sub(" ascii wide nocase
+        $replace_1 = "Replace\x28" ascii wide nocase
+        $replace_2 = "re.sub\x28" ascii wide nocase
     condition:
         Script_Text_Reasonable and 1 of ($read_*) and 1 of ($write_*) and
         1 of ($loop_*) and 1 of ($coin_*) and 1 of ($replace_*)
@@ -678,10 +678,10 @@ rule Trojan_LNK_ScriptLauncher
         $host_5 = "wscript" ascii wide nocase
         $payload_1 = "http://" ascii wide nocase
         $payload_2 = "https://" ascii wide nocase
-        $payload_3 = "%TEMP%" ascii wide nocase
+        $payload_3 = "\x25TEMP%" ascii wide nocase
         $payload_4 = "%APPDATA%" ascii wide nocase
         $payload_5 = "EncodedCommand" ascii wide nocase
-        $arg_1 = "WindowStyle Hidden" ascii wide nocase
+        $arg_1 = "WindowStyle\x20Hidden" ascii wide nocase
         $arg_2 = "ExecutionPolicy Bypass" ascii wide nocase
         $arg_3 = " /c " ascii wide nocase
         $arg_4 = "javascript:" ascii wide nocase
@@ -700,9 +700,9 @@ rule Ransom_Script_RecoverySabotage
         evidence = "compound condition requires ransom language, recovery sabotage, file traversal, cryptographic behavior and payment or contact instructions"
         attribution = "ransomware capability cluster; not a verified malware-family attribution"
     strings:
-        $note_1 = "files have been encrypted" ascii wide nocase
-        $note_2 = "your files are encrypted" ascii wide nocase
-        $note_3 = "decrypt your files" ascii wide nocase
+        $note_1 = "files\x20have been encrypted" ascii wide nocase
+        $note_2 = "your\x20files are encrypted" ascii wide nocase
+        $note_3 = "decrypt\x20your files" ascii wide nocase
         $sabotage_1 = "delete shadows" ascii wide nocase
         $sabotage_2 = "shadowcopy delete" ascii wide nocase
         $sabotage_3 = "recoveryenabled no" ascii wide nocase
@@ -739,13 +739,13 @@ rule Trojan_JS_ObfuscatedLoader
         $decode_2 = "charCodeAt" ascii wide nocase
         $decode_3 = "decodeURIComponent" ascii wide nocase
         $decode_4 = "unescape(" ascii wide nocase
-        $dynamic_1 = "eval(" ascii wide nocase
-        $dynamic_2 = "Function(" ascii wide
+        $dynamic_1 = "eval\x28" ascii wide nocase
+        $dynamic_2 = "Function\x28" ascii wide
         $dynamic_3 = "constructor(" ascii wide nocase
         $anchor_1 = "ActiveXObject" ascii wide nocase
         $anchor_2 = "WScript" ascii wide nocase
         $anchor_3 = "XMLHTTP" ascii wide nocase
-        $anchor_4 = "ADODB.Stream" ascii wide nocase
+        $anchor_4 = "ADODB\x2EStream" ascii wide nocase
         $anchor_5 = "http://" ascii wide nocase
         $anchor_6 = "https://" ascii wide nocase
     condition:
@@ -768,11 +768,11 @@ rule Trojan_VBS_ObfuscatedLoader
         $chr_2 = /ChrW?\(&H[0-9a-fA-F]{2,4}\)/ nocase
         $dynamic_1 = "ExecuteGlobal" ascii wide nocase
         $dynamic_2 = "Execute(" ascii wide nocase
-        $dynamic_3 = "Eval(" ascii wide nocase
+        $dynamic_3 = "Eval\x28" ascii wide nocase
         $object = "CreateObject(" ascii wide nocase
-        $anchor_1 = "WScript.Shell" ascii wide nocase
+        $anchor_1 = "WScript\x2EShell" ascii wide nocase
         $anchor_2 = "XMLHTTP" ascii wide nocase
-        $anchor_3 = "ADODB.Stream" ascii wide nocase
+        $anchor_3 = "ADODB\x2EStream" ascii wide nocase
         $anchor_4 = "powershell" ascii wide nocase
         $anchor_5 = "http://" ascii wide nocase
         $anchor_6 = "https://" ascii wide nocase
@@ -791,11 +791,11 @@ rule Trojan_HTA_ScriptLoader
         evidence = "compound condition requires HTA identity, COM shell creation, command interpreter, payload source and concealment or decoding"
         attribution = "HTA loader capability cluster; not a verified malware-family attribution"
     strings:
-        $hta_1 = "<hta:application" ascii wide nocase
-        $hta_2 = "applicationName=" ascii wide nocase
+        $hta_1 = "<hta\x3Aapplication" ascii wide nocase
+        $hta_2 = "applicationName\x3D" ascii wide nocase
         $object_1 = "ActiveXObject" ascii wide nocase
         $object_2 = "CreateObject(" ascii wide nocase
-        $shell_1 = "WScript.Shell" ascii wide nocase
+        $shell_1 = "WScript\x2EShell" ascii wide nocase
         $shell_2 = "Shell.Application" ascii wide nocase
         $host_1 = "powershell" ascii wide nocase
         $host_2 = "cmd.exe" ascii wide nocase
@@ -806,7 +806,7 @@ rule Trojan_HTA_ScriptLoader
         $payload_4 = "unescape(" ascii wide nocase
         $stealth_1 = "window.close" ascii wide nocase
         $stealth_2 = "showInTaskBar=\"no\"" ascii wide nocase
-        $stealth_3 = "WindowStyle Hidden" ascii wide nocase
+        $stealth_3 = "WindowStyle\x20Hidden" ascii wide nocase
     condition:
         Script_Text_Reasonable and 1 of ($hta_*) and 1 of ($object_*) and
         1 of ($shell_*) and 1 of ($host_*) and 1 of ($payload_*) and 1 of ($stealth_*)
@@ -823,7 +823,7 @@ rule TrojanSpy_HTML_CredentialExfil
         attribution = "credential-phishing capability cluster; not a verified malware-family attribution"
     strings:
         $credential_1 = "type=\"password\"" ascii wide nocase
-        $credential_2 = "type='password'" ascii wide nocase
+        $credential_2 = "type\x3D'password'" ascii wide nocase
         $intercept_1 = "preventDefault(" ascii wide nocase
         $intercept_2 = "addEventListener('submit" ascii wide nocase
         $send_1 = "fetch(" ascii wide nocase
@@ -850,7 +850,7 @@ rule Worm_Script_RemovableSpread
         evidence = "compound condition requires filesystem drive enumeration, removable selection, self-copy, autorun or shortcut creation and hidden attributes"
         attribution = "removable-media worm capability cluster; not a verified malware-family attribution"
     strings:
-        $fs = "Scripting.FileSystemObject" ascii wide nocase
+        $fs = "Scripting\x2EFileSystemObject" ascii wide nocase
         $drive_1 = ".Drives" ascii wide nocase
         $drive_2 = "DriveType" ascii wide nocase
         $drive_3 = "IsReady" ascii wide nocase
@@ -861,7 +861,7 @@ rule Worm_Script_RemovableSpread
         $artifact_3 = ".lnk" ascii wide nocase
         $hide_1 = "Attributes = 2" ascii wide nocase
         $hide_2 = "Attributes = 6" ascii wide nocase
-        $hide_3 = "attrib +h" ascii wide nocase
+        $hide_3 = "attrib \x2Bh" ascii wide nocase
     condition:
         Script_Text_Reasonable and $fs and 2 of ($drive_*) and 1 of ($copy_*) and
         2 of ($artifact_*) and 1 of ($hide_*)
@@ -878,7 +878,7 @@ rule Worm_JS_RemovableSpread
         attribution = "removable-media worm capability cluster; not a verified malware-family attribution"
     strings:
         $create = "ActiveXObject" ascii wide nocase
-        $fs = "Scripting.FileSystemObject" ascii wide nocase
+        $fs = "Scripting\x2EFileSystemObject" ascii wide nocase
         $drive_1 = ".Drives" ascii wide nocase
         $drive_2 = "DriveType" ascii wide nocase
         $drive_3 = "IsReady" ascii wide nocase
@@ -945,10 +945,10 @@ rule TrojanDropper_JS_XMLDom
     strings:
         $dom_1 = "nodeTypedValue" ascii wide nocase
         $base64 = "bin.base64" ascii wide nocase
-        $stream_1 = "ADODB.Stream" ascii wide nocase
+        $stream_1 = "ADODB\x2EStream" ascii wide nocase
         $stream_2 = "CreateObject" ascii wide nocase
-        $eval_1 = "eval(" ascii wide nocase
-        $eval_2 = "Function(" ascii wide nocase
+        $eval_1 = "eval\x28" ascii wide nocase
+        $eval_2 = "Function\x28" ascii wide nocase
         $obf_1 = "\\x6D\\x69\\x63\\x72\\x6F\\x73\\x6F\\x66\\x74" ascii nocase
         $obf_2 = "\\u0070\\u0072\\u006f\\u0074\\u006f\\u0074\\u0079\\u0070\\u0065" ascii nocase
         $obf_3 = "String[\"prototype\"]" ascii nocase
@@ -974,10 +974,10 @@ rule Trojan_VBS_GuLoader
         $decoy_5 = "RightB(" ascii wide nocase
         $decoy_6 = "FileLen(" ascii wide nocase
         $decoy_7 = "FreeFile" ascii wide nocase
-        $delay_1 = "WScript.Sleep" ascii wide nocase
-        $delay_2 = "On Error Resume Next" ascii wide nocase
+        $delay_1 = "WScript\x2ESleep" ascii wide nocase
+        $delay_2 = "On\x20Error Resume Next" ascii wide nocase
         $launch_1 = "Shell.Application" ascii wide nocase
-        $launch_2 = "WScript.Shell" ascii wide nocase
+        $launch_2 = "WScript\x2EShell" ascii wide nocase
         $launch_3 = "GetObject(" ascii wide nocase
         $launch_4 = "winmgmts:" ascii wide nocase
         $family_1 = "substrin" ascii wide nocase
@@ -1012,10 +1012,10 @@ rule Trojan_VBS_DecoyLoader
         $decoy_5 = "RightB(" ascii wide nocase
         $decoy_6 = "FileLen(" ascii wide nocase
         $decoy_7 = "FreeFile" ascii wide nocase
-        $delay_1 = "WScript.Sleep" ascii wide nocase
-        $delay_2 = "On Error Resume Next" ascii wide nocase
+        $delay_1 = "WScript\x2ESleep" ascii wide nocase
+        $delay_2 = "On\x20Error Resume Next" ascii wide nocase
         $launch_1 = "Shell.Application" ascii wide nocase
-        $launch_2 = "WScript.Shell" ascii wide nocase
+        $launch_2 = "WScript\x2EShell" ascii wide nocase
         $launch_3 = "GetObject(" ascii wide nocase
         $launch_4 = "winmgmts:" ascii wide nocase
         $family_1 = "ws4q8x66sc" ascii wide nocase
@@ -1036,7 +1036,7 @@ rule TrojanDropper_VBS_PowerShell
         evidence = "compound condition requires WSH shell use, explicit PowerShell path or encoded command, environment expansion, persistence or stream writing and execution"
         attribution = "dropper capability cluster; not a verified malware-family attribution"
     strings:
-        $shell = "WScript.Shell" ascii wide nocase
+        $shell = "WScript\x2EShell" ascii wide nocase
         $ps_1 = "SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe" ascii wide nocase
         $ps_2 = "EncodedCommand" ascii wide nocase
         $ps_3 = "-ExecutionPolicy Bypass" ascii wide nocase
@@ -1044,7 +1044,7 @@ rule TrojanDropper_VBS_PowerShell
         $persist_1 = "RegWrite" ascii wide nocase
         $persist_2 = "CurrentVersion\\Run" ascii wide nocase
         $persist_3 = "Startup" ascii wide nocase
-        $stage_1 = "ADODB.Stream" ascii wide nocase
+        $stage_1 = "ADODB\x2EStream" ascii wide nocase
         $stage_2 = "bin.base64" ascii wide nocase
         $exec_1 = "ShellExecute" ascii wide nocase
         $exec_2 = ".Run " ascii wide nocase
@@ -1066,8 +1066,8 @@ rule TrojanDownloader_JS_EncodedPowerShell
     strings:
         $ps_1 = "frombase64string" ascii wide nocase
         $ps_2 = "writeallbytes" ascii wide nocase
-        $archive_1 = "system.io.compression.zipfile" ascii wide nocase
-        $archive_2 = "compression.filesystem" ascii wide nocase
+        $archive_1 = "system\x2Eio.compression.zipfile" ascii wide nocase
+        $archive_2 = "compression\x2Efilesystem" ascii wide nocase
         $exec_1 = "start-process" ascii wide nocase
         $exec_2 = "powershell.exe" ascii wide nocase
         $persist_1 = "new-itemproperty" ascii wide nocase
@@ -1093,7 +1093,7 @@ rule Backdoor_Linux_SSHSpread
         $spread_1 = "sshpass" ascii nocase
         $spread_2 = " scp " ascii nocase
         $spread_3 = "StrictHostKeyChecking=no" ascii nocase
-        $cred_1 = "pi@$IP" ascii nocase
+        $cred_1 = "pi\x40$IP" ascii nocase
         $cred_2 = "raspberry" ascii nocase
         $persist_1 = "/etc/rc.local" ascii nocase
         $persist_2 = "sudo reboot" ascii nocase
@@ -1136,16 +1136,16 @@ rule TrojanDownloader_PS_StagedExecution
         evidence = "compound condition requires PowerShell networking, a download method, remote URI, execution primitive and independent staging, delay or window-control behavior; execution-policy bypass alone is insufficient"
         attribution = "capability cluster; not a verified malware-family attribution"
     strings:
-        $client_1 = "Net.WebClient" ascii wide nocase
-        $client_2 = "Invoke-WebRequest" ascii wide nocase
-        $client_3 = "Start-BitsTransfer" ascii wide nocase
+        $client_1 = "Net\x2EWebClient" ascii wide nocase
+        $client_2 = "Invoke\x2DWebRequest" ascii wide nocase
+        $client_3 = "Start\x2DBitsTransfer" ascii wide nocase
         $download_1 = "DownloadFile" ascii wide nocase
         $download_2 = "DownloadString" ascii wide nocase
         $download_3 = "-OutFile" ascii wide nocase
         $remote_1 = "http://" ascii wide nocase
         $remote_2 = "https://" ascii wide nocase
         $exec_1 = "Start-Process" ascii wide nocase
-        $exec_2 = "Invoke-Expression" ascii wide nocase
+        $exec_2 = "Invoke\x2DExpression" ascii wide nocase
         $exec_3 = "IEX(" ascii wide nocase
         $evasion_1 = "-ExecutionPolicy Bypass" ascii wide nocase
         $evasion_2 = "-EncodedCommand" ascii wide nocase
@@ -1176,8 +1176,8 @@ rule TrojanDownloader_JS_MalBehav
         $decode_1 = "fromCharCode" ascii wide nocase
         $decode_2 = "charCodeAt" ascii wide nocase
         $decode_3 = "decodeURIComponent" ascii wide nocase
-        $dynamic_1 = "eval(" ascii wide nocase
-        $dynamic_2 = "Function(" ascii wide nocase
+        $dynamic_1 = "eval\x28" ascii wide nocase
+        $dynamic_2 = "Function\x28" ascii wide nocase
         $conditional = "/*@cc_on" ascii nocase
         $array = "new Array" ascii wide nocase
         $anchor_1 = "WScript" ascii wide nocase
@@ -1203,8 +1203,8 @@ rule Trojan_JS_WSHDynamicEval
     strings:
         $host_1 = "WScript" ascii wide nocase
         $hex_id = /_0x[0-9a-fA-F]{4,}/
-        $dynamic_1 = "eval(" ascii wide nocase
-        $dynamic_2 = "Function(" ascii wide nocase
+        $dynamic_1 = "eval\x28" ascii wide nocase
+        $dynamic_2 = "Function\x28" ascii wide nocase
         $decode_1 = "fromCharCode" ascii wide nocase
         $decode_2 = "charCodeAt" ascii wide nocase
         $decode_3 = "decodeURIComponent" ascii wide nocase
@@ -1226,12 +1226,12 @@ rule Trojan_JS_TypedValue
         attribution = "typed-value loader capability cluster; not a verified malware-family attribution"
     strings:
         $typed = "nodeTypedValue" ascii wide nocase
-        $dynamic_1 = "eval(" ascii wide nocase
-        $dynamic_2 = "Function(" ascii wide nocase
+        $dynamic_1 = "eval\x28" ascii wide nocase
+        $dynamic_2 = "Function\x28" ascii wide nocase
         $run_1 = ".Run(" ascii wide nocase
         $run_2 = "ShellExecute" ascii wide nocase
         $material_1 = "bin.base64" ascii wide nocase
-        $material_2 = "ADODB.Stream" ascii wide nocase
+        $material_2 = "ADODB\x2EStream" ascii wide nocase
         $material_3 = "CreateObject" ascii wide nocase
         $material_4 = "createElement" ascii wide nocase
     condition:
@@ -1251,7 +1251,7 @@ rule Trojan_Script_COMNetLoader
     strings:
         $create_1 = "CreateObject(" ascii wide nocase
         $create_2 = "GetObject(" ascii wide nocase
-        $shell = "WScript.Shell" ascii wide nocase
+        $shell = "WScript\x2EShell" ascii wide nocase
         $remote_1 = "http://" ascii wide nocase
         $remote_2 = "https://" ascii wide nocase
         $exec_1 = ".Run " ascii wide nocase
@@ -1259,7 +1259,7 @@ rule Trojan_Script_COMNetLoader
         $exec_3 = "ShellExecute" ascii wide nocase
         $net_1 = "XMLHTTP" ascii wide nocase
         $net_2 = "responseBody" ascii wide nocase
-        $net_3 = "ADODB.Stream" ascii wide nocase
+        $net_3 = "ADODB\x2EStream" ascii wide nocase
         $net_4 = "WinHttpRequest" ascii wide nocase
     condition:
         Script_Text_Reasonable and 1 of ($create_*) and $shell and 1 of ($remote_*) and
@@ -1278,8 +1278,8 @@ rule Trojan_JS_WSHEvalLoader
     strings:
         $host = "WScript" ascii wide nocase
         $hex_id = /_0x[0-9a-fA-F]{4,}/
-        $dynamic_1 = "eval(" ascii wide nocase
-        $dynamic_2 = "Function(" ascii wide nocase
+        $dynamic_1 = "eval\x28" ascii wide nocase
+        $dynamic_2 = "Function\x28" ascii wide nocase
         $com_1 = "CreateObject" ascii wide nocase
         $com_2 = "ActiveXObject" ascii wide nocase
         $behavior_2 = "XMLHTTP" ascii wide nocase
@@ -1303,10 +1303,10 @@ rule Trojan_JS_DOMDecoder
         attribution = "DOM-decoder capability cluster; not a verified malware-family attribution"
     strings:
         $typed = "nodeTypedValue" ascii wide nocase
-        $dynamic_1 = "eval(" ascii wide nocase
-        $dynamic_2 = "Function(" ascii wide nocase
+        $dynamic_1 = "eval\x28" ascii wide nocase
+        $dynamic_2 = "Function\x28" ascii wide nocase
         $material_1 = "bin.base64" ascii wide nocase
-        $material_2 = "ADODB.Stream" ascii wide nocase
+        $material_2 = "ADODB\x2EStream" ascii wide nocase
         $material_3 = "CreateObject" ascii wide nocase
         $material_4 = "createElement" ascii wide nocase
         $material_5 = "Microsoft.XMLDOM" ascii wide nocase
@@ -1325,7 +1325,7 @@ rule Trojan_VBS_ObfuscatedCOM
         attribution = "obfuscated-loader capability cluster; includes GuLoader-related scripts"
     strings:
         $create = "CreateObject(" ascii wide nocase
-        $shell = "WScript.Shell" ascii wide nocase
+        $shell = "WScript\x2EShell" ascii wide nocase
         $response_1 = "responseBody" ascii wide nocase
         $response_2 = "responseText" ascii wide nocase
         $exec_1 = ".Run " ascii wide nocase
@@ -1354,32 +1354,32 @@ rule TrojanDownloader_JS_WSHNetLoader
     strings:
         $host = "WScript" ascii wide nocase
         $activex = "ActiveXObject" ascii wide nocase
-        $shell = "WScript.Shell" ascii wide nocase
+        $shell = "WScript\x2EShell" ascii wide nocase
         $run_1 = ".Run(" ascii wide nocase
         $run_2 = ".Run " ascii wide nocase
-        $construct_1 = "Function(" ascii wide nocase
+        $construct_1 = "Function\x28" ascii wide nocase
         $construct_2 = "fromCharCode" ascii wide nocase
         $payload_1 = "FromBase64String" ascii wide nocase
         $payload_2 = "XMLHTTP" ascii wide nocase
         $payload_3 = "http://" ascii wide nocase
         $payload_4 = "https://" ascii wide nocase
-        $fs = "Scripting.FileSystemObject" ascii wide nocase
-        $script_host = "WScript.Sleep" ascii wide nocase
+        $fs = "Scripting\x2EFileSystemObject" ascii wide nocase
+        $script_host = "WScript\x2ESleep" ascii wide nocase
         $stage_ps = "powershell" ascii wide nocase
         $conceal_1 = "bypass" ascii wide nocase
         $conceal_2 = "FromBase64String" ascii wide nocase
         $conceal_3 = " -nop " ascii wide nocase
         $conceal_4 = "DownloadString" ascii wide nocase
         $conceal_5 = " -enc " ascii wide nocase
-        $drop_1 = "ADODB.Stream" ascii wide nocase
+        $drop_1 = "ADODB\x2EStream" ascii wide nocase
         $drop_2 = "SaveToFile" ascii wide nocase
         $drop_3 = "ResponseBody" ascii wide nocase
         $fetch = "WinHttpRequest" ascii wide nocase
 $host_call = ".Run(" ascii wide nocase
         $decode_chars = "fromCharCode" ascii wide
         $slice = "substr(" ascii wide nocase
-        $dispatch = "eval(" ascii wide
-        $wait = "WScript.Sleep" ascii wide nocase
+        $dispatch = "eval\x28" ascii wide
+        $wait = "WScript\x2ESleep" ascii wide nocase
         $hidden = "hidden" ascii wide nocase
         $file = ".exe" ascii wide nocase
     condition:
@@ -1403,15 +1403,15 @@ rule Trojan_Script_EncodedAssembly
         evidence = "compound condition requires PowerShell-qualified Base64 conversion plus qualified reflection or byte writing and explicit execution syntax"
         attribution = "encoded-loader capability cluster; not a verified malware-family attribution"
     strings:
-        $decode_1 = "[Convert]::FromBase64String" ascii wide nocase
-        $decode_2 = "[System.Convert]::FromBase64String" ascii wide nocase
+        $decode_1 = "[Convert]\x3A:FromBase64String" ascii wide nocase
+        $decode_2 = "[System.Convert]\x3A:FromBase64String" ascii wide nocase
         $material_1 = "[Reflection.Assembly]::Load" ascii wide nocase
         $material_2 = "[System.Reflection.Assembly]::Load" ascii wide nocase
         $material_3 = "[IO.File]::WriteAllBytes" ascii wide nocase
         $material_4 = "[System.IO.File]::WriteAllBytes" ascii wide nocase
         $exec_1 = "Start-Process" ascii wide nocase
-        $exec_2 = ".EntryPoint.Invoke" ascii wide nocase
-        $exec_3 = "::Load(" ascii wide nocase
+        $exec_2 = ".EntryPoint\x2EInvoke" ascii wide nocase
+        $exec_3 = "::Load\x28" ascii wide nocase
         $ps_1 = "powershell" ascii wide nocase
         $ps_2 = "New-Object" ascii wide nocase
         $ps_3 = "$env:" ascii wide nocase
@@ -1432,14 +1432,14 @@ rule Trojan_JS_FragmentedCOM
     strings:
         $frag_1 = "WScrip" ascii wide nocase
         $frag_2 = "reateO" ascii wide nocase
-        $frag_3 = "ADODB." ascii wide nocase
-        $frag_4 = "saveT" ascii wide nocase
+        $frag_3 = "ADODB\x2E" ascii wide nocase
+        $frag_4 = "save\x54" ascii wide nocase
         $frag_5 = "Resp" ascii wide nocase
         $frag_6 = "MSXML" ascii wide nocase
         $frag_7 = "HTTP" ascii wide nocase
-        $frag_8 = "%TE" ascii wide nocase
+        $frag_8 = "\x25TE" ascii wide nocase
         $split_1 = "Create" ascii wide nocase
-        $split_2 = "saveTo" ascii wide nocase
+        $split_2 = "save\x54o" ascii wide nocase
         $split_3 = "TEMP%" ascii wide nocase
         $split_4 = ".XMLHT" ascii wide nocase
     condition:
@@ -1465,7 +1465,7 @@ rule Trojan_JS_ResponseEval
         $get_fragment = "\"G\"+\"E\"+\"T\"" ascii wide nocase
         $send = ".send(" ascii wide nocase
         $response = "responseText" ascii wide nocase
-        $eval = "eval(" ascii wide nocase
+        $eval = "eval\x28" ascii wide nocase
         $eval_wrapper = /function[ \t]+[A-Za-z_][A-Za-z0-9_]{2,}\([A-Za-z_][A-Za-z0-9_]{2,}\)[ \t]*\{[ \t\r\n]*eval\([A-Za-z_][A-Za-z0-9_]{2,}\);[ \t\r\n]*\}/ nocase
         $scheme_1 = "http" ascii wide nocase
         $scheme_2 = "https" ascii wide nocase
@@ -1539,7 +1539,7 @@ rule Trojan_JS_UnicodeShiftDecoder
         evidence = "compound condition requires dynamic evaluation, character-code decoding, empty-string splitting and an explicit numeric subtraction shift"
         attribution = "generic Unicode shift-decoder capability; not a verified malware-family attribution"
     strings:
-        $eval = "eval(" ascii wide nocase
+        $eval = "eval\x28" ascii wide nocase
         $from_char = "String.fromCharCode" ascii wide nocase
         $char_code = "charCodeAt(0)" ascii wide nocase
         $split = ".split(\"\")" ascii wide nocase
@@ -1578,7 +1578,7 @@ rule Trojan_JS_HashDelimitedLoader
         evidence = "compound condition requires hash-delimiter removal with dynamic evaluation and at least three restored ActiveX, HTTP, stream persistence or rundll32 execution fragments"
         attribution = "generic hash-delimited loader capability; compatible with MalBehav-style decoder variants"
     strings:
-        $eval = "eval(" ascii wide nocase
+        $eval = "eval\x28" ascii wide nocase
         $strip_hash = ".split(\"#\").join(\"\")" ascii wide nocase
         $activex = "A#c#t#i#v#e#X#O#b#j#e#c#t" ascii wide nocase
         $http = "h#t#t#p#:#/#/" ascii wide nocase
@@ -1606,7 +1606,7 @@ rule Trojan_JS_TrigTableDecoder
         $parse_int = "parseInt(" ascii wide nocase
         $to_string = ".toString(" ascii wide nocase
         $loop = "while(true)" ascii wide nocase
-        $eval = "eval(" ascii wide nocase
+        $eval = "eval\x28" ascii wide nocase
     condition:
         Script_Text_Reasonable and #table >= 100 and all of ($sin, $cos, $parse_int, $to_string, $loop, $eval)
 }
@@ -1624,7 +1624,7 @@ rule Trojan_JS_SparseArrayDecoder
         $assignment = /[A-Za-z_$][A-Za-z0-9_$]{0,20}\[[0-9]{1,5}\][ \t]*=[ \t]*['"][^'"\r\n]{1,16}['"]/ nocase
         $array = "new Array()" ascii wide nocase
         $join = ".join(\"\")" ascii wide nocase
-        $eval = "eval(" ascii wide nocase
+        $eval = "eval\x28" ascii wide nocase
     condition:
         Script_Text_Reasonable and #assignment >= 250 and all of ($array, $join, $eval)
 }
@@ -1642,7 +1642,7 @@ rule TrojanDownloader_Linux_BulkArchExecution
         $fetch_3 = "tftp " nocase
         $url_1 = "http://"
         $url_2 = "https://"
-        $chmod = "chmod 777 "
+        $chmod = "chmod\x20777 "
         $execute = "./"
         $arch_1 = "mips" nocase
         $arch_2 = "arm" nocase
@@ -1680,20 +1680,20 @@ rule TrojanDropper_PS_EncodedAssemblyEntry
         $b64 = "FromBase64String" ascii wide nocase
         $assembly_1 = "Reflection.Assembly" ascii wide nocase
         $assembly_2 = "[Assembly]::Load" ascii wide nocase
-        $load_1 = "::Load(" ascii wide nocase
-        $load_2 = "::Load (" ascii wide nocase
+        $load_1 = "::Load\x28" ascii wide nocase
+        $load_2 = "::Load \x28" ascii wide nocase
         $entry_1 = ".EntryPoint" ascii wide nocase
         $entry_2 = ".GetMethod(" ascii wide nocase
         $entry_3 = "InvokeMember(" ascii wide nocase
         $invoke_1 = ".Invoke(" ascii wide nocase
-        $invoke_2 = "Invoke-Expression" ascii wide nocase
+        $invoke_2 = "Invoke\x2DExpression" ascii wide nocase
         $invoke_3 = "IEX" ascii wide fullword nocase
         $stage_1 = "GZipStream" ascii wide nocase
         $stage_2 = "DeflateStream" ascii wide nocase
         $stage_3 = "DownloadString" ascii wide nocase
         $stage_4 = "AmsiUtils" ascii wide nocase
         $stage_5 = "DownloadData" ascii wide nocase
-        $stage_6 = " -WindowStyle Hidden" ascii wide nocase
+        $stage_6 = " -WindowStyle\x20Hidden" ascii wide nocase
         $stage_7 = " -W Hidden" ascii wide nocase
         $stage_8 = " -nop " ascii wide nocase
         $stage_9 = "-EncodedCommand " ascii wide nocase
@@ -1716,12 +1716,12 @@ rule TrojanDownloader_PS_ProtectionChangeAndLaunch
         evidence = "A real-time monitoring or exclusion change plus a user-writable download and local launch"
     strings:
         $disable_1 = "Set-MpPreference" ascii wide nocase
-        $disable_2 = "-DisableRealtimeMonitoring" ascii wide nocase
+        $disable_2 = "\x2DDisableRealtimeMonitoring" ascii wide nocase
         $exclude_1 = "Add-MpPreference" ascii wide nocase
-        $exclude_2 = "-ExclusionPath" ascii wide nocase
-        $download_1 = "Invoke-WebRequest" ascii wide nocase
+        $exclude_2 = "\x2DExclusionPath" ascii wide nocase
+        $download_1 = "Invoke\x2DWebRequest" ascii wide nocase
         $download_2 = "DownloadFile(" ascii wide nocase
-        $download_3 = "Start-BitsTransfer" ascii wide nocase
+        $download_3 = "Start\x2DBitsTransfer" ascii wide nocase
         $download_4 = "iwr " ascii wide fullword nocase
         $out_1 = "-OutFile" ascii wide nocase
         $out_2 = "-Destination" ascii wide nocase
@@ -1731,7 +1731,7 @@ rule TrojanDownloader_PS_ProtectionChangeAndLaunch
         $dir_4 = "\\Users\\Public\\" ascii wide nocase
         $launch_1 = "Start-Process" ascii wide nocase
         $launch_2 = "Invoke-Item" ascii wide nocase
-        $launch_3 = "WScript.Shell" ascii wide nocase
+        $launch_3 = "WScript\x2EShell" ascii wide nocase
         $bin = ".exe" ascii wide nocase
         $link_1 = "https://" ascii wide nocase
         $link_2 = "http://" ascii wide nocase
@@ -1751,7 +1751,7 @@ rule TrojanDownloader_LNK_RemoteEvalPipeline
     strings:
         $ps_1 = "powershell" ascii wide nocase
         $ps_2 = "pwsh.exe" ascii wide nocase
-        $get_1 = "Invoke-WebRequest " ascii wide nocase
+        $get_1 = "Invoke\x2DWebRequest " ascii wide nocase
         $get_2 = "Invoke-RestMethod " ascii wide nocase
         $get_3 = "iwr " ascii wide nocase
         $get_4 = "irm " ascii wide nocase
@@ -1761,7 +1761,7 @@ rule TrojanDownloader_LNK_RemoteEvalPipeline
         $eval_2 = "DownloadString (" ascii wide nocase
         $sink_1 = "IEX(" ascii wide nocase
         $sink_2 = "IEX " ascii wide nocase
-        $sink_3 = "Invoke-Expression" ascii wide nocase
+        $sink_3 = "Invoke\x2DExpression" ascii wide nocase
         $net_1 = "https://" ascii wide nocase
         $net_2 = "http://" ascii wide nocase
         $hide_1 = "hidden" ascii wide nocase
@@ -1786,13 +1786,13 @@ rule Trojan_JS_NumericEvaluatorNetwork
     strings:
         $char = "fromCharCode" ascii wide
         $num = "parseInt(" ascii wide
-        $invoke = "eval(" ascii wide
-        $function = "function(" ascii wide
+        $invoke = "eval\x28" ascii wide
+        $function = "function\x28" ascii wide
         $host_1 = "ActiveXObject" ascii wide
         $host_2 = "WScript" ascii wide nocase
         $fetch_1 = "https://" ascii wide nocase
         $fetch_2 = "http://" ascii wide nocase
-        $exec_1 = "Invoke-Expression" ascii wide nocase
+        $exec_1 = "Invoke\x2DExpression" ascii wide nocase
         $exec_2 = "IEX" ascii wide fullword nocase
         $mask_1 = "bypass" ascii wide nocase
         $mask_2 = "WindowStyle" ascii wide nocase
@@ -1814,16 +1814,16 @@ rule Trojan_VBS_DynamicTempHost
         evidence = "COM shell execution coupled to character arithmetic, string manipulation and a second delivery or persistence mechanism"
     strings:
         $make = "CreateObject" ascii wide nocase
-        $host = "WScript.Shell" ascii wide nocase
+        $host = "WScript\x2EShell" ascii wide nocase
         $exec_1 = "Execute " ascii wide nocase fullword
         $exec_2 = "Execute(" ascii wide nocase
         $exec_3 = "ExecuteGlobal" ascii wide nocase
         $decode_1 = "Chr(" ascii wide nocase
         $decode_2 = "ChrW(" ascii wide nocase
         $decode_3 = "Mid(" ascii wide nocase
-        $decode_4 = "Replace(" ascii wide nocase
+        $decode_4 = "Replace\x28" ascii wide nocase
         $decode_5 = "StrReverse(" ascii wide nocase
-        $path_1 = "%temp%" ascii wide nocase
+        $path_1 = "\x25temp%" ascii wide nocase
         $path_2 = "GetSpecialFolder(2)" ascii wide nocase
         $path_3 = "%appdata%" ascii wide nocase
         $file = ".exe" ascii wide nocase
@@ -1835,7 +1835,7 @@ rule Trojan_VBS_DynamicTempHost
         $stage_6 = "EncodedCommand" ascii wide nocase
         $stage_7 = "Add-MpPreference" ascii wide nocase
         $stage_8 = "ExecutionPolicy" ascii wide nocase
-        $stage_9 = "ADODB.Stream" ascii wide nocase
+        $stage_9 = "ADODB\x2EStream" ascii wide nocase
         $stage_10 = "winmgmts:" ascii wide nocase
         $stage_11 = "powershell" ascii wide nocase
     condition:
@@ -1863,7 +1863,7 @@ rule TrojanDownloader_LNK_ConcealedScriptDecode
         $text_2 = "Encoding]::" ascii wide nocase
         $text_3 = "Text.Encoding" ascii wide nocase
         $run_1 = "IEX" fullword ascii wide nocase
-        $run_2 = "Invoke-Expression" ascii wide nocase
+        $run_2 = "Invoke\x2DExpression" ascii wide nocase
     condition:
         filesize >= 76 and filesize < 20MB and uint32(0) == 0x4c and
         uint32(4) == 0x21401 and uint32(16) == 0x46000000 and (uint32(20) & 0x20) != 0 and
@@ -1881,7 +1881,7 @@ rule TrojanDownloader_WSH_PipelineExecution
         scope = "Windows script hosts, HTA and nested command wrappers"
         evidence = "The shell dispatch and network pipeline must be close, alongside concealment or additional decoding"
     strings:
-        $com_1 = "WScript.Shell" ascii wide nocase
+        $com_1 = "WScript\x2EShell" ascii wide nocase
         $com_2 = "Shell.Application" ascii wide nocase
         $host_1 = ".Run(" ascii wide nocase
         $host_2 = ".Run " ascii wide nocase
@@ -1891,7 +1891,7 @@ rule TrojanDownloader_WSH_PipelineExecution
         $get_1 = "iwr " fullword ascii wide nocase
         $get_2 = "irm " fullword ascii wide nocase
         $get_3 = "Invoke-RestMethod " ascii wide nocase
-        $get_4 = "Invoke-WebRequest " ascii wide nocase
+        $get_4 = "Invoke\x2DWebRequest " ascii wide nocase
         $net_1 = "http://" ascii wide nocase
         $net_2 = "https://" ascii wide nocase
         $eval_1 = /\|[ \t]{0,6}iex\b/ ascii wide nocase

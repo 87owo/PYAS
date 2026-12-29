@@ -11,7 +11,7 @@ def create_version_file(output_file="versionfile.txt"):
         company_name="PYAS Security",
         file_description="PYAS Security Antivirus",
         internal_name="PYAS",
-        legal_copyright="PYAS Security",
+        legal_copyright="Copyright (C) 2020-2027 87owo (PYAS Security). All rights reserved.",
         original_filename="PYAS.exe",
         product_name="PYAS",
     )

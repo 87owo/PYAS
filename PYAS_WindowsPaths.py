@@ -1,7 +1,8 @@
+import atexit
 from contextlib import contextmanager
 import ctypes
 from ctypes import wintypes as wt
-from functools import lru_cache
+from functools import lru_cache, partial
 import json
 import msvcrt
 import os
@@ -88,6 +89,11 @@ class _FileInformation(ctypes.Structure):
     ]
 
 
+# Retain one non-delete-sharing handle per validated system directory while
+# callers use the returned paths, including after open_checked returns.
+_program_data_pins = {}
+
+
 class _WindowsFileSecurity:
     def __init__(self):
         self.kernel = k = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -127,7 +133,7 @@ class _WindowsFileSecurity:
         finally:
             self.kernel.LocalFree(result)
 
-    def check_acl(self, handle, forbidden, managed=False, directory=False):
+    def check_acl(self, handle, forbidden, managed=False, directory=False, *, pinned_parent=False):
         trusted = {
             "S-1-5-18", "S-1-5-32-544",
             "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",
@@ -145,6 +151,7 @@ class _WindowsFileSecurity:
             owner_rights = False
             inherit_owner_rights = False
             denied = {}
+            needs_pin = False
             count = ctypes.c_ushort.from_address(acl.value + 4).value
             for index in range(count):
                 ace = wt.LPVOID()
@@ -176,12 +183,20 @@ class _WindowsFileSecurity:
                 unsafe = mask & forbidden
                 if not applies_to_children and not inherit_only:
                     unsafe &= ~denied.get(trustee, 0)
+                # Inherited Authenticated Users Modify includes DELETE on ProgramData
+                # itself. A pinned parent cannot be renamed while PYAS uses it.
+                if (pinned_parent and directory and not managed and forbidden == _DIRECTORY_REPLACE
+                        and trustee == "S-1-5-11" and flags == 0x10 and mask == 0x1301BF
+                        and unsafe == 0x10000):
+                    needs_pin = True
+                    continue
                 if unsafe:
                     raise _UnsafeGrant(trustee, unsafe, index)
             if not owner_is_trusted and not (managed and not directory and owner_rights):
                 raise PermissionError("Untrusted Windows file owner")
             if managed and directory and not inherit_owner_rights:
                 raise PermissionError("Missing inheritable Windows owner restrictions")
+            return needs_pin
 
         finally:
             self.kernel.LocalFree(descriptor)
@@ -194,7 +209,24 @@ class _WindowsFileSecurity:
         if delete:
             access = 0x00010080
 
-        handle = k.CreateFileW(str(path), access, 7, None, 3, 0x02200000, None)
+        program_data = (
+            directory and not managed and forbidden == _DIRECTORY_REPLACE
+            and path.name.casefold() == "programdata"
+            and path == Path(windows_directory()).parent / "ProgramData"
+            and path == Path(known_folder("program_data"))
+        )
+        # Try a non-delete-sharing handle for the inherited Modify case. If a
+        # sharing conflict prevents pinning, require the full strict parent ACL.
+        pin_parent = program_data
+        if pin_parent:
+            handle = k.CreateFileW(str(path), access | 0x01, 3, None, 3, 0x02200000, None)
+            if handle == ctypes.c_void_p(-1).value:
+                error = ctypes.get_last_error()
+                if error != 32:
+                    raise ctypes.WinError(error)
+                pin_parent = False
+        if not pin_parent:
+            handle = k.CreateFileW(str(path), access, 7, None, 3, 0x02200000, None)
         if handle == ctypes.c_void_p(-1).value:
             raise ctypes.WinError(ctypes.get_last_error())
         try:
@@ -216,6 +248,12 @@ class _WindowsFileSecurity:
                 raise PermissionError("Unexpected Windows file type")
             if not directory and not delete and info.links != 1:
                 raise PermissionError("Multiple links are not allowed for PYAS state")
+            if pin_parent:
+                if self.check_acl(handle, forbidden, directory=True, pinned_parent=True):
+                    if _program_data_pins.setdefault(path, handle) == handle:
+                        atexit.register(k.CloseHandle, handle)
+                        handle = None
+                return
             if forbidden is not None:
                 try:
                     self.check_acl(handle, forbidden, managed=managed, directory=directory)
@@ -245,12 +283,12 @@ class _WindowsFileSecurity:
             if handle is not None:
                 k.CloseHandle(handle)
 
-    def replace_config(self, temporary, target):
+    def replace_config(self, temporary, target, *, reset=False):
         # Never import the old configuration. Retry only transient sharing violations.
         delays = iter((0.05, 0.15, 0.30))
         while True:
             try:
-                self._replace_config_once(temporary, target)
+                self._replace_config_once(temporary, target, reset=reset)
                 return
             except PermissionError as error:
                 delay = next(delays, None)
@@ -258,11 +296,14 @@ class _WindowsFileSecurity:
                     raise
                 time.sleep(delay)
 
-    def _replace_config_once(self, temporary, target):
+    def check_state_file(self, target, *, reset=False):
         try:
-            self.open_checked(target, None)
+            self.open_checked(target, None if reset else _FILE_MODIFY, managed=not reset)
         except FileNotFoundError:
             pass
+
+    def _replace_config_once(self, temporary, target, *, reset):
+        self.check_state_file(target, reset=reset)
 
         try:
             os.replace(temporary, target)
@@ -391,17 +432,20 @@ def machine_state_path(name, *, directory=False, fallback=False):
     if directory:
         protected_data_directory(target)
     else:
-        try:
-            permissions.open_checked(target, _FILE_MODIFY, managed=True)
-        except FileNotFoundError:
-            pass
+        permissions.check_state_file(target)
     return str(target)
 
 
-def reset_machine_config(defaults):
+def write_machine_config(config, *, reset=False):
     parent = machine_data_directory()
     permissions = protected_data_directory(parent)
-    atomic_write_json(parent / "Config.json", defaults, replace=permissions.replace_config)
+    target = parent / "Config.json"
+    permissions.check_state_file(target, reset=reset)
+    atomic_write_json(target, config, replace=partial(permissions.replace_config, reset=reset))
+
+
+def reset_machine_config(defaults):
+    write_machine_config(defaults, reset=True)
 
 
 def remove_checked_local_path(path, directory=False):

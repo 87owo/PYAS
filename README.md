@@ -33,19 +33,19 @@ The project is designed both as a usable security application and as an engineer
 - **Kernel integration** — includes a C++ minifilter driver with configurable protection rules and user-mode communication.
 - **Local-first scanning** — performs core static analysis on the endpoint; cloud submission is separately configurable.
 - **Operational tooling** — adds quarantine, allow/block lists, system repair, startup management, cleanup, and activity reporting.
-- **Research-ready codebase** — includes model-training utilities, detection engines, and a visual rule editor.
+- **Research-ready codebase** — includes model-training utilities and detection engines.
 
 ## Protection capabilities
 
 | Layer | Capability | Implementation |
 |---|---|---|
-| Static rules | File and process-memory matching | YARA rules compiled and loaded by `rule_scanner` |
+| Static rules | Optional YARA file scanning | Rules compiled and loaded by `RuleScanner` |
 | PE machine learning | Feature extraction and local classification | `pefile`, NumPy, ONNX Runtime |
 | Signature trust | Authenticode verification | Windows WinVerifyTrust APIs |
 | Cloud integration | Optional file submission and online analysis | Desktop HTTPS client; externally hosted service |
 | Process protection | New-process inspection, optional suspension, termination controls | Win32/NT APIs and worker pools |
 | File protection | Directory change monitoring, debounced real-time scans, file locking | Windows file notification APIs |
-| Memory protection | Process-memory YARA scanning and kernel callbacks | User-mode scanner plus driver rules |
+| Memory protection | Controls on cross-process memory access and remote thread creation | Windows kernel callbacks and driver rules |
 | Network visibility | Process-aware TCP connection monitoring | Windows IP Helper APIs |
 | Kernel enforcement | File, process/thread, registry, memory, image-load, and boot/disk controls | Native C++ minifilter driver |
 | Recovery and maintenance | Quarantine, system repair, startup management, cleanup, MBR backup/check | Python application services |
@@ -172,7 +172,7 @@ PYAS.exe -hide                Start with the main window hidden
 PYAS.exe -quit                Request the running instance to exit
 PYAS.exe -driver-unload       Unload the active filter driver
 PYAS.exe -driver-uninstall    Stop and remove the driver service
-PYAS.exe -lang <lang_switch>  Launch using the target language
+PYAS.exe -lang <lang_switch>  Set the initial language when no configuration exists
 ```
 
 These commands are primarily intended for installer, shell-menu, and maintenance integration. Administrative rights may be required.
@@ -205,7 +205,7 @@ Build and test kernel components only in an isolated virtual machine with snapsh
 
 ## Rule editor
 
-PYAS includes a Blockly-based visual editor for creating driver protection rules. This editor is included in the project release.
+The Blockly-based editor lets you create driver protection rules visually.
 
 ![PYAS rule editor](https://github.com/user-attachments/assets/29a816a8-3bf9-4e1c-b881-7336676ad7f9)
 

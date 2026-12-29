@@ -4,7 +4,7 @@ import copy
 import json
 import threading
 from PYAS_Storage import atomic_write_json
-from PYAS_WindowsPaths import machine_state_path, reset_machine_config
+from PYAS_WindowsPaths import machine_state_path, write_machine_config
 
 
 STARTUP_LANGUAGES = frozenset((
@@ -26,6 +26,12 @@ class ConfigMixin:
 
         return text_dict.get(lang, text_dict.get("traditional_switch", ""))
 
+    def _write_config_log(self, *args, **kwargs):
+        try:
+            self.write_log(*args, **kwargs)
+        except Exception:
+            log_exception("PYAS_Config.ConfigMixin._write_config_log")
+
     def _config_storage_path(self):
         if getattr(self, "_validate_machine_config", False):
             return machine_state_path("Config.json")
@@ -38,7 +44,7 @@ class ConfigMixin:
             except OSError as error:
                 self.pyas_config = copy.deepcopy(self.pyas_default)
                 log_exception("PYAS_Config.ConfigMixin.load_config")
-                self.write_log("WARN", "load_config", detail=str(error), success=False)
+                self._write_config_log("WARN", "load_config", detail=str(error), success=False)
                 return
 
             if not os.path.exists(path):
@@ -49,7 +55,7 @@ class ConfigMixin:
                         self.pyas_config["language"] = language
                         break
 
-                self.write_log("INFO", "Config Update", detail="Create default config")
+                self._write_config_log("INFO", "Config Update", detail="Create default config")
                 self.save_config()
 
             else:
@@ -77,7 +83,7 @@ class ConfigMixin:
                 except Exception as e:
                     log_exception("PYAS_Config.ConfigMixin.load_config:40")
                     self.pyas_config = copy.deepcopy(self.pyas_default)
-                    self.write_log("WARN", "load_config", detail=str(e), success=False)
+                    self._write_config_log("WARN", "load_config", detail=str(e), success=False)
 
     def save_config(self, *, reset=False):
         with self.lock_config:
@@ -94,14 +100,14 @@ class ConfigMixin:
                     else:
                         config.pop(key, None)
 
-                if reset and getattr(self, "_validate_machine_config", False):
-                    reset_machine_config(config)
+                if getattr(self, "_validate_machine_config", False):
+                    write_machine_config(config, reset=reset)
                 else:
                     atomic_write_json(self._config_storage_path(), config)
                 return True
             except Exception as error:
                 log_exception("PYAS_Config.ConfigMixin.save_config:49")
-                self.write_log("WARN", "save_config", detail=str(error), success=False)
+                self._write_config_log("WARN", "save_config", detail=str(error), success=False)
                 return False
 
     def update_config(self, key, value):
@@ -121,6 +127,7 @@ class ConfigMixin:
 
         with self.lock_update:
             with self.lock_config:
+                existed = key in self.pyas_config
                 old_value = self.pyas_config.get(key)
                 if key == "driver_switch" and getattr(self, "closing", False):
                     return old_value
@@ -129,7 +136,7 @@ class ConfigMixin:
                     verify_first_launch = value is True and self.pyas_config.get("first_launch", False)
                 else:
                     defer_driver_disable = key == "driver_switch" and not value
-                    pending = (key, key in self.pyas_config, old_value)
+                    pending = (key, existed, old_value)
                     self._pending_config_update = pending
                     if not defer_driver_disable:
                         self.pyas_config[key] = value
@@ -207,7 +214,7 @@ class ConfigMixin:
                         self._pending_config_update = pending
                         raise OSError("Could not persist configuration")
 
-                self.write_log("INFO", "Config Update", detail=f"[{key}] {old_value} -> {value}")
+                self._write_config_log("INFO", "Config Update", detail=f"[{key}] {old_value} -> {value}")
 
                 if key == "language" and self.tray_icon:
                     try:
@@ -219,10 +226,13 @@ class ConfigMixin:
                 return value
             except Exception as error:
                 log_exception("PYAS_Config.ConfigMixin.update_config:119")
-                self.write_log("WARN", "Config Update", detail=f"[{key}] {error}", success=False)
+                self._write_config_log("WARN", "Config Update", detail=f"[{key}] {error}", success=False)
 
                 with self.lock_config:
-                    self.pyas_config[key] = old_value
+                    if existed:
+                        self.pyas_config[key] = old_value
+                    else:
+                        self.pyas_config.pop(key, None)
 
                 if action_succeeded:
                     try:
@@ -230,7 +240,7 @@ class ConfigMixin:
                             raise RuntimeError(f"Could not roll back {key}")
                     except Exception as rollback_error:
                         log_exception("PYAS_Config.ConfigMixin.update_config:127")
-                        self.write_log(
+                        self._write_config_log(
                             "WARN",
                             "Config Rollback",
                             detail=f"[{key}] {rollback_error}",
@@ -281,6 +291,6 @@ class ConfigMixin:
                     return False
                 self.pyas_config = defaults
 
-                self.write_log("INFO", "Config Update", detail="Reset to default")
+                self._write_config_log("INFO", "Config Update", detail="Reset to default")
 
         return True

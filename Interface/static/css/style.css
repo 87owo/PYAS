@@ -177,8 +177,20 @@ body {
     color: var(--accent-color);
 }
 
+.state-icon .state-cross,
+.state-icon.is-off > polyline {
+    display: none;
+}
+
+.state-icon.is-off .state-cross {
+    display: inline;
+}
+
 .state-title {
-    font-size: 24px;
+    text-align: center;
+    text-wrap: balance;
+    font-size: clamp(20px, 2.5vw, 24px);
+    line-height: 1.3;
     font-weight: 600;
     color: var(--text-primary);
     letter-spacing: -0.5px;
@@ -664,7 +676,17 @@ select.hidden + .custom-select-wrapper {
 }
 
 .quick-actions .list-item {
+    min-height: 0;
     gap: 12px;
+}
+
+.quick-actions .item-info {
+    overflow: visible;
+}
+
+.quick-actions .item-info p {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 #loading_overlay {
@@ -936,11 +958,11 @@ body.resizing-active * {
         transition-duration: 100ms;
     }
 
-    .app-container.fade-in #home_window.active .state-icon > polyline {
-        animation: pyas-check-draw 300ms ease-in backwards;
+    .app-container.fade-in #home_window.active .state-icon > :is(polyline, .state-cross) {
+        animation: pyas-mark-draw 300ms ease-in backwards;
     }
 
-    @keyframes pyas-check-draw {
+    @keyframes pyas-mark-draw {
         from {
             stroke-dasharray: 12 12;
             stroke-dashoffset: 12;

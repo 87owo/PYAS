@@ -12,10 +12,6 @@ document.addEventListener('DOMContentLoaded', () => {
         theme: "system_switch",
         scanning: false,
         firstLaunch: false,
-        taskmgrTimer: null,
-        taskmgrActive: false,
-        netmonTimer: null,
-        netmonActive: false,
         virusMap: new Map(),
         virusResults: [],
         deletion: null,
@@ -121,16 +117,39 @@ document.addEventListener('DOMContentLoaded', () => {
     const switchMap = [...protectionSwitches, "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
     const confirmedSwitches = new Map();
     const protectionStatus = document.getElementById('home_protection_status');
+    const protectionIcon = document.getElementById('home_protection_icon');
 
+    const gameSwitches = new Set(['suspend_switch', 'system_switch']);
+    let gameActive = false;
     const setConfigSwitch = (toggle, key, enabled) => {
-        toggle.checked = enabled;
+        toggle.checked = enabled === true && !(gameActive && gameSwitches.has(key));
         confirmedSwitches.set(key, enabled);
         if (!protectionStatus || !protectionSwitches.includes(key)) return;
-        const allEnabled = protectionSwitches.every(key => confirmedSwitches.get(key) === true);
-        const status = allEnabled ? 'status_protected' : 'status_protection_partial';
+        let status = 'status_protection_partial';
+        if (gameActive) {
+            status = 'status_game_mode';
+        } else if (protectionSwitches.every(key => confirmedSwitches.get(key) === true)) {
+            status = 'status_protected';
+        } else if (protectionSwitches.every(key => confirmedSwitches.get(key) === false)) {
+            status = 'status_protection_off';
+        }
         if (protectionStatus.getAttribute('data-i18n') === status) return;
+        protectionIcon.classList.toggle('is-off', status === 'status_protection_off');
         protectionStatus.setAttribute('data-i18n', status);
         protectionStatus.textContent = getMsg(status);
+    };
+
+    window.onGameMode = (active) => {
+        gameActive = active === true;
+        const toggles = document.querySelectorAll('.toggle-switch input');
+        toggles.forEach((toggle, index) => {
+            const key = switchMap[index];
+            if (!gameSwitches.has(key)) return;
+            setConfigSwitch(toggle, key, confirmedSwitches.get(key));
+            toggle.disabled = gameActive || appState.firstLaunch;
+        });
+        const repair = document.getElementById('repair_select');
+        if (repair?.parentElement) repair.parentElement.inert = gameActive;
     };
 
     let startupOverlayClosed = false;
@@ -418,8 +437,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         listUl.querySelectorAll('.manage-list-item input[type="checkbox"]').forEach(cb => cb.checked = isChecked);
                         (widget.gridState.lastDisplayData || []).forEach(item => {
                             const valStr = String(item[valKey]);
-                            isChecked ? widget.gridState.checkedSet.add(valStr) : widget.gridState.checkedSet.delete(valStr);
                             if (containerSelector === '#scan_window') appState.virusMap.set(valStr, isChecked);
+                            else if (isChecked) widget.gridState.checkedSet.add(valStr);
+                            else widget.gridState.checkedSet.delete(valStr);
                         });
                         if (containerSelector === '#scan_window') checkVirusListEmpty();
                     });
@@ -433,7 +453,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 const cb = li.querySelector('input[type="checkbox"]');
                 if (e.target.tagName !== 'INPUT') cb.checked = !cb.checked;
                 
-                cb.checked ? widget.gridState.checkedSet.add(cb.value) : widget.gridState.checkedSet.delete(cb.value);
+                if (containerSelector !== '#scan_window') {
+                    if (cb.checked) widget.gridState.checkedSet.add(cb.value);
+                    else widget.gridState.checkedSet.delete(cb.value);
+                }
                 if (containerSelector === '#scan_window') {
                     appState.virusMap.set(cb.value, cb.checked);
                     checkVirusListEmpty();
@@ -447,15 +470,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const state = widget.gridState;
         widget.renderData = (filterText = state.filterText, resetDataCheck = false) => {
             state.filterText = filterText;
-            if (resetDataCheck) {
-                state.checkedSet.clear();
-                if (defaultChecked) dataList.forEach(item => state.checkedSet.add(String(item[valKey])));
-            } else {
-                const validKeys = new Set(dataList.map(item => String(item[valKey])));
-                for (const val of state.checkedSet) if (!validKeys.has(val)) state.checkedSet.delete(val);
-                if (containerSelector !== '#log_export_window' && state.checkedSet.size === 0 && defaultChecked && dataList.length > 0) {
-                    if (!listUl.querySelector('input[type="checkbox"]:checked')) {
-                        dataList.forEach(item => state.checkedSet.add(String(item[valKey])));
+            if (containerSelector !== '#scan_window') {
+                if (resetDataCheck) {
+                    state.checkedSet.clear();
+                    if (defaultChecked) dataList.forEach(item => state.checkedSet.add(String(item[valKey])));
+                } else {
+                    const validKeys = new Set(dataList.map(item => String(item[valKey])));
+                    for (const val of state.checkedSet) if (!validKeys.has(val)) state.checkedSet.delete(val);
+                    if (containerSelector !== '#log_export_window' && state.checkedSet.size === 0 && defaultChecked && dataList.length > 0) {
+                        if (!listUl.querySelector('input[type="checkbox"]:checked')) {
+                            dataList.forEach(item => state.checkedSet.add(String(item[valKey])));
+                        }
                     }
                 }
             }
@@ -465,7 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (selectAllCb) selectAllCb.disabled = dataList.length === 0;
 
             const ft = filterText.toLowerCase();
-            let displayData = dataList.filter(item => !filterText || columns.some(col => {
+            let displayData = filterText ? dataList.filter(item => columns.some(col => {
                 const rawVal = String(item[col.key] || '');
                 if (rawVal.toLowerCase().includes(ft)) return true;
                 if (col.isI18n) {
@@ -473,7 +498,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (transVal && transVal.toLowerCase().includes(ft)) return true;
                 }
                 return false;
-            }));
+            })) : dataList.slice();
 
             displayData.sort((a, b) => {
                 const comparison = compareRows?.(a, b, state.sortKey, state.sortAsc);
@@ -496,7 +521,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!selectAllCb) return;
                 const cData = widget.gridState.lastDisplayData || [];
                 if (cData.length === 0) { selectAllCb.checked = false; selectAllCb.indeterminate = false; return; }
-                const checkedCount = cData.filter(item => containerSelector === '#scan_window' ? appState.virusMap.get(String(item[valKey])) : widget.gridState.checkedSet.has(String(item[valKey]))).length;
+                let checkedCount = 0;
+                for (const item of cData) {
+                    const key = String(item[valKey]);
+                    if (containerSelector === '#scan_window' ? appState.virusMap.get(key) : widget.gridState.checkedSet.has(key)) checkedCount++;
+                }
                 selectAllCb.checked = (checkedCount > 0 && checkedCount === cData.length);
                 selectAllCb.indeterminate = (checkedCount > 0 && checkedCount < cData.length);
             };
@@ -610,6 +639,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let deferredRemovalFrame = null;
     const deferredRemovals = new Set();
     const resetDeletionState = () => {
+        clearTimeout(resultTimer);
+        resultTimer = null;
         appState.deletion = null;
         deletionSession = null;
         deferredRemovals.clear();
@@ -738,54 +769,65 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    const fetchProcs = () => {
-        if (!appState.taskmgrActive || !window.pywebview) return;
-        const widget = document.querySelector('#taskmgr_window .manage-widget');
-        const blockFetch = (widget && widget.gridState?.checkedSet.size > 0) || document.querySelector('.custom-context-menu.show') || document.body.classList.contains('resizing-active');
-        
-        if (!blockFetch) {
-            window.pywebview.api.get_process_list().then(procs => {
-                const mapped = procs.map(p => ({ name: p.name, pid: p.pid, created: p.created, path: (p.path && p.path !== "None" && p.path !== "Unknown") ? p.path : "path_unknown" }));
-                renderDataGrid('#taskmgr_window', mapped, cols.process, 'pid', false);
-                if (appState.taskmgrActive) appState.taskmgrTimer = setTimeout(fetchProcs, 1000);
-            }).catch(() => { if (appState.taskmgrActive) appState.taskmgrTimer = setTimeout(fetchProcs, 1000); });
-        } else {
-            if (appState.taskmgrActive) appState.taskmgrTimer = setTimeout(fetchProcs, 1000);
+    const liveLists = {
+        taskmgr_window: {
+            request: api => api.get_process_list(),
+            columns: cols.process,
+            map: rows => rows.map(p => ({ name: p.name, pid: p.pid, created: p.created, path: (p.path && p.path !== "None" && p.path !== "Unknown") ? p.path : "path_unknown" }))
+        },
+        netmon_window: {
+            request: api => api.get_traffic_list(),
+            columns: cols.netmon,
+            map: rows => rows.map(item => ({
+                name: item.name,
+                pid: item.pid,
+                created: item.created,
+                downStr: formatTrafficRate(item.down),
+                down: item.down,
+                upStr: formatTrafficRate(item.up),
+                up: item.up,
+                connCount: item.conn,
+                path: (item.path && item.path !== "None" && item.path !== "Unknown") ? item.path : "path_unknown"
+            }))
         }
     };
-    
-    const fetchNetmon = () => {
-        if (!appState.netmonActive || !window.pywebview) return;
-        const widget = document.querySelector('#netmon_window .manage-widget');
-        const blockFetch = (widget && widget.gridState?.checkedSet.size > 0) || document.querySelector('.custom-context-menu.show') || document.body.classList.contains('resizing-active');
-        
-        if (!blockFetch) {
-            window.pywebview.api.get_traffic_list().then(list => {
-                const mapped = list.map(item => ({
-                    name: item.name,
-                    pid: item.pid,
-                    created: item.created,
-                    downStr: formatTrafficRate(item.down),
-                    down: item.down,
-                    upStr: formatTrafficRate(item.up),
-                    up: item.up,
-                    connCount: item.conn,
-                    path: (item.path && item.path !== "None" && item.path !== "Unknown") ? item.path : "path_unknown"
-                }));
-                renderDataGrid('#netmon_window', mapped, cols.netmon, 'pid', false);
-                if (appState.netmonActive) appState.netmonTimer = setTimeout(fetchNetmon, 1000);
-            }).catch(() => { if (appState.netmonActive) appState.netmonTimer = setTimeout(fetchNetmon, 1000); });
-        } else {
-            if (appState.netmonActive) appState.netmonTimer = setTimeout(fetchNetmon, 1000);
-        }
+    let nativeVisible = true;
+    let listTimer = null;
+    let listGeneration = 0;
+
+    const refreshActiveList = () => {
+        clearTimeout(listTimer);
+        listTimer = null;
+        const generation = ++listGeneration;
+        const page = document.querySelector('.page.active');
+        const list = liveLists[page?.id];
+        if (!list || !nativeVisible || document.hidden || !window.pywebview) return;
+        const current = () => generation === listGeneration && nativeVisible &&
+            !document.hidden && page.classList.contains('active');
+        const busy = () => page.querySelector('.manage-widget')?.gridState?.checkedSet.size > 0 ||
+            document.querySelector('.custom-context-menu.show') || document.body.classList.contains('resizing-active');
+
+        const poll = async () => {
+            if (!current()) return;
+            try {
+                if (busy()) return;
+                const rows = await list.request(window.pywebview.api);
+                if (current() && !busy()) renderDataGrid('#' + page.id, list.map(rows), list.columns, 'pid', false);
+            } catch (error) {
+                console.error('Tool list refresh failed', error);
+            } finally {
+                if (current()) listTimer = setTimeout(poll, 1000);
+            }
+        };
+        poll();
     };
 
-    const showInitializingGrid = (selector, columns, key, defaultChecked = false) => {
-        const listUl = document.querySelector(`${selector} .manage-list`);
-        if (listUl && !listUl.children.length) {
-            renderDataGrid(selector, [], columns, key, defaultChecked, false, null, 'msg_init');
-        }
+    window.onListVisibility = visible => {
+        if (nativeVisible === visible) return;
+        nativeVisible = visible;
+        refreshActiveList();
     };
+    document.addEventListener('visibilitychange', refreshActiveList);
 
     const fetchStartup = () => {
         if (!window.pywebview) return;
@@ -813,9 +855,17 @@ document.addEventListener('DOMContentLoaded', () => {
         return window.pywebview.api.scan_system_repair().then(list => renderDataGrid('#repair_window', list, cols.repair, 'id', true));
     };
 
+    const configLists = {
+        game_window: 'game_list',
+        whitelist_window: 'white_list',
+        quarantine_window: 'quarantine',
+        popup_window: 'block_list',
+        custom_protect_window: 'custom_rule'
+    };
+
     const refreshConfigLists = () => {
         if (!window.pywebview) return;
-        window.pywebview.api.get_config().then(cfg => {
+        return window.pywebview.api.get_config().then(cfg => {
             const formatTime = (ts) => {
                 if (!ts) return '-';
                 const d = new Date(ts * 1000);
@@ -826,6 +876,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 path: i.file || (typeof i === 'string' ? i : ''),
                 time_str: formatTime(i.time)
             }));
+            renderDataGrid('#game_window', mapList(cfg.game_list), cols.fileList, 'path');
             renderDataGrid('#whitelist_window', mapList(cfg.white_list), cols.fileList, 'path');
             renderDataGrid('#quarantine_window', mapList(cfg.quarantine), cols.fileList, 'path');
             renderDataGrid('#custom_protect_window', mapList(cfg.custom_rule), cols.fileList, 'path');
@@ -836,6 +887,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let logExportRequest = 0;
     let logExportResetPending = false;
+
+    let logRefreshTimer = null;
+    let logRefreshRunning = false;
+    let logRefreshPending = false;
+    const scheduleLogRefresh = () => {
+        if (!document.getElementById('log_export_window')?.classList.contains('active')) return;
+        logRefreshPending = true;
+        if (logRefreshTimer !== null || logRefreshRunning) return;
+        logRefreshTimer = setTimeout(async () => {
+            logRefreshTimer = null;
+            logRefreshPending = false;
+            logRefreshRunning = true;
+            try {
+                await refreshLogExport();
+            } finally {
+                logRefreshRunning = false;
+                if (logRefreshPending) scheduleLogRefresh();
+            }
+        }, 250);
+    };
 
     const refreshLogExport = async (onEntry = false) => {
         const api = window.pywebview?.api;
@@ -871,6 +942,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (oldActive && oldActive.id !== targetId) {
             if (oldActive.id === 'threat_flow_window') {
                 window.pyasThreatFlow?.leave();
+            } else if (oldActive.id === 'log_export_window') {
+                ++logExportRequest;
+                clearTimeout(logRefreshTimer);
+                logRefreshTimer = null;
+                logRefreshPending = false;
+                renderDataGrid('#log_export_window', [], cols.log, 'id', true, true);
             } else if (oldActive.id === 'junk_window') {
                 appState.junkList = [];
                 renderDataGrid('#junk_window', [], cols.junk, 'path', true);
@@ -886,43 +963,48 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById(targetId)?.classList.add('active');
         document.querySelector(`aside .nav-btn[data-target="${targetId}"]`)?.classList.add('active');
         
-        appState.taskmgrActive = targetId === 'taskmgr_window';
-        if (appState.taskmgrActive) fetchProcs();
-        else if (appState.taskmgrTimer) { clearTimeout(appState.taskmgrTimer); appState.taskmgrTimer = null; }
-
-        appState.netmonActive = targetId === 'netmon_window';
-        if (appState.netmonActive) fetchNetmon();
-        else if (appState.netmonTimer) { clearTimeout(appState.netmonTimer); appState.netmonTimer = null; }
+        refreshActiveList();
 
         if (targetId === 'startup_window') fetchStartup();
         if (targetId === 'junk_window') fetchJunk();
         if (targetId === 'shredder_window') refreshShredder();
         if (targetId === 'repair_window') fetchRepair();
 
-        if (['whitelist_window', 'quarantine_window', 'popup_window', 'custom_protect_window'].includes(targetId)) refreshConfigLists();
+        if (Object.hasOwn(configLists, targetId)) refreshConfigLists();
 
         if (targetId === 'log_export_window' && oldActive?.id !== targetId) refreshLogExport(true);
         if (targetId === 'threat_flow_window' && oldActive?.id !== targetId) window.pyasThreatFlow?.open();
     };
 
+    let resultTimer = null;
+    const flushScanResults = () => {
+        if (resultTimer === null) return;
+        clearTimeout(resultTimer);
+        resultTimer = null;
+        const widget = document.querySelector('#scan_window .virus-widget');
+        widget?.renderData?.(widget.gridState.filterText, false);
+    };
+
     window.addVirusResult = (label, path) => {
-        if (!appState.virusMap.has(path)) {
-            appState.virusResults.push({ label, path });
-            appState.virusMap.set(path, true);
-            const widget = document.querySelector('#scan_window .virus-widget');
-            if (widget && widget.renderData) {
-                if (window.virusRenderTimeout) clearTimeout(window.virusRenderTimeout);
-                window.virusRenderTimeout = setTimeout(() => widget.renderData(widget.gridState.filterText, false), 50);
-            }
-        }
+        if (appState.virusMap.has(path)) return;
+        appState.virusResults.push({ label, path });
+        appState.virusMap.set(path, true);
+        if (resultTimer === null) resultTimer = setTimeout(flushScanResults, 150);
     };
 
     window.updateScanProgress = (path) => {
         if (appState.deletion) return;
         const title = document.querySelector('#scan_window .section-title');
         const text = document.getElementById('progress_text');
-        if (title) { title.setAttribute('data-i18n', 'status_scanning'); title.textContent = getMsg('status_scanning'); }
-        if (text) { text.removeAttribute('data-i18n'); text.removeAttribute('data-dynamic-msg'); text.textContent = path; }
+        if (title && title.getAttribute('data-i18n') !== 'status_scanning') {
+            title.setAttribute('data-i18n', 'status_scanning');
+            title.textContent = getMsg('status_scanning');
+        }
+        if (text) {
+            if (text.hasAttribute('data-i18n')) text.removeAttribute('data-i18n');
+            if (text.hasAttribute('data-dynamic-msg')) text.removeAttribute('data-dynamic-msg');
+            text.textContent = path;
+        }
     };
 
     window.updateDeleteProgress = (path, operationId, _processed, _total, removed) => {
@@ -967,6 +1049,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.finishScan = (msgData, count) => {
         if (appState.deletion) return;
+        flushScanResults();
         appState.scanning = false;
         const title = document.querySelector('#scan_window .section-title');
         const text = document.getElementById('progress_text');
@@ -1023,10 +1106,38 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        refreshLogExport();
+        scheduleLogRefresh();
         window.pyasThreatFlow?.onLog(entry);
 
     };
+
+    const uiHandlers = new Map([
+        ['updateScanProgress', window.updateScanProgress],
+        ['addVirusResult', window.addVirusResult],
+        ['finishScan', window.finishScan],
+        ['updateDeleteProgress', window.updateDeleteProgress],
+        ['finishDeleteRetry', window.finishDeleteRetry],
+        ['updateLogs', window.updateLogs],
+        ['onGameMode', window.onGameMode],
+        ['onListVisibility', window.onListVisibility],
+    ]);
+
+    window.receivePyasEvents = (events) => {
+        if (!Array.isArray(events)) return;
+        for (const event of events) {
+            if (!Array.isArray(event)) continue;
+            const handler = uiHandlers.get(event[0]);
+            if (!handler) continue;
+            try {
+                handler(...event.slice(1));
+            } catch (error) {
+                console.error('PYAS UI event failed', event[0], error);
+            }
+        }
+    };
+    window.chrome?.webview?.addEventListener('message', event => {
+        window.receivePyasEvents(event.data);
+    });
 
     window.triggerContextScan = (targets) => {
         if (appState.scanning || appState.deletion?.running) return;
@@ -1088,7 +1199,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch {
                 toggle.checked = previous;
             } finally {
-                toggle.disabled = false;
+                toggle.disabled = gameActive && gameSwitches.has(key);
             }
         });
     });
@@ -1181,14 +1292,14 @@ document.addEventListener('DOMContentLoaded', () => {
             viewSelectedItems(paths, checkedCbs.length);
         } else if (val === 'end') {
             window.pywebview.api.show_confirm(getMsg("msg_end_proc_title"), getMsg("msg_end_proc_confirm")).then(res => {
-                if (res) Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(() => fetchProcs());
+                if (res) Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(refreshActiveList);
             });
         } else if (val === 'quarantine' || val === 'whitelist') {
             const paths = Array.from(checkedCbs).map(cb => cb.dataset.path).filter(p => p && p !== "path_unknown");
             if (paths.length > 0) {
                 const listKey = val === 'quarantine' ? 'quarantine' : 'white_list';
                 window.pywebview.api.manage_named_list(listKey, paths, 'add').then(() => {
-                    Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(() => fetchProcs());
+                    Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(refreshActiveList);
                 });
             }
         }
@@ -1205,7 +1316,7 @@ document.addEventListener('DOMContentLoaded', () => {
             viewSelectedItems(paths, checkedCbs.length);
         } else if (val === 'end') {
             window.pywebview.api.show_confirm(getMsg("msg_end_proc_title"), getMsg("msg_end_proc_confirm")).then(res => {
-                if (res) Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(() => fetchNetmon());
+                if (res) Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(refreshActiveList);
             });
         }
         updateCustomSelectUI('netmon_select', 'none');
@@ -1255,19 +1366,21 @@ document.addEventListener('DOMContentLoaded', () => {
         updateCustomSelectUI('repair_select', 'none');
     });
 
-    ['whitelist_window', 'quarantine_window', 'popup_window', 'custom_protect_window'].forEach(id => {
-        const listKeyMap = {
-            'popup_window': 'block_list',
-            'custom_protect_window': 'custom_rule',
-            'whitelist_window': 'white_list',
-            'quarantine_window': 'quarantine'
-        };
-        const listKey = listKeyMap[id];
+    Object.entries(configLists).forEach(([id, listKey]) => {
         const selectId = id.replace('_window', '_select');
 
         document.getElementById(selectId)?.addEventListener('change', (e) => {
             const val = e.target.value;
             if (!window.pywebview) return;
+
+            const pickFiles = () => {
+                let fTypes = null;
+                if (id === 'game_window') fTypes = ['EXE (*.exe)'];
+                if (id === 'custom_protect_window') fTypes = ['JSON Files (*.json)'];
+                window.pywebview.api.select_files(fTypes).then(files => {
+                    if (files?.length > 0) window.pywebview.api.manage_named_list(listKey, files, 'add').then(refreshConfigLists);
+                });
+            };
 
             if (val === 'add') {
                 if (id === 'popup_window') {
@@ -1302,22 +1415,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                     return;
                 } else {
-                    const fTypes = id === 'custom_protect_window' ? ['JSON Files (*.json)'] : null;
-                    const currentListKey = id === 'custom_protect_window' ? 'custom_rule' : listKey;
-                    window.pywebview.api.select_files(fTypes).then(files => {
-                        if (files?.length > 0) window.pywebview.api.manage_named_list(currentListKey, files, 'add').then(refreshConfigLists);
-                    });
+                    pickFiles();
                 }
             } else if (val === 'add_file') {
-                const fTypes = id === 'custom_protect_window' ? ['JSON Files (*.json)'] : null;
-                const currentListKey = id === 'custom_protect_window' ? 'custom_rule' : listKey;
-                window.pywebview.api.select_files(fTypes).then(files => {
-                    if (files?.length > 0) window.pywebview.api.manage_named_list(currentListKey, files, 'add').then(refreshConfigLists);
-                });
+                pickFiles();
             } else if (val === 'add_path') {
                 window.pywebview.api.select_folder().then(folder => {
                     if (folder?.length > 0) window.pywebview.api.manage_named_list(listKey, folder, 'add').then(refreshConfigLists);
                 });
+            } else if (val === 'view') {
+                const checked = getCheckedValues(`#${id}`);
+                if (requireCheckedItems(selectId, checked.length)) viewSelectedItems(checked, checked.length);
             } else if (val === 'extract') {
                 const checked = getCheckedValues(`#${id}`);
                 if (requireCheckedItems(selectId, checked.length)) {
@@ -1508,6 +1616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderDataGrid('#junk_window', [], cols.junk, 'path', true);
     renderDataGrid('#repair_window', [], cols.repair, 'id', true);
     renderDataGrid('#shredder_window', [], cols.shredder, 'id', false);
+    renderDataGrid('#game_window', [], cols.fileList, 'path', false);
     renderDataGrid('#whitelist_window', [], cols.fileList, 'path', false);
     renderDataGrid('#quarantine_window', [], cols.fileList, 'path', false);
     renderDataGrid('#custom_protect_window', [], cols.fileList, 'path', false);
@@ -1572,9 +1681,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.querySelectorAll('.toggle-switch input').forEach((toggle, index) => {
                     const key = switchMap[index];
                     if (!key) return;
-                    setConfigSwitch(toggle, key, cfg[key] === true);
+                    setConfigSwitch(toggle, key, cfg[key]);
                     if (appState.firstLaunch) toggle.disabled = true;
                 });
+                window.onGameMode(cfg.game_active);
                 stage = 'init_ui_ready';
                 const engineReady = await window.pywebview.api.init_ui_ready();
                 if (!timedOut && typeof engineReady === "boolean") {
@@ -1604,7 +1714,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const api = window.pywebview.api;
         const toggles = Array.from(document.querySelectorAll('.toggle-switch input'));
         if (ready !== true) {
-            toggles.forEach(toggle => toggle.disabled = false);
+            toggles.forEach((toggle, index) => toggle.disabled = gameActive && gameSwitches.has(switchMap[index]));
             if (!engineFailureShown) {
                 engineFailureShown = true;
                 await api.show_alert(getMsg("title_error"), getMsg("msg_engine_init_failed"), "error");
@@ -1626,7 +1736,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (toggle) {
                     setConfigSwitch(toggle, key, enabled);
-                    toggle.disabled = false;
+                    toggle.disabled = gameActive && gameSwitches.has(key);
                 }
                 complete = complete && enabled;
                 await new Promise(resolve => setTimeout(resolve, 100));
@@ -1639,7 +1749,7 @@ document.addEventListener('DOMContentLoaded', () => {
             complete = false;
             console.error("PYAS first launch:", error);
         } finally {
-            toggles.forEach(toggle => toggle.disabled = false);
+            toggles.forEach((toggle, index) => toggle.disabled = gameActive && gameSwitches.has(switchMap[index]));
         }
         if (!complete) {
             await api.show_alert(getMsg("title_error"), getMsg("msg_first_launch_incomplete"), "error");

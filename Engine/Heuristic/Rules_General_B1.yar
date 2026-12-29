@@ -166,13 +166,15 @@ rule Trojan_PS_MemoryLoader
         $transform_2 = "DeflateStream" ascii wide nocase
         $transform_3 = "CreateDecryptor" ascii wide nocase
         $invoke_1 = "EntryPoint.Invoke" ascii wide nocase
-        $invoke_2 = "Invoke-Expression" ascii wide nocase
+        $invoke_2 = /Invoke-Expression([ \t\r\n($@'"\x60{;|}]|$)/ ascii wide nocase
+        // Driver command-line patterns can contain the same tokens across separate rules.
+        $glob = /\*[ \t\r\n]*Invoke-Expression[ \t\r\n]+\*/ ascii wide nocase
         $stealth_1 = "WindowStyle Hidden" ascii wide nocase
         $stealth_2 = "ExecutionPolicy Bypass" ascii wide nocase
         $stealth_3 = "CreateNoWindow" ascii wide nocase
     condition:
         Script_Text_Reasonable and $decode and 1 of ($load_*) and 1 of ($transform_*) and
-        1 of ($invoke_*) and 1 of ($stealth_*)
+        ($invoke_1 or #invoke_2 > #glob) and 1 of ($stealth_*)
 }
 
 rule Trojan_PS_AmsiBypass

@@ -342,8 +342,36 @@ class ScannerMixin(CloudQueueMixin):
 
             return False
 
+    def _begin_background_scan_priority(self):
+        kernel32 = getattr(self, "kernel32", None)
+        if kernel32 is None or os.name != "nt":
+            return None
+
+        try:
+            kernel32.GetCurrentThread.argtypes = []
+            kernel32.GetCurrentThread.restype = ctypes.wintypes.HANDLE
+            kernel32.SetThreadPriority.argtypes = [ctypes.wintypes.HANDLE, ctypes.c_int]
+            kernel32.SetThreadPriority.restype = ctypes.wintypes.BOOL
+            handle = kernel32.GetCurrentThread()
+            if kernel32.SetThreadPriority(handle, 0x00010000):
+                return kernel32, handle
+        except Exception:
+            log_exception("PYAS_Scanner._begin_background_scan_priority")
+        return None
+
+    def _end_background_scan_priority(self, state):
+        if not state:
+            return
+
+        kernel32, handle = state
+        try:
+            kernel32.SetThreadPriority(handle, 0x00020000)
+        except Exception:
+            log_exception("PYAS_Scanner._end_background_scan_priority")
+
     def scan_worker(self, targets):
         last_update = 0.0
+        background_state = self._begin_background_scan_priority()
 
         try:
             for file_path, is_explicit in self.yield_files(targets):
@@ -426,6 +454,7 @@ class ScannerMixin(CloudQueueMixin):
                         self._lock_file(norm_path, True)
 
         finally:
+            self._end_background_scan_priority(background_state)
             with self.lock_virus:
                 cancelled = getattr(self, "scan_stop_requested", False)
                 self.scan_running = False

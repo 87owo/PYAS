@@ -829,31 +829,39 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     document.addEventListener('visibilitychange', refreshActiveList);
 
-    const fetchStartup = () => {
-        if (!window.pywebview) return;
-        showInitializingGrid('#startup_window', cols.startup, 'id');
-        return window.pywebview.api.get_startup_list().then(items => {
-            const mapped = items.map(item => ({ id: item.id, type: item.type, name: item.name, status: item.status === 'enabled' ? 'status_enabled' : 'status_disabled', path: item.path || 'path_unknown' }));
-            renderDataGrid('#startup_window', mapped, cols.startup, 'id', false);
-        }).catch(error => console.error('Could not refresh startup items:', error));
+    let toolListRequest = 0;
+    const loadToolGrid = async (selector, columns, key, defaultChecked, request, mapRows) => {
+        const api = window.pywebview?.api;
+        const page = document.querySelector(selector);
+        if (!api || !page?.classList.contains('active')) return;
+
+        const id = ++toolListRequest;
+        const current = () => id === toolListRequest && page.classList.contains('active');
+        renderDataGrid(selector, [], columns, key, defaultChecked, false, null, 'msg_init');
+        try {
+            const rows = await request(api);
+            if (current()) renderDataGrid(selector, mapRows ? mapRows(rows) : rows, columns, key, defaultChecked);
+        } catch (error) {
+            if (current()) renderDataGrid(selector, [], columns, key, defaultChecked);
+            console.error('Tool list refresh failed', selector, error);
+        }
     };
 
-    const fetchJunk = () => {
-        if (!window.pywebview) return;
-        const widget = document.querySelector('#junk_window .manage-widget');
-        if (widget?.gridState) widget.gridState.checkedSet.clear();
-        showInitializingGrid('#junk_window', cols.junk, 'path', true);
-        window.pywebview.api.scan_system_junk().then(list => {
+    const fetchStartup = () => loadToolGrid('#startup_window', cols.startup, 'id', false,
+        api => api.get_startup_list(), items => items.map(item => ({
+            id: item.id, type: item.type, name: item.name,
+            status: item.status === 'enabled' ? 'status_enabled' : 'status_disabled',
+            path: item.path || 'path_unknown'
+        })));
+
+    const fetchJunk = () => loadToolGrid('#junk_window', cols.junk, 'path', true,
+        api => api.scan_system_junk(), list => {
             appState.junkList = list.map(item => ({ path: item.path, sizeStr: formatSize(item.size), size: item.size }));
-            renderDataGrid('#junk_window', appState.junkList, cols.junk, 'path', true);
+            return appState.junkList;
         });
-    };
 
-    const fetchRepair = () => {
-        if (!window.pywebview) return;
-        showInitializingGrid('#repair_window', cols.repair, 'id');
-        return window.pywebview.api.scan_system_repair().then(list => renderDataGrid('#repair_window', list, cols.repair, 'id', true));
-    };
+    const fetchRepair = () => loadToolGrid('#repair_window', cols.repair, 'id', true,
+        api => api.scan_system_repair());
 
     const configLists = {
         game_window: 'game_list',

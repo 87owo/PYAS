@@ -544,10 +544,16 @@
                 "*\\Everything\\es.exe",
                 "*\\Anaconda\\python.exe",
                 "*\\DeepSeek Harness\\DeepSeek Harness.exe",
-                "*\\Pixiv-Viewer\\Pixiv-Viewer.exe"
+                "*\\Pixiv-Viewer\\Pixiv-Viewer.exe",
+                "*\\WorkBuddy\\versions\\*\\WorkBuddy-app.exe"
             ],
             "Target": [
-                "\\Device\\HarddiskVolume*\\Users\\*"
+                "\\Device\\HarddiskVolume*\\Users\\Desktop\\*",
+                "\\Device\\HarddiskVolume*\\Users\\Downloads\\*",
+                "\\Device\\HarddiskVolume*\\Users\\Documents\\*",
+                "\\Device\\HarddiskVolume*\\Users\\Pictures\\*",
+                "\\Device\\HarddiskVolume*\\Users\\Music\\*",
+                "\\Device\\HarddiskVolume*\\Users\\Videos\\*"
             ],
             "TargetExclude": [
                 "\\Device\\HarddiskVolume*\\Users\\*\\User Data\\*",
@@ -574,7 +580,8 @@
                 "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.png",
                 "\\Device\\HarddiskVolume*\\Users\\*\\Pictures\\pixiv-viewer\\*.jpg",
                 "\\Device\\HarddiskVolume*\\Users\\*\\build\\*",
-                "\\Device\\HarddiskVolume*\\Users\\*\\dist\\*"
+                "\\Device\\HarddiskVolume*\\Users\\*\\dist\\*",
+                "\\Device\\HarddiskVolume*\\Users\\*\\.workbuddy\\*"
             ],
             "Extensions": [
                 ".zip",
@@ -614,7 +621,7 @@
                 "Delete",
                 "Rename"
             ],
-            "Threshold": 12,
+            "Threshold": 10,
             "TimeWindow": 3000
         },
         {

@@ -567,10 +567,21 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
         threading.Thread(target=_check, daemon=True).start()
 
+    def _notify_window_visibility(self, hidden):
+        if self._window:
+            try:
+                self._window.evaluate_js(
+                    f"if(window.pyasWindowHidden) window.pyasWindowHidden({json.dumps(bool(hidden))});"
+                )
+            except Exception:
+                log_exception("PYAS._MainMixin._notify_window_visibility")
+                pass
+
     def restore_from_tray(self, icon=None, item=None):
         if self._window:
             self._window.restore()
             self._window.show()
+            self._notify_window_visibility(False)
 
             hwnd = self.user32.FindWindowW(None, PYAS_WINDOW_TITLE)
 
@@ -592,6 +603,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
     def hide_window(self):
         if self._window:
             self._window.hide()
+            self._notify_window_visibility(True)
 
     def destroy_window_with_timeout(self, window, timeout=1.0):
         if not window:

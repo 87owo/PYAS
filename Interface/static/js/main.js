@@ -738,29 +738,48 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    let windowHidden = false;
+    const pageHidden = () => document.hidden || windowHidden;
+
+    const scheduleTaskmgrRefresh = () => {
+        if (!appState.taskmgrActive || pageHidden()) return;
+        clearTimeout(appState.taskmgrTimer);
+        appState.taskmgrTimer = setTimeout(fetchProcs, 1000);
+    };
+
     const fetchProcs = () => {
-        if (!appState.taskmgrActive || !window.pywebview) return;
+        appState.taskmgrTimer = null;
+        if (!appState.taskmgrActive || !window.pywebview || pageHidden()) return;
         const widget = document.querySelector('#taskmgr_window .manage-widget');
         const blockFetch = (widget && widget.gridState?.checkedSet.size > 0) || document.querySelector('.custom-context-menu.show') || document.body.classList.contains('resizing-active');
         
         if (!blockFetch) {
             window.pywebview.api.get_process_list().then(procs => {
+                if (pageHidden()) return;
                 const mapped = procs.map(p => ({ name: p.name, pid: p.pid, created: p.created, path: (p.path && p.path !== "None" && p.path !== "Unknown") ? p.path : "path_unknown" }));
                 renderDataGrid('#taskmgr_window', mapped, cols.process, 'pid', false);
-                if (appState.taskmgrActive) appState.taskmgrTimer = setTimeout(fetchProcs, 1000);
-            }).catch(() => { if (appState.taskmgrActive) appState.taskmgrTimer = setTimeout(fetchProcs, 1000); });
+                scheduleTaskmgrRefresh();
+            }).catch(() => scheduleTaskmgrRefresh());
         } else {
-            if (appState.taskmgrActive) appState.taskmgrTimer = setTimeout(fetchProcs, 1000);
+            scheduleTaskmgrRefresh();
         }
     };
     
+    const scheduleNetmonRefresh = () => {
+        if (!appState.netmonActive || pageHidden()) return;
+        clearTimeout(appState.netmonTimer);
+        appState.netmonTimer = setTimeout(fetchNetmon, 1000);
+    };
+
     const fetchNetmon = () => {
-        if (!appState.netmonActive || !window.pywebview) return;
+        appState.netmonTimer = null;
+        if (!appState.netmonActive || !window.pywebview || pageHidden()) return;
         const widget = document.querySelector('#netmon_window .manage-widget');
         const blockFetch = (widget && widget.gridState?.checkedSet.size > 0) || document.querySelector('.custom-context-menu.show') || document.body.classList.contains('resizing-active');
         
         if (!blockFetch) {
             window.pywebview.api.get_traffic_list().then(list => {
+                if (pageHidden()) return;
                 const mapped = list.map(item => ({
                     name: item.name,
                     pid: item.pid,
@@ -773,11 +792,39 @@ document.addEventListener('DOMContentLoaded', () => {
                     path: (item.path && item.path !== "None" && item.path !== "Unknown") ? item.path : "path_unknown"
                 }));
                 renderDataGrid('#netmon_window', mapped, cols.netmon, 'pid', false);
-                if (appState.netmonActive) appState.netmonTimer = setTimeout(fetchNetmon, 1000);
-            }).catch(() => { if (appState.netmonActive) appState.netmonTimer = setTimeout(fetchNetmon, 1000); });
+                scheduleNetmonRefresh();
+            }).catch(() => scheduleNetmonRefresh());
         } else {
-            if (appState.netmonActive) appState.netmonTimer = setTimeout(fetchNetmon, 1000);
+            scheduleNetmonRefresh();
         }
+    };
+
+    const onPageVisibilityChange = () => {
+        if (pageHidden()) {
+            clearTimeout(appState.taskmgrTimer);
+            appState.taskmgrTimer = null;
+            clearTimeout(appState.netmonTimer);
+            appState.netmonTimer = null;
+            return;
+        }
+        if (appState.taskmgrActive) {
+            clearTimeout(appState.taskmgrTimer);
+            appState.taskmgrTimer = null;
+            fetchProcs();
+        }
+        if (appState.netmonActive) {
+            clearTimeout(appState.netmonTimer);
+            appState.netmonTimer = null;
+            fetchNetmon();
+        }
+    };
+
+    document.addEventListener('visibilitychange', onPageVisibilityChange);
+    window.pyasWindowHidden = hidden => {
+        const next = hidden === true;
+        if (windowHidden === next) return;
+        windowHidden = next;
+        onPageVisibilityChange();
     };
 
     const showInitializingGrid = (selector, columns, key, defaultChecked = false) => {

@@ -8454,6 +8454,100 @@
             ]
         },
         {
+            "Name": "Attack_Policy_Temp_UAC_Downgrade",
+            "Code": 1151,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 148,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\????????????????????????.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\reg.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\reg.exe"
+            ],
+            "CommandLine": [
+                "reg add hklm\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg add \"hklm\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg add hklm\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg add \"hklm\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg add hklm\\software\\microsoft\\windows\\currentversion\\policies\\system ?t reg_dword ?v enablelua ?d 0 ?f",
+                "reg add \"hklm\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?t reg_dword ?v enablelua ?d 0 ?f",
+                "reg add hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg add \"hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg add hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg add \"hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg add hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system ?t reg_dword ?v enablelua ?d 0 ?f",
+                "reg add \"hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?t reg_dword ?v enablelua ?d 0 ?f",
+                "reg.exe add hklm\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg.exe add \"hklm\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg.exe add hklm\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg.exe add \"hklm\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg.exe add hklm\\software\\microsoft\\windows\\currentversion\\policies\\system ?t reg_dword ?v enablelua ?d 0 ?f",
+                "reg.exe add \"hklm\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?t reg_dword ?v enablelua ?d 0 ?f",
+                "reg.exe add hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg.exe add \"hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?d 0 ?t reg_dword ?f",
+                "reg.exe add hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg.exe add \"hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?v enablelua ?t reg_dword ?d 0 ?f",
+                "reg.exe add hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system ?t reg_dword ?v enablelua ?d 0 ?f",
+                "reg.exe add \"hkey_local_machine\\software\\microsoft\\windows\\currentversion\\policies\\system\" ?t reg_dword ?v enablelua ?d 0 ?f"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ]
+        },
+        {
+            "Name": "Attack_ScheduledTask_Temp_Repeat_Executable",
+            "Code": 1152,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 145,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\??????????\\?????.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\??????????\\??????.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\??????????\\????????.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\schtasks.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\schtasks.exe"
+            ],
+            "CommandLine": [
+                "*/create /sc minute /mo 1 /tn *.exe /tr \"?:\\users\\*\\appdata\\local\\temp\\??????????\\*.exe\" /f",
+                "*/create /f /sc minute /mo 1 /tn *.exe /tr \"?:\\users\\*\\appdata\\local\\temp\\??????????\\*.exe\"",
+                "*/create /tn *.exe /sc minute /mo 1 /tr \"?:\\users\\*\\appdata\\local\\temp\\??????????\\*.exe\" /f",
+                "*/create /tn *.exe /tr \"?:\\users\\*\\appdata\\local\\temp\\??????????\\*.exe\" /sc minute /mo 1 /f",
+                "*/create /sc minute /mo 1 /tr \"?:\\users\\*\\appdata\\local\\temp\\??????????\\*.exe\" /tn *.exe /f",
+                "*/create /sc minute /mo 1 /f /tn *.exe /tr \"?:\\users\\*\\appdata\\local\\temp\\??????????\\*.exe\""
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\*\\*.exe",
+                "\\device\\harddiskvolume*\\users\\*\\*\\appdata\\local\\temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\setup.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\update.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\uninst.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\repair.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\config.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\deploy.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\install.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\updater.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\unins000.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\msiexec.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\setupx64.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\patch.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\agent.exe",
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\*\\helper.exe"
+            ]
+        },
+        {
             "Name": "Attack_Temp_Internet_Shortcut_Autorun",
             "Code": 2045,
             "Kill": false,
@@ -8499,6 +8593,31 @@
             ],
             "TargetExclude": [
                 "\\REGISTRY\\USER\\S-1-5-21-*\\*\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Shell"
+            ]
+        },
+        {
+            "Name": "Attack_Persistence_Temp_User_Run_Helper",
+            "Code": 3134,
+            "Kill": false,
+            "Category": "Registry",
+            "Initiator": [
+                "\\device\\harddiskvolume*\\users\\*\\appdata\\local\\temp\\????????????????????.exe"
+            ],
+            "Target": [
+                "\\Registry\\User\\S-1-5-21-*\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\SysHelper",
+                "\\Registry\\User\\S-1-5-21-*\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\nr"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 145,
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "TargetExclude": [
+                "\\Registry\\User\\S-1-5-21-*\\*\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\SysHelper",
+                "\\Registry\\User\\S-1-5-21-*\\*\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\nr"
             ]
         }
     ]

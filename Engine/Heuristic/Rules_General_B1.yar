@@ -1911,3 +1911,2351 @@ rule TrojanDownloader_WSH_PipelineExecution
             1 of ($eval_*) in (@interpreter[i] .. @interpreter[i]+1150)
         )
 }
+
+rule TrojanDownloader_Linux_TransientFetch
+{
+    meta:
+        description = "Temporary staging with fallback transfer tools, immediate shell dispatch and cleanup or broad permissions"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $fetch0 = "\x77ge\x74" ascii wide nocase
+        $fetch1 = "\x63ur\x6C" ascii wide nocase
+        $fetch2 = "\x74ft\x70" ascii wide nocase
+        $loc0 = "\x63d \x2Ftm\x70" ascii wide nocase
+        $loc1 = "\x63d \x2Fva\x72/r\x75n" ascii wide nocase
+        $loc2 = "\x63d \x2Fde\x76/s\x68m" ascii wide nocase
+        $loc3 = "\x63d \x2Fva\x72/t\x6Dp" ascii wide nocase
+        $loc4 = "\x63d \x2Fmn\x74" ascii wide nocase
+        $url0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $url1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $run0 = "\x73h " ascii wide nocase
+        $run1 = "\x3B./" ascii wide nocase
+        $run2 = "\x20./" ascii wide nocase
+        $run3 = "\x26&.\x2F" ascii wide nocase
+        $run4 = "\x62as\x68 " ascii wide nocase
+        $clean0 = "\x72m \x2Drf\x20" ascii wide nocase
+        $clean1 = "\x72m \x2Df " ascii wide nocase
+        $clean2 = "\x72m \x2Dr " ascii wide nocase
+        $perm0 = "\x63hm\x6Fd \x2Bx" ascii wide nocase
+        $perm1 = "\x63hm\x6Fd \x3777" ascii wide nocase
+        $perm2 = "\x63hm\x6Fd \x3755" ascii wide nocase
+        $busy0 = "\x62us\x79bo\x78" ascii wide nocase
+        $chain0 = "\x3Bcd\x20" ascii wide nocase
+        $chain1 = "\x3B c\x64" ascii wide nocase
+        $chain2 = "\x3Bwg\x65t" ascii wide nocase
+        $chain3 = "\x3Bcu\x72l" ascii wide nocase
+        $chain4 = "\x3Bch\x6Dod" ascii wide nocase
+        $chain5 = "\x3Brm\x20" ascii wide nocase
+        $chain6 = "\x3Bsh\x20" ascii wide nocase
+        $chain7 = "\x3B./" ascii wide nocase
+        $chain8 = "\x26& " ascii wide nocase
+        $chain9 = "\x20&&" ascii wide nocase
+        $chain10 = "\x3Bbu\x73yb\x6Fx" ascii wide nocase
+        $chain11 = "\x3Bca\x74 " ascii wide nocase
+        $chain12 = "\x3Btf\x74p" ascii wide nocase
+        $chain13 = "\x3B w\x67et" ascii wide nocase
+        $chain14 = "\x3B c\x75rl" ascii wide nocase
+        $chain15 = "\x3B c\x68mo\x64" ascii wide nocase
+        $chain16 = "\x3B r\x6D " ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($loc*) and any of ($url*) and any of ($run*) and any of ($chain*) and any of ($fetch*) and
+        ((2 of ($fetch*) and any of ($perm*) and (any of ($clean*) or 2 of ($loc*))) or
+         ($fetch0 and any of ($clean*) and ($busy0 or #fetch0 >= 3 or #clean0 >= 2) and any of ($perm*)))
+}
+
+rule TrojanDownloader_Linux_ShellPipeCleanup
+{
+    meta:
+        description = "Interpreter retrieval in a temporary directory with destructive cleanup and direct pipeline or disposable stage"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $url0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $url1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $sh0 = "\x23!/\x62in\x2Fsh" ascii wide nocase
+        $sh1 = "\x23!/\x62in\x2Fba\x73h" ascii wide nocase
+        $stage0 = "\x63d \x2Ftm\x70" ascii wide nocase
+        $stage1 = "\x63d \x2Fva\x72/r\x75n" ascii wide nocase
+        $stage2 = "\x63d \x2Fde\x76/s\x68m" ascii wide nocase
+        $stage3 = "\x63d \x2Fva\x72/t\x6Dp" ascii wide nocase
+        $get0 = "\x77ge\x74 " ascii wide nocase
+        $get1 = "\x63ur\x6C " ascii wide nocase
+        $pipe0 = "\x7C s\x68" ascii wide nocase
+        $pipe1 = "\x5Esh" ascii wide nocase
+        $pipe2 = "\x3Bsh\x20" ascii wide nocase
+        $pipe3 = "\x3B s\x68 " ascii wide nocase
+        $pipe4 = "\x26& \x73h " ascii wide nocase
+        $pipe5 = "\x2Fbi\x6E/s\x68 " ascii wide nocase
+        $clean0 = "\x72m \x2Drf\x20" ascii wide nocase
+        $clean1 = "\x72m \x2Df " ascii wide nocase
+        $special0 = "\x62us\x79bo\x78" ascii wide nocase
+        $special1 = "\x2Fde\x76/s\x68m" ascii wide nocase
+        $special2 = "\x63hm\x6Fd \x3777" ascii wide nocase
+        $special3 = "\x6Bil\x6Cal\x6C " ascii wide nocase
+        $special4 = "\x70ki\x6Cl " ascii wide nocase
+        $special5 = "\x2Fpr\x6Fc/" ascii wide nocase
+        $special6 = "\x74ft\x70 " ascii wide nocase
+        $special7 = "\x2Fva\x72/r\x75n/" ascii wide nocase
+        $special8 = "\x2Fde\x76/t\x63p/" ascii wide nocase
+        $chain0 = "\x3Bcd\x20" ascii wide nocase
+        $chain1 = "\x3B c\x64" ascii wide nocase
+        $chain2 = "\x3Bwg\x65t" ascii wide nocase
+        $chain3 = "\x3Bcu\x72l" ascii wide nocase
+        $chain4 = "\x3Bch\x6Dod" ascii wide nocase
+        $chain5 = "\x3Brm\x20" ascii wide nocase
+        $chain6 = "\x3Bsh\x20" ascii wide nocase
+        $chain7 = "\x3B./" ascii wide nocase
+        $chain8 = "\x26& " ascii wide nocase
+        $chain9 = "\x20&&" ascii wide nocase
+        $chain10 = "\x3Bbu\x73yb\x6Fx" ascii wide nocase
+        $chain11 = "\x3Bca\x74 " ascii wide nocase
+        $chain12 = "\x3Btf\x74p" ascii wide nocase
+        $chain13 = "\x3B w\x67et" ascii wide nocase
+        $chain14 = "\x3B c\x75rl" ascii wide nocase
+        $chain15 = "\x3B c\x68mo\x64" ascii wide nocase
+        $chain16 = "\x3B r\x6D " ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($url*) and any of ($get*) and any of ($clean*) and any of ($pipe*) and any of ($chain*) and
+        ((any of ($stage*) and (any of ($special*) or #get0 >= 3 or #clean0 >= 2)) or
+         (any of ($sh*) and 2 of ($special*)))
+}
+
+rule Trojan_JS_AutomationCharDispatch
+{
+    meta:
+        description = "Character-built JavaScript passed to runtime evaluation within a Windows automation script"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $com0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $com1 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $com2 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $code0 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $do0 = "\x65va\x6C(" ascii wide nocase
+        $do1 = "\x65va\x6C (" ascii wide nocase
+        $do2 = "\x6Eew\x20Fu\x6Ect\x69on\x28" ascii wide nocase
+        $do3 = "\x6Eew\x20Fu\x6Ect\x69on\x20(" ascii wide nocase
+        $decode0 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $decode1 = "\x2Esp\x6Cit\x28" ascii wide nocase
+        $decode2 = "\x2Ere\x70la\x63e(" ascii wide nocase
+        $decode3 = "\x2Ejo\x69n(" ascii wide nocase
+        $decode4 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $decode5 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $more0 = "\x57Sc\x72ip\x74" ascii wide nocase
+        $more1 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $more2 = "\x58ML\x48TT\x50" ascii wide nocase
+        $more3 = "\x41DO\x44B" ascii wide nocase
+        $more4 = "\x57in\x48tt\x70" ascii wide nocase
+        $more5 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $more6 = "\x2ERu\x6E(" ascii wide nocase
+        $more7 = "\x2EEx\x65c(" ascii wide nocase
+        $os0 = "\x57Sc\x72ip\x74." ascii wide nocase
+        $os1 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $os2 = "\x57Sc\x72ip\x74 " ascii wide nocase
+        $os3 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $os4 = "\x53ch\x65du\x6Ce.\x53er\x76ic\x65" ascii wide nocase
+        $os5 = "\x73ch\x74as\x6Bs" ascii wide nocase
+        $os6 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $os7 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $os8 = "\x25TE\x4DP%" ascii wide nocase
+        $os9 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $os10 = "\x63md\x2Eex\x65" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($os*) and any of ($com*) and $code0 and any of ($do*) and
+        ((2 of ($decode*) and any of ($more*)) or (#code0 >= 12 and any of ($decode*)) or (#com0 >= 3 and any of ($decode*)))
+}
+
+rule Trojan_JS_WindowsObjectDecoder
+{
+    meta:
+        description = "Repeated COM creation alongside a numeric decoder and a second-stage evaluator or file launcher"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $com0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $code0 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $transform0 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $transform1 = "\x2Esp\x6Cit\x28" ascii wide nocase
+        $transform2 = "\x2Ere\x70la\x63e(" ascii wide nocase
+        $transform3 = "\x2Ejo\x69n(" ascii wide nocase
+        $transform4 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $transform5 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $run0 = "\x2ERu\x6E(" ascii wide nocase
+        $run1 = "\x2EEx\x65c(" ascii wide nocase
+        $run2 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $run3 = "\x2ESa\x76eT\x6FFi\x6Ce(" ascii wide nocase
+        $run4 = "\x65va\x6C(" ascii wide nocase
+        $run5 = "\x6Eew\x20Fu\x6Ect\x69on\x28" ascii wide nocase
+        $run6 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $create0 = "\x6Eew\x20Ac\x74iv\x65XO\x62je\x63t" ascii wide nocase
+        $create1 = "\x6Eew\x20 A\x63ti\x76eX\x4Fbj\x65ct" ascii wide nocase
+        $host0 = "\x57Sc\x72ip\x74" ascii wide nocase
+        $host1 = "\x2Eex\x65" ascii wide nocase
+        $host2 = "\x41DO\x44B" ascii wide nocase
+        $host3 = "\x58ML\x48TT\x50" ascii wide nocase
+        $host4 = "\x2Edl\x6C" ascii wide nocase
+        $host5 = "\x2Evb\x73" ascii wide nocase
+        $host6 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host7 = "\x57in\x48tt\x70" ascii wide nocase
+        $os0 = "\x57Sc\x72ip\x74." ascii wide nocase
+        $os1 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $os2 = "\x57Sc\x72ip\x74 " ascii wide nocase
+        $os3 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $os4 = "\x53ch\x65du\x6Ce.\x53er\x76ic\x65" ascii wide nocase
+        $os5 = "\x73ch\x74as\x6Bs" ascii wide nocase
+        $os6 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $os7 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $os8 = "\x25TE\x4DP%" ascii wide nocase
+        $os9 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $os10 = "\x63md\x2Eex\x65" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($os*) and #com0 >= 2 and $code0 and any of ($create*) and any of ($run*) and any of ($host*) and
+        (2 of ($transform*) or (#code0 >= 6 and any of ($transform*)))
+}
+
+rule Trojan_JS_SplitArithmeticEvaluator
+{
+    meta:
+        description = "WSH decoder with string-table reconstruction, dynamic invocation and host-specific automation"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $eval0 = "\x65va\x6C(" ascii wide nocase
+        $eval1 = "\x65va\x6C (" ascii wide nocase
+        $eval2 = "\x6Eew\x20Fu\x6Ect\x69on\x28" ascii wide nocase
+        $pieces0 = "\x2Esp\x6Cit\x28" ascii wide nocase
+        $num0 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $num1 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $num2 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $num3 = "\x53tr\x69ng\x2Efr\x6FmC\x68ar\x43od\x65" ascii wide nocase
+        $swap0 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $swap1 = "\x2Ejo\x69n(" ascii wide nocase
+        $swap2 = "\x2Ere\x70la\x63e(" ascii wide nocase
+        $swap3 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $swap4 = "\x64ec\x6Fde\x55RI\x43om\x70on\x65nt\x28" ascii wide nocase
+        $host0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $host1 = "\x57Sc\x72ip\x74." ascii wide nocase
+        $host2 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $host3 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host4 = "\x2ESa\x76eT\x6FFi\x6Ce(" ascii wide nocase
+        $host5 = "\x4DSX\x4DL2\x2E" ascii wide nocase
+        $host6 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $file0 = "\x2Eex\x65" ascii wide nocase
+        $file1 = "\x2Edl\x6C" ascii wide nocase
+        $file2 = "\x2Evb\x73" ascii wide nocase
+        $file3 = "\x2Esc\x72" ascii wide nocase
+        $file4 = "\x2Eba\x74" ascii wide nocase
+        $file5 = "\x2Ejs" ascii wide nocase
+        $os0 = "\x57Sc\x72ip\x74." ascii wide nocase
+        $os1 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $os2 = "\x57Sc\x72ip\x74 " ascii wide nocase
+        $os3 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $os4 = "\x53ch\x65du\x6Ce.\x53er\x76ic\x65" ascii wide nocase
+        $os5 = "\x73ch\x74as\x6Bs" ascii wide nocase
+        $os6 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $os7 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $os8 = "\x25TE\x4DP%" ascii wide nocase
+        $os9 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $os10 = "\x63md\x2Eex\x65" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($os*) and any of ($eval*) and $pieces0 and any of ($num*) and any of ($host*) and
+        (2 of ($swap*) or (#pieces0 >= 3 and any of ($swap*)) or (2 of ($host*) and any of ($file*)))
+}
+
+rule Trojan_VBS_DecodedShellStage
+{
+    meta:
+        description = "WSH character reconstruction with suppressed errors, hidden shell launch and secondary decoding"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $create0 = "\x43re\x61te\x4Fbj\x65ct" ascii wide nocase
+        $chr0 = "\x43hr\x28" ascii wide nocase
+        $chr1 = "\x43hr\x57(" ascii wide nocase
+        $chr2 = "\x43hr\x57 (" ascii wide nocase
+        $chr3 = "\x43hr\x20(" ascii wide nocase
+        $mask0 = "\x4Fn \x45rr\x6Fr \x52es\x75me\x20Ne\x78t" ascii wide nocase
+        $run0 = "\x2ERu\x6E " ascii wide nocase
+        $run1 = "\x2ERu\x6E(" ascii wide nocase
+        $run2 = "\x2EEx\x65c(" ascii wide nocase
+        $run3 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $run4 = "\x76bH\x69de" ascii wide nocase
+        $decode0 = "\x4Did\x28" ascii wide nocase
+        $decode1 = "\x4Did\x20(" ascii wide nocase
+        $decode2 = "\x45xe\x63ut\x65 " ascii wide nocase
+        $decode3 = "\x45xe\x63ut\x65Gl\x6Fba\x6C" ascii wide nocase
+        $decode4 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $decode5 = "\x52ep\x6Cac\x65(" ascii wide nocase
+        $decode6 = "\x43In\x74(" ascii wide nocase
+        $decode7 = "\x53pl\x69t(" ascii wide nocase
+        $stage0 = "\x2Eex\x65" ascii wide nocase
+        $stage1 = "\x25TE\x4DP%" ascii wide nocase
+        $stage2 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage3 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage4 = "\x2Eba\x74" ascii wide nocase
+        $stage5 = "\x2Evb\x73" ascii wide nocase
+        $stage6 = "\x41pp\x44at\x61" ascii wide nocase
+        $stage7 = "\x2Edl\x6C" ascii wide nocase
+        $stage8 = "\x52ea\x64Al\x6C" ascii wide nocase
+        $stage9 = "\x41DO\x44B" ascii wide nocase
+        $stage10 = "\x2Eps\x31" ascii wide nocase
+        $stage11 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $hide0 = "\x2C 0\x2C" ascii wide nocase
+        $hide1 = "\x2C0," ascii wide nocase
+        $hide2 = "\x76bH\x69de" ascii wide nocase
+        $hide3 = "\x68id\x64en" ascii wide nocase
+        $hide4 = "\x2C0:" ascii wide nocase
+        $hide5 = "\x2C 0\x3A" ascii wide nocase
+        $hide6 = "\x2C0)" ascii wide nocase
+        $hide7 = "\x2C 0\x29" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        $host0 and $create0 and any of ($chr*) and any of ($run*) and any of ($hide*) and
+        any of ($stage*) and ((#chr0 + #chr1 >= 15 and any of ($decode*)) or
+        ($mask0 and 3 of ($decode*) and (#chr0 + #chr1 >= 3 or $chr1)))
+}
+
+rule TrojanDownloader_VBS_InMemoryResponse
+{
+    meta:
+        description = "VBScript passes downloaded response content to a dynamic evaluator or a secondary hidden host"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $create0 = "\x43re\x61te\x4Fbj\x65ct" ascii wide nocase
+        $create1 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $http0 = "\x78ml\x68tt\x70" ascii wide nocase
+        $http1 = "\x77in\x68tt\x70" ascii wide nocase
+        $http2 = "\x2EOp\x65n \x22GE\x54\x22" ascii wide nocase
+        $http3 = "\x2EOp\x65n(\x22GE\x54\x22" ascii wide nocase
+        $reply0 = "\x52es\x70on\x73eT\x65xt" ascii wide nocase
+        $reply1 = "\x52es\x70on\x73eB\x6Fdy" ascii wide nocase
+        $run0 = "\x45xe\x63ut\x65Gl\x6Fba\x6C" ascii wide nocase
+        $run1 = "\x45xe\x63ut\x65 " ascii wide nocase
+        $run2 = "\x45va\x6C(" ascii wide nocase
+        $run3 = "\x45xe\x63ut\x65(" ascii wide nocase
+        $run4 = "\x2ERu\x6E " ascii wide nocase
+        $run5 = "\x2ERu\x6E(" ascii wide nocase
+        $link0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $link1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $hide0 = "\x4Fn \x45rr\x6Fr \x52es\x75me\x20Ne\x78t" ascii wide nocase
+        $hide1 = "\x43hr\x28" ascii wide nocase
+        $hide2 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $hide3 = "\x76bH\x69de" ascii wide nocase
+        $hide4 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $hide5 = "\x53tr\x52ev\x65rs\x65" ascii wide nocase
+        $hide6 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $hide7 = "\x25TE\x4DP%" ascii wide nocase
+        $hide8 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $hide9 = "\x4DSH\x54A" ascii wide nocase
+        $hide10 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $invoke0 = "\x45xe\x63ut\x65(\x22" ascii wide nocase
+        $invoke1 = "\x45xe\x63ut\x65 " ascii wide nocase
+        $invoke2 = "\x45xe\x63ut\x65Gl\x6Fba\x6C " ascii wide nocase
+        $invoke3 = "\x2ERu\x6E " ascii wide nocase
+        $invoke4 = "\x2ERu\x6E(" ascii wide nocase
+        $invoke5 = "\x45va\x6C(" ascii wide nocase
+        $vb0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $vb1 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $vb2 = "\x4Fn \x45rr\x6Fr \x52es\x75me\x20Ne\x78t" ascii wide nocase
+        $vb3 = "\x76bH\x69de" ascii wide nocase
+        $vb4 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $vb5 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $vb6 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $vb7 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($vb*) and any of ($invoke*) and any of ($create*) and any of ($http*) and any of ($reply*) and any of ($link*) and
+        ((any of ($run0,$run1,$run2,$run3) and any of ($hide*)) or (any of ($run*) and 3 of ($hide*)))
+}
+
+rule Trojan_PS_ConcealedNetworkEval
+{
+    meta:
+        description = "Concealed PowerShell invocation with web content passed into an evaluator"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $ps0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $ps1 = "\x70ws\x68.e\x78e" ascii wide nocase
+        $hide0 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide1 = "\x2Dwi\x6Edo\x77st\x79le\x20hi\x64de\x6E" ascii wide nocase
+        $hide2 = "\x2Dwi\x6Edo\x77 h\x69dd\x65n" ascii wide nocase
+        $hide3 = "\x2Dwi\x6E h\x69dd\x65n" ascii wide nocase
+        $hide4 = "\x2Dw \x68 " ascii wide nocase
+        $hide5 = "\x20-w\x201 " ascii wide nocase
+        $web0 = "\x44ow\x6Elo\x61dS\x74ri\x6Eg" ascii wide nocase
+        $web1 = "\x2EDo\x77nl\x6Fad\x44at\x61" ascii wide nocase
+        $web2 = "\x49nv\x6Fke\x2DWe\x62Re\x71ue\x73t" ascii wide nocase
+        $web3 = "\x4Eet\x2EWe\x62Cl\x69en\x74" ascii wide nocase
+        $web4 = "\x53ta\x72t-\x42it\x73Tr\x61ns\x66er" ascii wide nocase
+        $web5 = "\x49nv\x6Fke\x2DRe\x73tM\x65th\x6Fd" ascii wide nocase
+        $link0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $link1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $do0 = "\x69ex\x20" ascii wide nocase
+        $do1 = "\x69ex\x28" ascii wide nocase
+        $do2 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn" ascii wide nocase
+        $do3 = "\x5Bsc\x72ip\x74bl\x6Fck\x5D::\x43re\x61te" ascii wide nocase
+        $do4 = "\x3A:L\x6Fad\x28" ascii wide nocase
+        $x0 = "\x2Dno\x70" ascii wide nocase
+        $x1 = "\x2Dep\x20by\x70as\x73" ascii wide nocase
+        $x2 = "\x65xe\x63ut\x69on\x70ol\x69cy\x20by\x70as\x73" ascii wide nocase
+        $x3 = "\x2Dno\x6Ei" ascii wide nocase
+        $x4 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $x5 = "\x2ERe\x70la\x63e(" ascii wide nocase
+        $x6 = "\x2Djo\x69n" ascii wide nocase
+        $x7 = "\x5Bch\x61r]" ascii wide nocase
+        $x8 = "\x2Dex\x65c \x62yp\x61ss" ascii wide nocase
+        $x9 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $ctx0 = "\x20-w\x20hi\x64de\x6E -" ascii wide nocase
+        $ctx1 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $ctx2 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n \x2D" ascii wide nocase
+        $ctx3 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $ctx4 = "\x20-w\x20h " ascii wide nocase
+        $ctx5 = "\x20-w\x201 " ascii wide nocase
+        $ctx6 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $ctx7 = "\x20-w\x69 h\x20" ascii wide nocase
+        $ctx8 = "\x20-w\x69n \x68 " ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($ctx*) and any of ($ps*) and any of ($hide*) and any of ($web*) and any of ($link*) and any of ($do*) and any of ($x*)
+}
+
+rule Trojan_LNK_CommandStager
+{
+    meta:
+        description = "Shell link with chained interpreter retrieval and concealed launch or certificate decoding"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $ps0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $ps1 = "\x70ws\x68.e\x78e" ascii wide nocase
+        $ps2 = "\x6Dsh\x74a" ascii wide nocase
+        $ps3 = "\x72un\x64ll\x332" ascii wide nocase
+        $ps4 = "\x72eg\x73vr\x332" ascii wide nocase
+        $ps5 = "\x77sc\x72ip\x74" ascii wide nocase
+        $ps6 = "\x63sc\x72ip\x74" ascii wide nocase
+        $host0 = "\x63md\x2Eex\x65" ascii wide nocase
+        $host1 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $host2 = "\x63md\x20/c" ascii wide nocase
+        $net0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $net1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $download0 = "\x44ow\x6Elo\x61dF\x69le" ascii wide nocase
+        $download1 = "\x44ow\x6Elo\x61dS\x74ri\x6Eg" ascii wide nocase
+        $download2 = "\x63ur\x6C " ascii wide nocase
+        $download3 = "\x77ge\x74 " ascii wide nocase
+        $download4 = "\x62it\x73ad\x6Din" ascii wide nocase
+        $download5 = "\x63er\x74ut\x69l" ascii wide nocase
+        $download6 = "\x49nv\x6Fke\x2DWe\x62Re\x71ue\x73t" ascii wide nocase
+        $download7 = "\x6Dsh\x74a" ascii wide nocase
+        $download8 = "\x57eb\x43li\x65nt" ascii wide nocase
+        $hide0 = "\x2Dwi\x6Edo\x77st\x79le\x20hi\x64de\x6E" ascii wide nocase
+        $hide1 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide2 = "\x2Dno\x70" ascii wide nocase
+        $hide3 = "\x2Den\x63 " ascii wide nocase
+        $hide4 = "\x20-w\x20h " ascii wide nocase
+        $hide5 = "\x2Fmi\x6E " ascii wide nocase
+        $hide6 = "\x76bh\x69de" ascii wide nocase
+        $hide7 = "\x62yp\x61ss" ascii wide nocase
+        $hide8 = "\x2Dde\x63od\x65" ascii wide nocase
+        $hide9 = "\x20-u\x72lc\x61ch\x65" ascii wide nocase
+        $chain0 = "\x26& " ascii wide nocase
+        $chain1 = "\x25te\x6Dp%" ascii wide nocase
+        $chain2 = "\x25ap\x70da\x74a%" ascii wide nocase
+        $chain3 = "\x2Ejs\x20" ascii wide nocase
+        $chain4 = "\x2Evb\x73" ascii wide nocase
+        $chain5 = "\x2Eps\x31" ascii wide nocase
+        $chain6 = "\x2Eht\x61" ascii wide nocase
+        $chain7 = "\x2Eba\x74" ascii wide nocase
+        $chain8 = "\x2Edl\x6C" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        uint32(0) == 0x4c and uint32(4) == 0x00021401 and any of ($net*) and
+        any of ($download*) and any of ($hide*) and any of ($chain*) and
+        (any of ($ps*) or (any of ($host*) and 2 of ($download*)))
+}
+
+rule Trojan_PS_NativeDelegateStage
+{
+    meta:
+        description = "PowerShell memory loader combines native delegate lookup, allocation and byte reconstruction"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $lookup0 = "\x47et\x50ro\x63Ad\x64re\x73s" ascii wide nocase
+        $lookup1 = "\x55ns\x61fe\x4Eat\x69ve\x4Det\x68od\x73" ascii wide nocase
+        $lookup2 = "\x47et\x4Dod\x75le\x48an\x64le" ascii wide nocase
+        $lookup3 = "\x44ll\x49mp\x6Frt" ascii wide nocase
+        $memory0 = "\x56ir\x74ua\x6CAl\x6Coc" ascii wide nocase
+        $memory1 = "\x56ir\x74ua\x6CPr\x6Fte\x63t" ascii wide nocase
+        $memory2 = "\x4EtA\x6Clo\x63at\x65Vi\x72tu\x61lM\x65mo\x72y" ascii wide nocase
+        $bridge0 = "\x47et\x44el\x65ga\x74eF\x6FrF\x75nc\x74io\x6EPo\x69nt\x65r" ascii wide nocase
+        $bridge1 = "\x52un\x74im\x65.I\x6Ete\x72op\x53er\x76ic\x65s.\x4Dar\x73ha\x6C" ascii wide nocase
+        $bridge2 = "\x4Dar\x73ha\x6C]:\x3ACo\x70y" ascii wide nocase
+        $bridge3 = "\x43re\x61te\x54hr\x65ad" ascii wide nocase
+        $bytes0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $bytes1 = "\x5BBy\x74e[\x5D" ascii wide nocase
+        $bytes2 = "\x5BBy\x74e \x5D" ascii wide nocase
+        $bytes3 = "\x44ow\x6Elo\x61dD\x61ta" ascii wide nocase
+        $bytes4 = "\x4Dem\x6Fry\x53tr\x65am" ascii wide nocase
+        $bytes5 = "\x30x3\x3000" ascii wide nocase
+        $exe0 = "\x49nv\x6Fke\x28" ascii wide nocase
+        $exe1 = "\x2EIn\x76ok\x65(" ascii wide nocase
+        $exe2 = "\x53ta\x72t-\x53le\x65p" ascii wide nocase
+        $exe3 = "\x57ai\x74Fo\x72Si\x6Egl\x65Ob\x6Aec\x74" ascii wide nocase
+        $exe4 = "\x43re\x61te\x54hr\x65ad" ascii wide nocase
+        $exe5 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn" ascii wide nocase
+        $lang0 = "\x5BSy\x73te\x6D." ascii wide nocase
+        $lang1 = "\x4Eew\x2DOb\x6Aec\x74" ascii wide nocase
+        $lang2 = "\x5BRu\x6Eti\x6De." ascii wide nocase
+        $lang3 = "\x24en\x76:" ascii wide nocase
+        $lang4 = "\x5BBy\x74e[\x5D" ascii wide nocase
+        $lang5 = "\x5BIn\x74Pt\x72]" ascii wide nocase
+        $ptr0 = "\x5BIn\x74Pt\x72]" ascii wide nocase
+        $ptr1 = "\x5BUI\x6EtP\x74r]" ascii wide nocase
+        $ptr2 = "\x5BSy\x73te\x6D.I\x6EtP\x74r]" ascii wide nocase
+        $ptr3 = "\x5BSy\x73te\x6D.R\x75nt\x69me\x2EIn\x74er\x6FpS\x65rv\x69ce\x73.M\x61rs\x68al\x5D" ascii wide nocase
+        $ptr4 = "\x5BRu\x6Eti\x6De.\x49nt\x65ro\x70Se\x72vi\x63es\x2EMa\x72sh\x61l]" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($ptr*) and any of ($lookup*) and any of ($memory*) and any of ($bridge*) and any of ($bytes*) and any of ($exe*) and any of ($lang*)
+}
+
+rule Trojan_BAT_ConcealedStage
+{
+    meta:
+        description = "Batch obfuscation or scripted download combined with concealed secondary interpreter"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $bat0 = "\x40ec\x68o" ascii wide nocase
+        $bat1 = "\x73et\x6Coc\x61l" ascii wide nocase
+        $bat2 = "\x25~d\x700" ascii wide nocase
+        $bat3 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $bat4 = "\x63md\x2Eex\x65" ascii wide nocase
+        $ps0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $ps1 = "\x70ws\x68.e\x78e" ascii wide nocase
+        $hide0 = "\x2Dwi\x6Edo\x77st\x79le\x20hi\x64de\x6E" ascii wide nocase
+        $hide1 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide2 = "\x2Dwi\x6Edo\x77 h\x69dd\x65n" ascii wide nocase
+        $hide3 = "\x2Dwi\x6E h\x69dd\x65n" ascii wide nocase
+        $hide4 = "\x2Dw \x68 " ascii wide nocase
+        $hide5 = "\x20-w\x201 " ascii wide nocase
+        $mask0 = "\x64el\x61ye\x64ex\x70an\x73io\x6E" ascii wide nocase
+        $mask1 = "\x3A~0,1" ascii wide nocase
+        $mask2 = "\x25ra\x6Edo\x6D%" ascii wide nocase
+        $mask3 = "\x67ot\x6F " ascii wide nocase
+        $mask4 = "\x73et\x20/a\x20" ascii wide nocase
+        $mask5 = "\x73et\x20/p\x20" ascii wide nocase
+        $mask6 = "\x63hc\x70 " ascii wide nocase
+        $mask7 = "\x25te\x6Dp%" ascii wide nocase
+        $code0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $code1 = "\x2Den\x63od\x65dc\x6Fmm\x61nd" ascii wide nocase
+        $code2 = "\x2Den\x63 " ascii wide nocase
+        $code3 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn" ascii wide nocase
+        $code4 = "\x69ex\x28" ascii wide nocase
+        $code5 = "\x69ex\x20" ascii wide nocase
+        $code6 = "\x44ow\x6Elo\x61dS\x74ri\x6Eg" ascii wide nocase
+        $code7 = "\x44ow\x6Elo\x61dF\x69le" ascii wide nocase
+        $code8 = "\x20-j\x6Fin\x20" ascii wide nocase
+        $code9 = "\x5Bch\x61r]" ascii wide nocase
+        $code10 = "\x3A:l\x6Fad\x28" ascii wide nocase
+        $code11 = "\x20-e\x20" ascii wide nocase
+        $code12 = "\x2Eps\x31" ascii wide nocase
+        $code13 = "\x20-e\x63 " ascii wide nocase
+        $code14 = "\x2EDo\x77nl\x6Fad\x44at\x61" ascii wide nocase
+        $stage0 = "\x2Dno\x70" ascii wide nocase
+        $stage1 = "\x2Dep\x20by\x70as\x73" ascii wide nocase
+        $stage2 = "\x2Dex\x65cu\x74io\x6Epo\x6Cic\x79 b\x79pa\x73s" ascii wide nocase
+        $stage3 = "\x2Dno\x6Ei" ascii wide nocase
+        $stage4 = "\x20-e\x78ec\x20by\x70as\x73" ascii wide nocase
+        $stage5 = "\x73ta\x72t \x2Fmi\x6E" ascii wide nocase
+        $stage6 = "\x3Enu\x6C" ascii wide nocase
+        $ctx0 = "\x20-w\x20hi\x64de\x6E -" ascii wide nocase
+        $ctx1 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $ctx2 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n \x2D" ascii wide nocase
+        $ctx3 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $ctx4 = "\x20-w\x20h " ascii wide nocase
+        $ctx5 = "\x20-w\x201 " ascii wide nocase
+        $ctx6 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $ctx7 = "\x20-w\x69 h\x20" ascii wide nocase
+        $ctx8 = "\x20-w\x69n \x68 " ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($ctx*) and any of ($bat*) and any of ($ps*) and any of ($hide*) and any of ($code*) and any of ($stage*) and
+        (2 of ($mask*) or (#mask1 >= 10) or (2 of ($code*) and any of ($mask*)))
+}
+
+rule TrojanDownloader_WSH_TemporaryFileDispatch
+{
+    meta:
+        description = "Automation host saves a network response and launches a local staged binary"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct" ascii wide nocase
+        $obj2 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host1 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $host2 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $host3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $host4 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $host5 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host6 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $net0 = "\x57in\x48tt\x70.W\x69nH\x74tp\x52eq\x75es\x74" ascii wide nocase
+        $net1 = "\x58ML\x48TT\x50" ascii wide nocase
+        $net2 = "\x72es\x70on\x73eB\x6Fdy" ascii wide nocase
+        $net3 = "\x72es\x70on\x73eT\x65xt" ascii wide nocase
+        $net4 = "\x53er\x76er\x58ML\x48TT\x50" ascii wide nocase
+        $net5 = "\x2Ese\x6Ed(\x29" ascii wide nocase
+        $net6 = "\x2Ese\x6Ed(\x6Eul\x6C)" ascii wide nocase
+        $bin0 = "\x2Eex\x65" ascii wide nocase
+        $bin1 = "\x2Edl\x6C" ascii wide nocase
+        $bin2 = "\x2Eps\x31" ascii wide nocase
+        $bin3 = "\x2Evb\x73" ascii wide nocase
+        $bin4 = "\x2Eba\x74" ascii wide nocase
+        $bin5 = "\x2Esc\x72" ascii wide nocase
+        $bin6 = "\x2Ejs" ascii wide nocase
+        $bin7 = "\x2Eht\x61" ascii wide nocase
+        $loc0 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
+        $loc1 = "\x25TE\x4DP%" ascii wide nocase
+        $loc2 = "\x25TM\x50%" ascii wide nocase
+        $loc3 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $loc4 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $loc5 = "\x47et\x54em\x70Na\x6De" ascii wide nocase
+        $loc6 = "\x41pp\x44at\x61" ascii wide nocase
+        $loc7 = "\x5C\x5CT\x65mp\x5C\x5C" ascii wide nocase
+        $loc8 = "\x53pe\x63ia\x6CFo\x6Cde\x72s" ascii wide nocase
+        $loc9 = "\x53ta\x72tU\x70" ascii wide nocase
+        $file0 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $file1 = "\x2EWr\x69te\x4Cin\x65" ascii wide nocase
+        $file2 = "\x43re\x61te\x54ex\x74Fi\x6Ce" ascii wide nocase
+        $file3 = "\x4Fpe\x6ETe\x78tF\x69le" ascii wide nocase
+        $file4 = "\x2EWr\x69te\x28" ascii wide nocase
+        $file5 = "\x2EWr\x69te\x20" ascii wide nocase
+        $file6 = "\x2ESa\x76eT\x6FFi\x6Ce " ascii wide nocase
+        $file7 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $run0 = "\x2ERu\x6E(" ascii wide nocase
+        $run1 = "\x2ERu\x6E " ascii wide nocase
+        $run2 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $run3 = "\x2EEx\x65c(" ascii wide nocase
+        $run4 = "\x53he\x6Cl.\x52un" ascii wide nocase
+        $run5 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $url0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $url1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $hide0 = "\x76bH\x69de" ascii wide nocase
+        $hide1 = "\x2C0," ascii wide nocase
+        $hide2 = "\x2C 0\x2C" ascii wide nocase
+        $hide3 = "\x2C 0\x29" ascii wide nocase
+        $hide4 = "\x2C0)" ascii wide nocase
+        $hide5 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide6 = "\x2Dwi\x6Edo\x77st\x79le\x20hi\x64de\x6E" ascii wide nocase
+        $hide7 = "\x20-w\x20h " ascii wide nocase
+        $hide8 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide9 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide10 = "\x57in\x64ow\x53ta\x74e=\x22mi\x6Eim\x69ze\x22" ascii wide nocase
+        $hide11 = "\x77in\x64ow\x2Ere\x73iz\x65To\x280" ascii wide nocase
+        $hide12 = "\x53ho\x77Wi\x6Edo\x77" ascii wide nocase
+        $decode0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $decode1 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $decode2 = "\x2Djo\x69n" ascii wide nocase
+        $decode3 = "\x5Bch\x61r]" ascii wide nocase
+        $decode4 = "\x2ERe\x70la\x63e(" ascii wide nocase
+        $decode5 = "\x2ESp\x6Cit\x28" ascii wide nocase
+        $decode6 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $decode7 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $decode8 = "\x43hr\x57(" ascii wide nocase
+        $decode9 = "\x43hr\x28" ascii wide nocase
+        $decode10 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $decode11 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $decode12 = "\x2Ere\x76er\x73e(" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($obj*) and any of ($host*) and any of ($net*) and any of ($bin*) and any of ($loc*) and any of ($file*) and any of ($run*) and
+        (2 of ($net*) and ($file0 or $file6 or $file7) and ($run0 or $run1 or $run2 or $run3) and (any of ($hide*) or any of ($decode*) or 2 of ($host*)) and (any of ($url*) or any of ($decode*)))
+}
+
+rule TrojanDropper_WSH_EncodedFileLaunch
+{
+    meta:
+        description = "Script host reconstructs encoded binary material and launches a hidden secondary program from writable storage"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct" ascii wide nocase
+        $obj2 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host1 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $host2 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $host3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $host4 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $host5 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host6 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $bin0 = "\x2Eex\x65" ascii wide nocase
+        $bin1 = "\x2Edl\x6C" ascii wide nocase
+        $bin2 = "\x2Eps\x31" ascii wide nocase
+        $bin3 = "\x2Evb\x73" ascii wide nocase
+        $bin4 = "\x2Eba\x74" ascii wide nocase
+        $bin5 = "\x2Esc\x72" ascii wide nocase
+        $bin6 = "\x2Ejs" ascii wide nocase
+        $bin7 = "\x2Eht\x61" ascii wide nocase
+        $loc0 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
+        $loc1 = "\x25TE\x4DP%" ascii wide nocase
+        $loc2 = "\x25TM\x50%" ascii wide nocase
+        $loc3 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $loc4 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $loc5 = "\x47et\x54em\x70Na\x6De" ascii wide nocase
+        $loc6 = "\x41pp\x44at\x61" ascii wide nocase
+        $loc7 = "\x5C\x5CT\x65mp\x5C\x5C" ascii wide nocase
+        $loc8 = "\x53pe\x63ia\x6CFo\x6Cde\x72s" ascii wide nocase
+        $loc9 = "\x53ta\x72tU\x70" ascii wide nocase
+        $file0 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $file1 = "\x2EWr\x69te\x4Cin\x65" ascii wide nocase
+        $file2 = "\x43re\x61te\x54ex\x74Fi\x6Ce" ascii wide nocase
+        $file3 = "\x4Fpe\x6ETe\x78tF\x69le" ascii wide nocase
+        $file4 = "\x2EWr\x69te\x28" ascii wide nocase
+        $file5 = "\x2EWr\x69te\x20" ascii wide nocase
+        $file6 = "\x2ESa\x76eT\x6FFi\x6Ce " ascii wide nocase
+        $file7 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $run0 = "\x2ERu\x6E(" ascii wide nocase
+        $run1 = "\x2ERu\x6E " ascii wide nocase
+        $run2 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $run3 = "\x2EEx\x65c(" ascii wide nocase
+        $run4 = "\x53he\x6Cl.\x52un" ascii wide nocase
+        $run5 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $hide0 = "\x76bH\x69de" ascii wide nocase
+        $hide1 = "\x2C0," ascii wide nocase
+        $hide2 = "\x2C 0\x2C" ascii wide nocase
+        $hide3 = "\x2C 0\x29" ascii wide nocase
+        $hide4 = "\x2C0)" ascii wide nocase
+        $hide5 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide6 = "\x2Dwi\x6Edo\x77st\x79le\x20hi\x64de\x6E" ascii wide nocase
+        $hide7 = "\x20-w\x20h " ascii wide nocase
+        $hide8 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide9 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide10 = "\x57in\x64ow\x53ta\x74e=\x22mi\x6Eim\x69ze\x22" ascii wide nocase
+        $hide11 = "\x77in\x64ow\x2Ere\x73iz\x65To\x280" ascii wide nocase
+        $hide12 = "\x53ho\x77Wi\x6Edo\x77" ascii wide nocase
+        $codec0 = "\x62in\x2Eba\x73e6\x34" ascii wide nocase
+        $codec1 = "\x62in\x2Ehe\x78" ascii wide nocase
+        $codec2 = "\x6Eod\x65Ty\x70ed\x56al\x75e" ascii wide nocase
+        $codec3 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $codec4 = "\x4Dic\x72os\x6Fft\x2EXM\x4CDO\x4D" ascii wide nocase
+        $codec5 = "\x2EDa\x74aT\x79pe" ascii wide nocase
+        $drop0 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $drop1 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $drop2 = "\x57ri\x74eA\x6ClB\x79te\x73" ascii wide nocase
+        $drop3 = "\x2EWr\x69te\x54ex\x74" ascii wide nocase
+        $drop4 = "\x43re\x61te\x54ex\x74Fi\x6Ce" ascii wide nocase
+        $decode0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $decode1 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $decode2 = "\x2Djo\x69n" ascii wide nocase
+        $decode3 = "\x5Bch\x61r]" ascii wide nocase
+        $decode4 = "\x2ERe\x70la\x63e(" ascii wide nocase
+        $decode5 = "\x2ESp\x6Cit\x28" ascii wide nocase
+        $decode6 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $decode7 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $decode8 = "\x43hr\x57(" ascii wide nocase
+        $decode9 = "\x43hr\x28" ascii wide nocase
+        $decode10 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $decode11 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $decode12 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $win0 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $win1 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $win2 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $win3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $win4 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s" ascii wide nocase
+        $win5 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $win6 = "\x57Sc\x72ip\x74.S\x68el\x6C.1" ascii wide nocase
+        $win7 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $win8 = "\x25CO\x4DSP\x45C%" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($obj*) and any of ($host*) and any of ($bin*) and any of ($loc*) and any of ($file*) and any of ($run*) and any of ($codec*) and any of ($drop*) and
+        (any of ($win*) and (2 of ($codec*) and any of ($hide*) and ($run0 or $run1 or $run2 or $run3) and (any of ($decode*) or 2 of ($drop*))))
+}
+
+rule Trojan_VBS_RebuiltDynamicStage
+{
+    meta:
+        description = "VBScript rebuilds and dispatches hidden text with runtime execution and automation or nested decoding"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $chr0 = "\x43hr\x28" ascii wide nocase
+        $chr1 = "\x43hr\x57(" ascii wide nocase
+        $chr2 = "\x43hr\x20(" ascii wide nocase
+        $chr3 = "\x43hr\x57 (" ascii wide nocase
+        $mid0 = "\x4Did\x28" ascii wide nocase
+        $mid1 = "\x52ep\x6Cac\x65(" ascii wide nocase
+        $mid2 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $mid3 = "\x53pl\x69t(" ascii wide nocase
+        $mid4 = "\x43In\x74(" ascii wide nocase
+        $mid5 = "\x41sc\x28" ascii wide nocase
+        $mid6 = "\x58or\x20" ascii wide nocase
+        $mid7 = "\x26H" ascii wide nocase
+        $ev0 = "\x45xe\x63ut\x65Gl\x6Fba\x6C " ascii wide nocase
+        $ev1 = "\x45xe\x63ut\x65 " ascii wide nocase
+        $ev2 = "\x45xe\x63ut\x65(" ascii wide nocase
+        $ev3 = "\x45va\x6C(" ascii wide nocase
+        $env0 = "\x4Fn \x45rr\x6Fr \x52es\x75me\x20Ne\x78t" ascii wide nocase
+        $env1 = "\x44im\x20" ascii wide nocase
+        $env2 = "\x4Fpt\x69on\x20Ex\x70li\x63it" ascii wide nocase
+        $env3 = "\x45nd\x20Fu\x6Ect\x69on" ascii wide nocase
+        $env4 = "\x45nd\x20Su\x62" ascii wide nocase
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host1 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $host2 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $host3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $host4 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $host5 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host6 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $ob0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $ob1 = "\x43re\x61te\x4Fbj\x65ct" ascii wide nocase
+        $ob2 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $low0 = "\x76bH\x69de" ascii wide nocase
+        $low1 = "\x2ERu\x6E " ascii wide nocase
+        $low2 = "\x2ERu\x6E(" ascii wide nocase
+        $low3 = "\x2EEx\x65c(" ascii wide nocase
+        $low4 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $low5 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
+        $low6 = "\x2ERe\x61dA\x6Cl" ascii wide nocase
+        $low7 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($chr*) and any of ($mid*) and any of ($ev*) and any of ($env*) and any of ($ob*) and
+        ((2 of ($mid*) and any of ($host*) and (any of ($low*) or #chr0 >= 20 or #chr1 >= 12)) or (3 of ($mid*) and #chr0 >= 40 and any of ($low*)))
+}
+
+rule Trojan_VBS_HiddenSecondaryScript
+{
+    meta:
+        description = "Hidden Windows Script Host launch coupled with reconstructed interpreter text and current-script access"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $run0 = "\x2ERu\x6E(" ascii wide nocase
+        $run1 = "\x2ERu\x6E " ascii wide nocase
+        $run2 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $run3 = "\x2EEx\x65c(" ascii wide nocase
+        $run4 = "\x53he\x6Cl.\x52un" ascii wide nocase
+        $run5 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct" ascii wide nocase
+        $obj2 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $mask0 = "\x76bH\x69de" ascii wide nocase
+        $mask1 = "\x2C0," ascii wide nocase
+        $mask2 = "\x2C 0\x2C" ascii wide nocase
+        $mask3 = "\x2C 0\x29" ascii wide nocase
+        $mask4 = "\x2C0)" ascii wide nocase
+        $mask5 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $mask6 = "\x2Dwi\x6Edo\x77st\x79le\x20hi\x64de\x6E" ascii wide nocase
+        $mask7 = "\x20-w\x20h " ascii wide nocase
+        $mask8 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $mask9 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $mask10 = "\x57in\x64ow\x53ta\x74e=\x22mi\x6Eim\x69ze\x22" ascii wide nocase
+        $mask11 = "\x77in\x64ow\x2Ere\x73iz\x65To\x280" ascii wide nocase
+        $mask12 = "\x53ho\x77Wi\x6Edo\x77" ascii wide nocase
+        $data0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $data1 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $data2 = "\x2Djo\x69n" ascii wide nocase
+        $data3 = "\x5Bch\x61r]" ascii wide nocase
+        $data4 = "\x2ERe\x70la\x63e(" ascii wide nocase
+        $data5 = "\x2ESp\x6Cit\x28" ascii wide nocase
+        $data6 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $data7 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $data8 = "\x43hr\x57(" ascii wide nocase
+        $data9 = "\x43hr\x28" ascii wide nocase
+        $data10 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $data11 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $data12 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage2 = "\x6Dsh\x74a" ascii wide nocase
+        $stage3 = "\x72un\x64ll\x332" ascii wide nocase
+        $stage4 = "\x72eg\x73vr\x332" ascii wide nocase
+        $stage5 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage6 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage7 = "\x73ch\x74as\x6Bs" ascii wide nocase
+        $stage8 = "\x25CO\x4DSP\x45C%" ascii wide nocase
+        $self0 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $self1 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $self2 = "\x2ERe\x61dA\x6Cl" ascii wide nocase
+        $self3 = "\x4Fpe\x6ETe\x78tF\x69le" ascii wide nocase
+        $self4 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
+        $self5 = "\x25TE\x4DP%" ascii wide nocase
+        $self6 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $self7 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $vb0 = "\x4Fn \x45rr\x6Fr \x52es\x75me\x20Ne\x78t" ascii wide nocase
+        $vb1 = "\x76bH\x69de" ascii wide nocase
+        $vb2 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $vb3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $vb4 = "\x45nd\x20Su\x62" ascii wide nocase
+        $vb5 = "\x45nd\x20Fu\x6Ect\x69on" ascii wide nocase
+        $vb6 = "\x44im\x20" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($run*) and any of ($host*) and any of ($obj*) and any of ($mask*) and any of ($data*) and any of ($stage*) and any of ($self*) and any of ($vb*) and
+        (any of ($run0,$run1,$run2,$run3) and (2 of ($data*) or 2 of ($self*) or 2 of ($vb*) or #data9 >= 6))
+}
+
+rule Trojan_HTA_ConcealedHost
+{
+    meta:
+        description = "HTML application invokes a hidden command stage with concealment and decoding or remote retrieval"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $html0 = "\x3Csc\x72ip\x74" ascii wide nocase
+        $w0 = "\x68ta\x3Aap\x70li\x63at\x69on" ascii wide nocase
+        $w1 = "\x77in\x64ow\x2Ere\x73iz\x65To\x28" ascii wide nocase
+        $w2 = "\x77in\x64ow\x2Emo\x76eT\x6F(" ascii wide nocase
+        $w3 = "\x73el\x66.c\x6Cos\x65(" ascii wide nocase
+        $w4 = "\x77in\x64ow\x2Ecl\x6Fse\x28" ascii wide nocase
+        $w5 = "\x77in\x64ow\x73ta\x74e=" ascii wide nocase
+        $w6 = "\x73ho\x77in\x74as\x6Bba\x72=" ascii wide nocase
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct" ascii wide nocase
+        $obj2 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $exec0 = "\x2ERu\x6E(" ascii wide nocase
+        $exec1 = "\x2ERu\x6E " ascii wide nocase
+        $exec2 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $exec3 = "\x2EEx\x65c(" ascii wide nocase
+        $exec4 = "\x53he\x6Cl.\x52un" ascii wide nocase
+        $exec5 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage2 = "\x6Dsh\x74a" ascii wide nocase
+        $stage3 = "\x72un\x64ll\x332" ascii wide nocase
+        $stage4 = "\x72eg\x73vr\x332" ascii wide nocase
+        $stage5 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage6 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage7 = "\x73ch\x74as\x6Bs" ascii wide nocase
+        $stage8 = "\x25CO\x4DSP\x45C%" ascii wide nocase
+        $hide0 = "\x76bH\x69de" ascii wide nocase
+        $hide1 = "\x2C0," ascii wide nocase
+        $hide2 = "\x2C 0\x2C" ascii wide nocase
+        $hide3 = "\x2C 0\x29" ascii wide nocase
+        $hide4 = "\x2C0)" ascii wide nocase
+        $hide5 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide6 = "\x2Dwi\x6Edo\x77st\x79le\x20hi\x64de\x6E" ascii wide nocase
+        $hide7 = "\x20-w\x20h " ascii wide nocase
+        $hide8 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide9 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide10 = "\x57in\x64ow\x53ta\x74e=\x22mi\x6Eim\x69ze\x22" ascii wide nocase
+        $hide11 = "\x77in\x64ow\x2Ere\x73iz\x65To\x280" ascii wide nocase
+        $hide12 = "\x53ho\x77Wi\x6Edo\x77" ascii wide nocase
+        $url0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $url1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $decode0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $decode1 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $decode2 = "\x2Djo\x69n" ascii wide nocase
+        $decode3 = "\x5Bch\x61r]" ascii wide nocase
+        $decode4 = "\x2ERe\x70la\x63e(" ascii wide nocase
+        $decode5 = "\x2ESp\x6Cit\x28" ascii wide nocase
+        $decode6 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $decode7 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $decode8 = "\x43hr\x57(" ascii wide nocase
+        $decode9 = "\x43hr\x28" ascii wide nocase
+        $decode10 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $decode11 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $decode12 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $flag0 = "\x62yp\x61ss" ascii wide nocase
+        $flag1 = "\x2Dno\x70" ascii wide nocase
+        $flag2 = "\x2Den\x63 " ascii wide nocase
+        $flag3 = "\x20-e\x20" ascii wide nocase
+        $flag4 = "\x45xe\x63ut\x69on\x50ol\x69cy" ascii wide nocase
+        $flag5 = "\x20-e\x78ec\x20" ascii wide nocase
+        $flag6 = "\x20-e\x63 " ascii wide nocase
+        $flag7 = "\x69ex\x20" ascii wide nocase
+        $flag8 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn" ascii wide nocase
+        $flag9 = "\x44ow\x6Elo\x61dS\x74ri\x6Eg" ascii wide nocase
+        $flag10 = "\x44ow\x6Elo\x61dF\x69le" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($html*) and any of ($w*) and any of ($obj*) and any of ($exec*) and any of ($stage*) and any of ($hide*) and
+        (any of ($exec0,$exec1,$exec2,$exec3) and (any of ($flag*) or (any of ($url*) and any of ($decode*))))
+}
+
+rule Trojan_PS_CompressedDynamicEvaluation
+{
+    meta:
+        description = "PowerShell converts a compressed byte stream to script text followed by dynamic evaluation or managed entry invocation"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $enc0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $enc1 = "\x5BBy\x74e[\x5D" ascii wide nocase
+        $enc2 = "\x5Bby\x74e \x5D" ascii wide nocase
+        $enc3 = "\x44ow\x6Elo\x61dD\x61ta" ascii wide nocase
+        $zip0 = "\x47Zi\x70St\x72ea\x6D" ascii wide nocase
+        $zip1 = "\x44ef\x6Cat\x65St\x72ea\x6D" ascii wide nocase
+        $zip2 = "\x43om\x70re\x73si\x6FnM\x6Fde\x5D::\x44ec\x6Fmp\x72es\x73" ascii wide nocase
+        $zip3 = "\x49O.\x43om\x70re\x73si\x6Fn" ascii wide nocase
+        $stream0 = "\x4Dem\x6Fry\x53tr\x65am" ascii wide nocase
+        $stream1 = "\x53tr\x65am\x52ea\x64er" ascii wide nocase
+        $stream2 = "\x52ea\x64To\x45nd" ascii wide nocase
+        $exec0 = "\x69ex\x20" ascii wide nocase
+        $exec1 = "\x69ex\x28" ascii wide nocase
+        $exec2 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn" ascii wide nocase
+        $exec3 = "\x5Bsc\x72ip\x74bl\x6Fck\x5D::\x43re\x61te" ascii wide nocase
+        $exec4 = "\x3A:L\x6Fad\x28" ascii wide nocase
+        $exec5 = "\x2EEn\x74ry\x50oi\x6Et" ascii wide nocase
+        $lang0 = "\x4Eew\x2DOb\x6Aec\x74" ascii wide nocase
+        $lang1 = "\x5BSy\x73te\x6D." ascii wide nocase
+        $lang2 = "\x5BIO\x2E" ascii wide nocase
+        $lang3 = "\x5BTe\x78t.\x45nc\x6Fdi\x6Eg]" ascii wide nocase
+        $lang4 = "\x24en\x76:" ascii wide nocase
+        $lang5 = "\x5BCo\x6Eve\x72t]" ascii wide nocase
+        $call0 = "\x2EIn\x76ok\x65(" ascii wide nocase
+        $call1 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $call2 = "\x2ERe\x61dT\x6FEn\x64(" ascii wide nocase
+        $call3 = "\x2Djo\x69n" ascii wide nocase
+        $call4 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67(" ascii wide nocase
+        $call5 = "\x47et\x2DVa\x72ia\x62le" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($enc*) and any of ($zip*) and any of ($stream*) and any of ($exec*) and any of ($lang*) and any of ($call*) and
+        ((2 of ($stream*) and 2 of ($lang*)) or (2 of ($zip*) and 2 of ($call*)))
+}
+
+rule Trojan_PS_TransformedEval
+{
+    meta:
+        description = "Secondary evaluation of reconstructed data through byte encoding with dynamic command or concealed launch evidence"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $cast0 = "\x5BTe\x78t.\x45nc\x6Fdi\x6Eg]" ascii wide nocase
+        $cast1 = "\x5BSy\x73te\x6D.T\x65xt\x2EEn\x63od\x69ng\x5D" ascii wide nocase
+        $cast2 = "\x5BCo\x6Eve\x72t]" ascii wide nocase
+        $cast3 = "\x5BSy\x73te\x6D.C\x6Fnv\x65rt\x5D" ascii wide nocase
+        $cast4 = "\x5BBy\x74e[\x5D" ascii wide nocase
+        $decode0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67(" ascii wide nocase
+        $decode1 = "\x47et\x53tr\x69ng\x28" ascii wide nocase
+        $decode2 = "\x47et\x42yt\x65s(" ascii wide nocase
+        $run0 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn " ascii wide nocase
+        $run1 = "\x69ex\x28" ascii wide nocase
+        $run2 = "\x69ex\x20" ascii wide nocase
+        $run3 = "\x5BSc\x72ip\x74Bl\x6Fck\x5D::\x43re\x61te\x28" ascii wide nocase
+        $run4 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn(" ascii wide nocase
+        $veil0 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $veil1 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $veil2 = "\x20-n\x6Fp " ascii wide nocase
+        $veil3 = "\x20-n\x6Fni\x20" ascii wide nocase
+        $veil4 = "\x20by\x70as\x73 " ascii wide nocase
+        $veil5 = "\x20-j\x6Fin\x20" ascii wide nocase
+        $veil6 = "\x2ERe\x70la\x63e(" ascii wide nocase
+        $veil7 = "\x20-b\x78or\x20" ascii wide nocase
+        $veil8 = "\x5Bch\x61r]" ascii wide nocase
+        $veil9 = "\x20-f\x20" ascii wide nocase
+        $veil10 = "\x2ESp\x6Cit\x28" ascii wide nocase
+        $obj0 = "\x24en\x76:" ascii wide nocase
+        $obj1 = "\x4Eew\x2DOb\x6Aec\x74" ascii wide nocase
+        $obj2 = "\x24PS\x48om\x65" ascii wide nocase
+        $obj3 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $obj4 = "\x2EIn\x76ok\x65(" ascii wide nocase
+        $obj5 = "\x53et\x2DAl\x69as" ascii wide nocase
+        $obj6 = "\x53ta\x72t-\x50ro\x63es\x73" ascii wide nocase
+        $obj7 = "\x5BSt\x72in\x67]:\x3AJo\x69n" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($cast*) and any of ($decode*) and any of ($run*) and any of ($veil*) and any of ($obj*) and
+        (2 of ($decode*) and 2 of ($veil*) and (2 of ($obj*) or 2 of ($cast*)))
+}
+
+rule Trojan_LNK_StagedCommand
+{
+    meta:
+        description = "Windows shortcut hands a network or decoded payload to a nested concealed interpreter"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $host0 = "\x63md\x2Eex\x65" ascii wide nocase
+        $host1 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $host2 = "\x63md\x20/c" ascii wide nocase
+        $host3 = "\x63md\x20/v" ascii wide nocase
+        $ps0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $ps1 = "\x70ws\x68.e\x78e" ascii wide nocase
+        $ps2 = "\x6Dsh\x74a" ascii wide nocase
+        $ps3 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $ps4 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $link0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $link1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $flag0 = "\x2Den\x63 " ascii wide nocase
+        $flag1 = "\x20-e\x20" ascii wide nocase
+        $flag2 = "\x20-e\x63 " ascii wide nocase
+        $flag3 = "\x20-e\x6Eco\x64ed\x63om\x6Dan\x64" ascii wide nocase
+        $flag4 = "\x20-n\x6Fp" ascii wide nocase
+        $flag5 = "\x20-n\x6Fni" ascii wide nocase
+        $flag6 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $flag7 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $flag8 = "\x20-e\x70 b\x79pa\x73s" ascii wide nocase
+        $flag9 = "\x20-e\x78ec\x75ti\x6Fnp\x6Fli\x63y \x62yp\x61ss" ascii wide nocase
+        $flag10 = "\x2Fmi\x6E " ascii wide nocase
+        $flag11 = "\x20-w\x20h " ascii wide nocase
+        $file0 = "\x25TE\x4DP%" ascii wide nocase
+        $file1 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $file2 = "\x2Evb\x73" ascii wide nocase
+        $file3 = "\x2Eps\x31" ascii wide nocase
+        $file4 = "\x2Eba\x74" ascii wide nocase
+        $file5 = "\x2Ejs\x20" ascii wide nocase
+        $file6 = "\x2Edl\x6C" ascii wide nocase
+        $file7 = "\x2Eht\x61" ascii wide nocase
+        $file8 = "\x2Eex\x65 " ascii wide nocase
+        $file9 = "\x2Ezi\x70" ascii wide nocase
+        $file10 = "\x25pu\x62li\x63%" ascii wide nocase
+        $file11 = "\x25us\x65rp\x72of\x69le\x25" ascii wide nocase
+        $fetch0 = "\x63ur\x6C " ascii wide nocase
+        $fetch1 = "\x77ge\x74 " ascii wide nocase
+        $fetch2 = "\x63er\x74ut\x69l" ascii wide nocase
+        $fetch3 = "\x49nv\x6Fke\x2DWe\x62Re\x71ue\x73t" ascii wide nocase
+        $fetch4 = "\x4Eet\x2EWe\x62Cl\x69en\x74" ascii wide nocase
+        $fetch5 = "\x44ow\x6Elo\x61dF\x69le" ascii wide nocase
+        $fetch6 = "\x53ta\x72t-\x42it\x73Tr\x61ns\x66er" ascii wide nocase
+        $fetch7 = "\x62it\x73ad\x6Din" ascii wide nocase
+        $fetch8 = "\x2EDo\x77nl\x6Fad\x53tr\x69ng" ascii wide nocase
+        $fetch9 = "\x2EDo\x77nl\x6Fad\x44at\x61" ascii wide nocase
+        $fetch10 = "\x6Dsh\x74a " ascii wide nocase
+        $fetch11 = "\x20-u\x72i " ascii wide nocase
+        $shell0 = "\x69ex\x20" ascii wide nocase
+        $shell1 = "\x69ex\x28" ascii wide nocase
+        $shell2 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn" ascii wide nocase
+        $shell3 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $shell4 = "\x73he\x6Cle\x78ec\x75te" ascii wide nocase
+        $shell5 = "\x72un\x64ll\x332" ascii wide nocase
+        $shell6 = "\x72eg\x73vr\x332" ascii wide nocase
+        $shell7 = "\x26& " ascii wide nocase
+        $shell8 = "\x2ERu\x6E(" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($ps*) and any of ($flag*) and
+        (uint32(0)==0x4c and uint32(4)==0x21401 and ((any of ($link*) and any of ($fetch*) and (any of ($shell*) or (2 of ($flag*) and any of ($file*)))) or (any of ($host*) and 3 of ($flag*) and any of ($shell*) and any of ($file*))))
+}
+
+rule TrojanDownloader_Linux_DisposableProcess
+{
+    meta:
+        description = "Unix shell retrieval followed by permission change, launch from temporary storage and process or file removal"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $get0 = "\x77ge\x74 " ascii wide nocase
+        $get1 = "\x63ur\x6C " ascii wide nocase
+        $temp0 = "\x2Ftm\x70/" ascii wide nocase
+        $temp1 = "\x2Fva\x72/t\x6Dp" ascii wide nocase
+        $temp2 = "\x2Fde\x76/s\x68m" ascii wide nocase
+        $temp3 = "\x2Fva\x72/r\x75n" ascii wide nocase
+        $temp4 = "\x2Ftm\x70;" ascii wide nocase
+        $temp5 = "\x2Ftm\x70 " ascii wide nocase
+        $temp6 = "\x2Ftm\x70\x0A" ascii wide nocase
+        $remove0 = "\x72m \x2Drf\x20" ascii wide nocase
+        $remove1 = "\x72m \x2Df " ascii wide nocase
+        $remove2 = "\x6Bil\x6Cal\x6C " ascii wide nocase
+        $remove3 = "\x70ki\x6Cl " ascii wide nocase
+        $remove4 = "\x2Fpr\x6Fc/" ascii wide nocase
+        $remove5 = "\x75nl\x69nk\x20" ascii wide nocase
+        $remove6 = "\x72m \x2Dfr\x20" ascii wide nocase
+        $exec0 = "\x63hm\x6Fd \x2Bx" ascii wide nocase
+        $exec1 = "\x63hm\x6Fd \x3777" ascii wide nocase
+        $exec2 = "\x63hm\x6Fd \x3755" ascii wide nocase
+        $exec3 = "\x63hm\x6Fd \x2Brw\x78" ascii wide nocase
+        $exec4 = "\x63hm\x6Fd \x3077\x37" ascii wide nocase
+        $link0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $link1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $run0 = "\x20./" ascii wide nocase
+        $run1 = "\x3B./" ascii wide nocase
+        $run2 = "\x20&&\x20./" ascii wide nocase
+        $run3 = "\x3Bsh\x20" ascii wide nocase
+        $run4 = "\x3B s\x68 " ascii wide nocase
+        $run5 = "\x73h \x2Ftm\x70/" ascii wide nocase
+        $run6 = "\x2Fbi\x6E/s\x68 " ascii wide nocase
+        $run7 = "\x62as\x68 /\x74mp\x2F" ascii wide nocase
+        $ev0 = "\x2Fde\x76/n\x75ll" ascii wide nocase
+        $ev1 = "\x62us\x79bo\x78" ascii wide nocase
+        $ev2 = "\x6Eoh\x75p " ascii wide nocase
+        $ev3 = "\x32>&\x31" ascii wide nocase
+        $ev4 = "\x74ft\x70 " ascii wide nocase
+        $ev5 = "\x6Bil\x6C -\x39" ascii wide nocase
+        $ev6 = "\x2Fpr\x6Fc/" ascii wide nocase
+        $ev7 = "\x2Fde\x76/s\x68m" ascii wide nocase
+        $ev8 = "\x2Fde\x76/w\x61tc\x68do\x67" ascii wide nocase
+        $ev9 = "\x2Fva\x72/r\x75n" ascii wide nocase
+        $ev10 = "\x2Fbi\x6E/b\x75sy\x62ox" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($get*) and any of ($temp*) and any of ($remove*) and any of ($exec*) and any of ($link*) and any of ($run*) and
+        (((2 of ($ev*) or 2 of ($remove*) or #get0 >= 3 or #get1 >= 3) and ($exec1 or $exec3 or 2 of ($get*) or $remove0)) or (#exec0 >= 3 and #get0 >= 3))
+}
+
+rule TrojanDownloader_Linux_ProcessPrune
+{
+    meta:
+        description = "Shell script combines executable retrieval with cleanup targeting running processes in transient paths"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $get0 = "\x77ge\x74 " ascii wide nocase
+        $get1 = "\x63ur\x6C " ascii wide nocase
+        $get2 = "\x74ft\x70 " ascii wide nocase
+        $get3 = "\x62us\x79bo\x78 w\x67et" ascii wide nocase
+        $temp0 = "\x2Ftm\x70/" ascii wide nocase
+        $temp1 = "\x2Fva\x72/t\x6Dp" ascii wide nocase
+        $temp2 = "\x2Fde\x76/s\x68m" ascii wide nocase
+        $temp3 = "\x2Fva\x72/r\x75n" ascii wide nocase
+        $temp4 = "\x63d \x2Ftm\x70" ascii wide nocase
+        $prune0 = "\x6Bil\x6C -\x39" ascii wide nocase
+        $prune1 = "\x6Bil\x6Cal\x6C " ascii wide nocase
+        $prune2 = "\x70ki\x6Cl " ascii wide nocase
+        $prune3 = "\x2Fpr\x6Fc/" ascii wide nocase
+        $prune4 = "\x70s \x61ux" ascii wide nocase
+        $prune5 = "\x70s \x2Def" ascii wide nocase
+        $link0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $link1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $host0 = "\x23!/\x62in\x2F" ascii wide nocase
+        $host1 = "\x23!/\x75sr\x2Fbi\x6E/" ascii wide nocase
+        $host2 = "\x2Fbi\x6E/b\x75sy\x62ox" ascii wide nocase
+        $host3 = "\x2Fbi\x6E/s\x68 " ascii wide nocase
+        $host4 = "\x63hm\x6Fd " ascii wide nocase
+        $host5 = "\x63ha\x74tr\x20" ascii wide nocase
+        $exp0 = "\x63hm\x6Fd " ascii wide nocase
+        $exp1 = "\x72m \x2Drf\x20" ascii wide nocase
+        $exp2 = "\x72m \x2Df " ascii wide nocase
+        $exp3 = "\x3B./" ascii wide nocase
+        $exp4 = "\x20./" ascii wide nocase
+        $exp5 = "\x2Esh\x20" ascii wide nocase
+        $exp6 = "\x73h \x2F" ascii wide nocase
+        $exp7 = "\x2Fde\x76/s\x68m" ascii wide nocase
+        $exp8 = "\x62us\x79bo\x78" ascii wide nocase
+        $body0 = "\x3Bki\x6Cl " ascii wide nocase
+        $body1 = "\x3B k\x69ll\x20" ascii wide nocase
+        $body2 = "\x3B r\x6D " ascii wide nocase
+        $body3 = "\x3B c\x64 " ascii wide nocase
+        $body4 = "\x3Bcd\x20" ascii wide nocase
+        $body5 = "\x3Bch\x6Dod\x20" ascii wide nocase
+        $body6 = "\x3B c\x68mo\x64 " ascii wide nocase
+        $body7 = "\x3B./" ascii wide nocase
+        $body8 = "\x3Bwg\x65t " ascii wide nocase
+        $body9 = "\x3Bcu\x72l " ascii wide nocase
+        $body10 = "\x2Fpr\x6Fc/\x24" ascii wide nocase
+        $body11 = "\x2Fpr\x6Fc/\x5B" ascii wide nocase
+        $body12 = "\x2Fpr\x6Fc/\x2A" ascii wide nocase
+        $body13 = "\x2Fpr\x6Fc/\x31/" ascii wide nocase
+        $body14 = "\x6Bil\x6C -\x39 $" ascii wide nocase
+        $body15 = "\x2Fde\x76/s\x68m/" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($get*) and any of ($temp*) and any of ($prune*) and any of ($link*) and any of ($host*) and any of ($exp*) and
+        (any of ($body*) and ((2 of ($prune*) or 2 of ($get*) or #get0 >= 3 or #prune0 >= 2) and 2 of ($exp*)))
+}
+
+rule Trojan_JS_AutomationHiddenDecoder
+{
+    meta:
+        description = "Windows automation hosts feed decoded character strings to dynamic execution or run a reconstructed secondary stage"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host1 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $host2 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $host3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $host4 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $host5 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s" ascii wide nocase
+        $host6 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $host7 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $com0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $fs0 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $fs1 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $fs2 = "\x58ML\x48TT\x50" ascii wide nocase
+        $fs3 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72(" ascii wide nocase
+        $fs4 = "\x2Ere\x73po\x6Ese\x42od\x79" ascii wide nocase
+        $fs5 = "\x25TE\x4DP%" ascii wide nocase
+        $fs6 = "\x57in\x48tt\x70" ascii wide nocase
+        $fs7 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $fs8 = "\x2EEx\x70an\x64En\x76ir\x6Fnm\x65nt\x53tr\x69ng\x73" ascii wide nocase
+        $fs9 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $fs10 = "\x43re\x61te\x54ex\x74Fi\x6Ce" ascii wide nocase
+        $call0 = "\x2ERu\x6E(" ascii wide nocase
+        $call1 = "\x2ERu\x6E " ascii wide nocase
+        $call2 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $call3 = "\x2EEx\x65c(" ascii wide nocase
+        $call4 = "\x2EEx\x65c " ascii wide nocase
+        $call5 = "\x2EEx\x65cu\x74e(" ascii wide nocase
+        $num0 = "\x66ro\x6DCh\x61rC\x6Fde\x28" ascii wide nocase
+        $num1 = "\x63ha\x72Co\x64eA\x74(" ascii wide nocase
+        $num2 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $num3 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $num4 = "\x2Esp\x6Cit\x28" ascii wide nocase
+        $num5 = "\x2Ere\x70la\x63e(" ascii wide nocase
+        $num6 = "\x2Ejo\x69n(" ascii wide nocase
+        $num7 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $exe0 = "\x65va\x6C(" ascii wide nocase
+        $exe1 = "\x65va\x6C (" ascii wide nocase
+        $exe2 = "\x6Eew\x20Fu\x6Ect\x69on\x28" ascii wide nocase
+        $exe3 = "\x6Eew\x20Fu\x6Ect\x69on\x20(" ascii wide nocase
+        $use0 = "\x2Eex\x65" ascii wide nocase
+        $use1 = "\x2Edl\x6C" ascii wide nocase
+        $use2 = "\x2Evb\x73" ascii wide nocase
+        $use3 = "\x2Eht\x61" ascii wide nocase
+        $use4 = "\x2Eba\x74" ascii wide nocase
+        $use5 = "\x2Eps\x31" ascii wide nocase
+        $use6 = "\x2Esc\x72" ascii wide nocase
+        $use7 = "\x2Ejs\x20" ascii wide nocase
+        $use8 = "\x2Eln\x6B" ascii wide nocase
+        $use9 = "\x2Ejs\x65" ascii wide nocase
+        $use10 = "\x2Evb\x65" ascii wide nocase
+        $use11 = "\x2Ecm\x64" ascii wide nocase
+        $use12 = "\x2Ezi\x70" ascii wide nocase
+        $ob0 = "\x53tr\x69ng\x2Efr\x6FmC\x68ar\x43od\x65" ascii wide nocase
+        $ob1 = "\x53tr\x69ng\x5B" ascii wide nocase
+        $ob2 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $ob3 = "\x63ha\x72Co\x64eA\x74(" ascii wide nocase
+        $ob4 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $ob5 = "\x64ec\x6Fde\x55RI\x43om\x70on\x65nt\x28" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        $com0 and (any of ($host1,$host2,$host3,$host4,$host5,$host6,$host7) or #host0 >= 3) and any of ($ob*) and ($ob0 or $ob1 or any of ($exe*)) and
+        ((any of ($exe*) and 2 of ($num*) and (any of ($fs*) or any of ($call*) or 2 of ($host*))) or
+         (any of ($call*) and 2 of ($fs*) and any of ($use*) and any of ($num*)))
+}
+
+rule Trojan_VBS_ReassembledInterpreter
+{
+    meta:
+        description = "Repeated VB character conversion paired with hidden interpreter execution and a second transformation"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $w0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $w1 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $w2 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $w3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $w4 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $w5 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s" ascii wide nocase
+        $w6 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $w7 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct\x28" ascii wide nocase
+        $chr0 = "\x43hr\x28" ascii wide nocase
+        $chr1 = "\x43hr\x57(" ascii wide nocase
+        $chr2 = "\x43hr\x20(" ascii wide nocase
+        $chr3 = "\x43hr\x57 (" ascii wide nocase
+        $apply0 = "\x2ERu\x6E(" ascii wide nocase
+        $apply1 = "\x2ERu\x6E " ascii wide nocase
+        $apply2 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $apply3 = "\x2EEx\x65c(" ascii wide nocase
+        $apply4 = "\x2EEx\x65c " ascii wide nocase
+        $apply5 = "\x2EEx\x65cu\x74e(" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage2 = "\x6Dsh\x74a" ascii wide nocase
+        $stage3 = "\x72eg\x73vr\x332" ascii wide nocase
+        $stage4 = "\x72un\x64ll\x332" ascii wide nocase
+        $stage5 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage6 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage7 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $stage8 = "\x73ch\x74as\x6Bs" ascii wide nocase
+        $quiet0 = "\x76bh\x69de" ascii wide nocase
+        $quiet1 = "\x2C0,\x66al\x73e" ascii wide nocase
+        $quiet2 = "\x2C 0\x2C F\x61ls\x65" ascii wide nocase
+        $quiet3 = "\x2C0,\x74ru\x65" ascii wide nocase
+        $quiet4 = "\x2C 0\x2C T\x72ue" ascii wide nocase
+        $quiet5 = "\x2C0)" ascii wide nocase
+        $quiet6 = "\x2C 0\x29" ascii wide nocase
+        $quiet7 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $quiet8 = "\x20-w\x20h " ascii wide nocase
+        $quiet9 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $quiet10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $quiet11 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $quiet12 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x20" ascii wide nocase
+        $quiet13 = "\x20-w\x69nd\x6Fws\x74yl\x65 1" ascii wide nocase
+        $quiet14 = "\x20-w\x201 " ascii wide nocase
+        $quiet15 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $quiet16 = "\x20-w\x20hi\x64" ascii wide nocase
+        $convert0 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $convert1 = "\x52ep\x6Cac\x65(" ascii wide nocase
+        $convert2 = "\x53pl\x69t(" ascii wide nocase
+        $convert3 = "\x58or\x20" ascii wide nocase
+        $convert4 = "\x4Did\x28" ascii wide nocase
+        $convert5 = "\x43In\x74(" ascii wide nocase
+        $convert6 = "\x43Ln\x67(" ascii wide nocase
+        $convert7 = "\x41sc\x28" ascii wide nocase
+        $convert8 = "\x4Aoi\x6E(" ascii wide nocase
+        $convert9 = "\x26H" ascii wide nocase
+        $convert10 = "\x45xe\x63ut\x65 " ascii wide nocase
+        $convert11 = "\x45xe\x63ut\x65Gl\x6Fba\x6C " ascii wide nocase
+        $convert12 = "\x45va\x6C(" ascii wide nocase
+        $vb0 = "\x4Fn \x45rr\x6Fr \x52es\x75me\x20Ne\x78t" ascii wide nocase
+        $vb1 = "\x44im\x20" ascii wide nocase
+        $vb2 = "\x45nd\x20Fu\x6Ect\x69on" ascii wide nocase
+        $vb3 = "\x45nd\x20Su\x62" ascii wide nocase
+        $vb4 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $vb5 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
+        $vb6 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $vb7 = "\x2ERe\x61dA\x6Cl" ascii wide nocase
+        $vb8 = "\x4Fpe\x6ETe\x78tF\x69le" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($w*) and any of ($obj*) and any of ($apply*) and any of ($vb*) and any of ($convert*) and
+        ((#chr0 + #chr1 + #chr2 + #chr3 >= 12 and (any of ($quiet*) or any of ($stage*))) or
+         (3 of ($convert*) and #chr0 + #chr1 + #chr2 + #chr3 >= 4 and any of ($stage*) and any of ($quiet*)))
+}
+
+rule Trojan_VBS_IntegerTextInterpreter
+{
+    meta:
+        description = "VB runtime dispatch after extensive numeric character assembly and a scripted automation context"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $chr0 = "\x43hr\x28" ascii wide nocase
+        $chr1 = "\x43hr\x57(" ascii wide nocase
+        $chr2 = "\x43hr\x20(" ascii wide nocase
+        $chr3 = "\x43hr\x57 (" ascii wide nocase
+        $dynamic0 = "\x45xe\x63ut\x65 " ascii wide nocase
+        $dynamic1 = "\x45xe\x63ut\x65Gl\x6Fba\x6C " ascii wide nocase
+        $dynamic2 = "\x45xe\x63ut\x65(" ascii wide nocase
+        $dynamic3 = "\x45va\x6C(" ascii wide nocase
+        $dynamic4 = "\x45xe\x63ut\x65Gl\x6Fba\x6C(" ascii wide nocase
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct\x28" ascii wide nocase
+        $ctx0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $ctx1 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $ctx2 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $ctx3 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $ctx4 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $ctx5 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s" ascii wide nocase
+        $ctx6 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $ctx7 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $vb0 = "\x4Fn \x45rr\x6Fr \x52es\x75me\x20Ne\x78t" ascii wide nocase
+        $vb1 = "\x44im\x20" ascii wide nocase
+        $vb2 = "\x45nd\x20Fu\x6Ect\x69on" ascii wide nocase
+        $vb3 = "\x45nd\x20Su\x62" ascii wide nocase
+        $vb4 = "\x45nd\x20If" ascii wide nocase
+        $vb5 = "\x53et\x20" ascii wide nocase
+        $vb6 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $vb7 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $nums0 = "\x26H" ascii wide nocase
+        $nums1 = "\x20& " ascii wide nocase
+        $nums2 = "\x43In\x74(" ascii wide nocase
+        $nums3 = "\x43By\x74e(" ascii wide nocase
+        $nums4 = "\x43Ln\x67(" ascii wide nocase
+        $nums5 = "\x58or\x20" ascii wide nocase
+        $nums6 = "\x2B C\x68r" ascii wide nocase
+        $nums7 = "\x2BCh\x72" ascii wide nocase
+        $nums8 = "\x53tr\x52ev\x65rs\x65(" ascii wide nocase
+        $nums9 = "\x4Did\x28" ascii wide nocase
+        $nums10 = "\x53pl\x69t(" ascii wide nocase
+        $nums11 = "\x52ep\x6Cac\x65(" ascii wide nocase
+        $nums12 = "\x41sc\x28" ascii wide nocase
+        $hide0 = "\x76bh\x69de" ascii wide nocase
+        $hide1 = "\x2C0,\x66al\x73e" ascii wide nocase
+        $hide2 = "\x2C 0\x2C F\x61ls\x65" ascii wide nocase
+        $hide3 = "\x2C0,\x74ru\x65" ascii wide nocase
+        $hide4 = "\x2C 0\x2C T\x72ue" ascii wide nocase
+        $hide5 = "\x2C0)" ascii wide nocase
+        $hide6 = "\x2C 0\x29" ascii wide nocase
+        $hide7 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide8 = "\x20-w\x20h " ascii wide nocase
+        $hide9 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $hide11 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide12 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x20" ascii wide nocase
+        $hide13 = "\x20-w\x69nd\x6Fws\x74yl\x65 1" ascii wide nocase
+        $hide14 = "\x20-w\x201 " ascii wide nocase
+        $hide15 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $hide16 = "\x20-w\x20hi\x64" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($dynamic*) and any of ($vb*) and
+        (((#chr0 + #chr1 + #chr2 + #chr3) >= 32 and 2 of ($nums*) and (any of ($obj*) or any of ($ctx*))) or
+         (#chr0 + #chr1 + #chr2 + #chr3 >= 60 and 3 of ($nums*) and ($dynamic1 or $dynamic4 or any of ($hide*))))
+}
+
+rule Trojan_VBS_TransientPersistence
+{
+    meta:
+        description = "WSH startup launch from a writable staging area with self-copy, run registration or secondary hidden interpreter"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $shell0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct\x28" ascii wide nocase
+        $user0 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72(2" ascii wide nocase
+        $user1 = "\x25TE\x4DP%" ascii wide nocase
+        $user2 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $user3 = "\x25TM\x50%" ascii wide nocase
+        $user4 = "\x25LO\x43AL\x41PP\x44AT\x41%" ascii wide nocase
+        $user5 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $user6 = "\x47et\x54em\x70Na\x6De" ascii wide nocase
+        $user7 = "\x2ESp\x65ci\x61lF\x6Fld\x65rs" ascii wide nocase
+        $user8 = "\x41pp\x44at\x61" ascii wide nocase
+        $user9 = "\x5CTe\x6Dp\x5C" ascii wide nocase
+        $copy0 = "\x43op\x79Fi\x6Ce" ascii wide nocase
+        $copy1 = "\x2ECo\x70y " ascii wide nocase
+        $copy2 = "\x2ECo\x70y(" ascii wide nocase
+        $copy3 = "\x43re\x61te\x54ex\x74Fi\x6Ce" ascii wide nocase
+        $copy4 = "\x4Fpe\x6ETe\x78tF\x69le" ascii wide nocase
+        $copy5 = "\x2ERe\x67Wr\x69te" ascii wide nocase
+        $copy6 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $self0 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $self1 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $self2 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s(\x30)" ascii wide nocase
+        $dest0 = "\x5CCu\x72re\x6EtV\x65rs\x69on\x5CRu\x6E" ascii wide nocase
+        $dest1 = "\x5CPr\x6Fgr\x61ms\x5CSt\x61rt\x75p" ascii wide nocase
+        $dest2 = "\x53pe\x63ia\x6CFo\x6Cde\x72s(\x22St\x61rt\x75p\x22" ascii wide nocase
+        $dest3 = "\x5CSt\x61rt\x20Me\x6Eu\x5C\x50ro\x67ra\x6Ds\x5C\x53ta\x72tu\x70" ascii wide nocase
+        $dest4 = "\x73ch\x74as\x6Bs \x2Fcr\x65at\x65" ascii wide nocase
+        $script0 = "\x2Evb\x73" ascii wide nocase
+        $script1 = "\x2Ejs" ascii wide nocase
+        $script2 = "\x2Eba\x74" ascii wide nocase
+        $script3 = "\x2Eps\x31" ascii wide nocase
+        $script4 = "\x2Eex\x65" ascii wide nocase
+        $script5 = "\x2Eht\x61" ascii wide nocase
+        $quiet0 = "\x76bh\x69de" ascii wide nocase
+        $quiet1 = "\x2C0,\x66al\x73e" ascii wide nocase
+        $quiet2 = "\x2C 0\x2C F\x61ls\x65" ascii wide nocase
+        $quiet3 = "\x2C0,\x74ru\x65" ascii wide nocase
+        $quiet4 = "\x2C 0\x2C T\x72ue" ascii wide nocase
+        $quiet5 = "\x2C0)" ascii wide nocase
+        $quiet6 = "\x2C 0\x29" ascii wide nocase
+        $quiet7 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $quiet8 = "\x20-w\x20h " ascii wide nocase
+        $quiet9 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $quiet10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $quiet11 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $quiet12 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x20" ascii wide nocase
+        $quiet13 = "\x20-w\x69nd\x6Fws\x74yl\x65 1" ascii wide nocase
+        $quiet14 = "\x20-w\x201 " ascii wide nocase
+        $quiet15 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $quiet16 = "\x20-w\x20hi\x64" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage2 = "\x6Dsh\x74a" ascii wide nocase
+        $stage3 = "\x72eg\x73vr\x332" ascii wide nocase
+        $stage4 = "\x72un\x64ll\x332" ascii wide nocase
+        $stage5 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage6 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage7 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $stage8 = "\x73ch\x74as\x6Bs" ascii wide nocase
+        $ob0 = "\x2Djo\x69n" ascii wide nocase
+        $ob1 = "\x20-b\x78or\x20" ascii wide nocase
+        $ob2 = "\x5Bch\x61r]" ascii wide nocase
+        $ob3 = "\x63ha\x72co\x64ea\x74(" ascii wide nocase
+        $ob4 = "\x66ro\x6Dch\x61rc\x6Fde\x28" ascii wide nocase
+        $ob5 = "\x63hr\x28" ascii wide nocase
+        $ob6 = "\x63hr\x77(" ascii wide nocase
+        $ob7 = "\x72ep\x6Cac\x65(" ascii wide nocase
+        $ob8 = "\x20-s\x70li\x74 " ascii wide nocase
+        $ob9 = "\x20-r\x65pl\x61ce\x20" ascii wide nocase
+        $ob10 = "\x73tr\x72ev\x65rs\x65(" ascii wide nocase
+        $ob11 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $ob12 = "\x2Df " ascii wide nocase
+        $ob13 = "\x47et\x2DVa\x72ia\x62le" ascii wide nocase
+        $ob14 = "\x20-a\x73 [" ascii wide nocase
+        $ob15 = "\x53ub\x73tr\x69ng\x28" ascii wide nocase
+        $ob16 = "\x2ETo\x43ha\x72Ar\x72ay" ascii wide nocase
+        $run0 = "\x2ERu\x6E(" ascii wide nocase
+        $run1 = "\x2ERu\x6E " ascii wide nocase
+        $run2 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $run3 = "\x2EEx\x65c(" ascii wide nocase
+        $run4 = "\x2EEx\x65c " ascii wide nocase
+        $run5 = "\x2EEx\x65cu\x74e(" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        $shell0 and any of ($obj*) and any of ($user*) and any of ($copy*) and any of ($self*) and any of ($script*) and
+        ((any of ($dest*) and (any of ($quiet*) or any of ($ob*))) or (any of ($quiet*) and any of ($run*) and 2 of ($stage*) and 2 of ($ob*)))
+}
+
+rule Trojan_PS_IndirectByteEvaluation
+{
+    meta:
+        description = "Encoded PowerShell converted to executable text with a hidden host, dynamic dispatch and layered transformation"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $cast0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $cast1 = "\x42as\x6564\x53tr\x69ng" ascii wide nocase
+        $cast2 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $cast3 = "\x5D::\x47et\x53tr\x69ng\x28" ascii wide nocase
+        $cast4 = "\x54ex\x74.E\x6Eco\x64in\x67" ascii wide nocase
+        $run0 = "\x69ex\x20" ascii wide nocase
+        $run1 = "\x69ex\x28" ascii wide nocase
+        $run2 = "\x69nv\x6Fke\x2Dex\x70re\x73si\x6Fn" ascii wide nocase
+        $run3 = "\x26([\x73cr\x69pt\x62lo\x63k]" ascii wide nocase
+        $run4 = "\x5Bsc\x72ip\x74bl\x6Fck\x5D::\x63re\x61te" ascii wide nocase
+        $ob0 = "\x2Djo\x69n" ascii wide nocase
+        $ob1 = "\x20-b\x78or\x20" ascii wide nocase
+        $ob2 = "\x5Bch\x61r]" ascii wide nocase
+        $ob3 = "\x63ha\x72co\x64ea\x74(" ascii wide nocase
+        $ob4 = "\x66ro\x6Dch\x61rc\x6Fde\x28" ascii wide nocase
+        $ob5 = "\x63hr\x28" ascii wide nocase
+        $ob6 = "\x63hr\x77(" ascii wide nocase
+        $ob7 = "\x72ep\x6Cac\x65(" ascii wide nocase
+        $ob8 = "\x20-s\x70li\x74 " ascii wide nocase
+        $ob9 = "\x20-r\x65pl\x61ce\x20" ascii wide nocase
+        $ob10 = "\x73tr\x72ev\x65rs\x65(" ascii wide nocase
+        $ob11 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $ob12 = "\x2Df " ascii wide nocase
+        $ob13 = "\x47et\x2DVa\x72ia\x62le" ascii wide nocase
+        $ob14 = "\x20-a\x73 [" ascii wide nocase
+        $ob15 = "\x53ub\x73tr\x69ng\x28" ascii wide nocase
+        $ob16 = "\x2ETo\x43ha\x72Ar\x72ay" ascii wide nocase
+        $host0 = "\x50ow\x65rS\x68el\x6C" ascii wide nocase
+        $host1 = "\x4Eew\x2DOb\x6Aec\x74" ascii wide nocase
+        $host2 = "\x5BSy\x73te\x6D." ascii wide nocase
+        $host3 = "\x24en\x76:" ascii wide nocase
+        $host4 = "\x5BBy\x74e[\x5D" ascii wide nocase
+        $host5 = "\x5BCo\x6Eve\x72t]" ascii wide nocase
+        $hide0 = "\x76bh\x69de" ascii wide nocase
+        $hide1 = "\x2C0,\x66al\x73e" ascii wide nocase
+        $hide2 = "\x2C 0\x2C F\x61ls\x65" ascii wide nocase
+        $hide3 = "\x2C0,\x74ru\x65" ascii wide nocase
+        $hide4 = "\x2C 0\x2C T\x72ue" ascii wide nocase
+        $hide5 = "\x2C0)" ascii wide nocase
+        $hide6 = "\x2C 0\x29" ascii wide nocase
+        $hide7 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide8 = "\x20-w\x20h " ascii wide nocase
+        $hide9 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $hide11 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide12 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x20" ascii wide nocase
+        $hide13 = "\x20-w\x69nd\x6Fws\x74yl\x65 1" ascii wide nocase
+        $hide14 = "\x20-w\x201 " ascii wide nocase
+        $hide15 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $hide16 = "\x20-w\x20hi\x64" ascii wide nocase
+        $cloak0 = "\x20-n\x6Fp" ascii wide nocase
+        $cloak1 = "\x20-e\x78ec\x75ti\x6Fnp\x6Fli\x63y \x62yp\x61ss" ascii wide nocase
+        $cloak2 = "\x20-e\x70 b\x79pa\x73s" ascii wide nocase
+        $cloak3 = "\x20-n\x6Fni" ascii wide nocase
+        $cloak4 = "\x20-n\x6Fpr\x6Ff" ascii wide nocase
+        $cloak5 = "\x20-e\x78ec\x20by\x70as\x73" ascii wide nocase
+        $cloak6 = "\x20-N\x6FP " ascii wide nocase
+        $cloak7 = "\x20-e\x6Eco\x64ed" ascii wide nocase
+        $cloak8 = "\x20-e\x6Ec " ascii wide nocase
+        $cloak9 = "\x24Er\x72or\x41ct\x69on\x50re\x66er\x65nc\x65" ascii wide nocase
+        $zip0 = "\x44ef\x6Cat\x65St\x72ea\x6D" ascii wide nocase
+        $zip1 = "\x47Zi\x70St\x72ea\x6D" ascii wide nocase
+        $zip2 = "\x49O.\x43om\x70re\x73si\x6Fn" ascii wide nocase
+        $zip3 = "\x2ETo\x43ha\x72Ar\x72ay\x28" ascii wide nocase
+        $zip4 = "\x2Dbx\x6Fr" ascii wide nocase
+        $zip5 = "\x2ERe\x61dT\x6FEn\x64()" ascii wide nocase
+        $zip6 = "\x5Bch\x61r[\x5D]" ascii wide nocase
+        $zip7 = "\x2Dsp\x6Cit\x20" ascii wide nocase
+        $ctx0 = "\x5BSy\x73te\x6D.T\x65xt\x2EEn\x63od\x69ng\x5D::" ascii wide nocase
+        $ctx1 = "\x5BTe\x78t.\x45nc\x6Fdi\x6Eg]\x3A:" ascii wide nocase
+        $ctx2 = "\x5BSy\x73te\x6D.C\x6Fnv\x65rt\x5D::" ascii wide nocase
+        $ctx3 = "\x5BCo\x6Eve\x72t]\x3A:" ascii wide nocase
+        $ctx4 = "\x24Ex\x65cu\x74io\x6ECo\x6Ete\x78t." ascii wide nocase
+        $ctx5 = "\x5BSy\x73te\x6D.I\x4F.M\x65mo\x72yS\x74re\x61m]" ascii wide nocase
+        $ctx6 = "\x5BBy\x74e[\x5D]$" ascii wide nocase
+        $ctx7 = "\x5BBy\x74e[\x5D] \x24" ascii wide nocase
+        $ctx8 = "\x24en\x76:C\x6FmS\x70ec" ascii wide nocase
+        $ctx9 = "\x24en\x76:P\x53Mo\x64ul\x65Pa\x74h" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($ctx*) and (#cast0 + #cast1 + #cast2 + #cast3 + #cast4 >= 3) and any of ($run*) and 2 of ($cast*) and any of ($host*) and
+        ((any of ($hide*) and any of ($cloak*) and any of ($ob*)) or (2 of ($ob*) and 2 of ($host*) and any of ($zip*)))
+}
+
+rule Trojan_BAT_ExpandedCommandRunner
+{
+    meta:
+        description = "Batch string reconstruction combined with a hidden PowerShell stage and dynamic dispatch"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $header0 = "\x40ec\x68o \x6Fff" ascii wide nocase
+        $header1 = "\x40ec\x68o \x6Fff\x20&" ascii wide nocase
+        $header2 = "\x40ec\x68o \x6Fff\x26" ascii wide nocase
+        $header3 = "\x73et\x6Coc\x61l" ascii wide nocase
+        $header4 = "\x63md\x2Eex\x65 /\x63" ascii wide nocase
+        $header5 = "\x25CO\x4DSP\x45C%" ascii wide nocase
+        $set0 = "\x73et\x20" ascii wide nocase
+        $set1 = "\x73et\x20\x22" ascii wide nocase
+        $set2 = "\x73et\x20/a\x20" ascii wide nocase
+        $set3 = "\x73et\x20/p\x20" ascii wide nocase
+        $set4 = "\x67ot\x6F " ascii wide nocase
+        $set5 = "\x63hc\x70 " ascii wide nocase
+        $set6 = "\x45na\x62le\x44el\x61ye\x64Ex\x70an\x73io\x6E" ascii wide nocase
+        $set7 = "\x44is\x61bl\x65De\x6Cay\x65dE\x78pa\x6Esi\x6Fn" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x70ws\x68.e\x78e" ascii wide nocase
+        $hide0 = "\x76bh\x69de" ascii wide nocase
+        $hide1 = "\x2C0,\x66al\x73e" ascii wide nocase
+        $hide2 = "\x2C 0\x2C F\x61ls\x65" ascii wide nocase
+        $hide3 = "\x2C0,\x74ru\x65" ascii wide nocase
+        $hide4 = "\x2C 0\x2C T\x72ue" ascii wide nocase
+        $hide5 = "\x2C0)" ascii wide nocase
+        $hide6 = "\x2C 0\x29" ascii wide nocase
+        $hide7 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide8 = "\x20-w\x20h " ascii wide nocase
+        $hide9 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $hide11 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide12 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x20" ascii wide nocase
+        $hide13 = "\x20-w\x69nd\x6Fws\x74yl\x65 1" ascii wide nocase
+        $hide14 = "\x20-w\x201 " ascii wide nocase
+        $hide15 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $hide16 = "\x20-w\x20hi\x64" ascii wide nocase
+        $run0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $run1 = "\x47et\x53tr\x69ng\x28" ascii wide nocase
+        $run2 = "\x69nv\x6Fke\x2Dex\x70re\x73si\x6Fn" ascii wide nocase
+        $run3 = "\x69ex\x20" ascii wide nocase
+        $run4 = "\x69ex\x28" ascii wide nocase
+        $run5 = "\x2Edo\x77nl\x6Fad\x73tr\x69ng" ascii wide nocase
+        $run6 = "\x2Edo\x77nl\x6Fad\x64at\x61" ascii wide nocase
+        $run7 = "\x2Edo\x77nl\x6Fad\x66il\x65" ascii wide nocase
+        $run8 = "\x57eb\x43li\x65nt" ascii wide nocase
+        $run9 = "\x5Bsc\x72ip\x74bl\x6Fck\x5D::\x43re\x61te" ascii wide nocase
+        $run10 = "\x2EIn\x76ok\x65(" ascii wide nocase
+        $run11 = "\x3A:L\x6Fad\x28" ascii wide nocase
+        $run12 = "\x2Den\x63od\x65dc\x6Fmm\x61nd" ascii wide nocase
+        $run13 = "\x20-e\x6Ec " ascii wide nocase
+        $run14 = "\x20-e\x20" ascii wide nocase
+        $run15 = "\x20-e\x63 " ascii wide nocase
+        $env0 = "\x25ra\x6Edo\x6D%" ascii wide nocase
+        $env1 = "\x25te\x6Dp%" ascii wide nocase
+        $env2 = "\x25ap\x70da\x74a%" ascii wide nocase
+        $env3 = "\x25~d\x700" ascii wide nocase
+        $env4 = "\x25~f\x30" ascii wide nocase
+        $env6 = "\x25wi\x6Edi\x72%" ascii wide nocase
+        $env7 = "\x25sy\x73te\x6Dro\x6Ft%" ascii wide nocase
+        $opts0 = "\x20-n\x6Fp" ascii wide nocase
+        $opts1 = "\x20-e\x78ec\x20by\x70as\x73" ascii wide nocase
+        $opts2 = "\x20-e\x70 b\x79pa\x73s" ascii wide nocase
+        $opts3 = "\x20-e\x78ec\x75ti\x6Fnp\x6Fli\x63y \x62yp\x61ss" ascii wide nocase
+        $opts4 = "\x20-n\x6Fni" ascii wide nocase
+        $opts5 = "\x20-n\x6Fex\x69t" ascii wide nocase
+        $opts6 = "\x20-c\x20" ascii wide nocase
+        $opts7 = "\x20-c\x6Fmm\x61nd\x20" ascii wide nocase
+        $pieces0 = "\x3A~0" ascii wide nocase
+        $pieces1 = "\x3A~1" ascii wide nocase
+        $pieces2 = "\x3A~2" ascii wide nocase
+        $pieces3 = "\x3A~3" ascii wide nocase
+        $pieces4 = "\x3A~4" ascii wide nocase
+        $pieces5 = "\x3A~5" ascii wide nocase
+        $pieces6 = "\x3A~6" ascii wide nocase
+        $pieces7 = "\x3A~7" ascii wide nocase
+        $pieces8 = "\x3A~8" ascii wide nocase
+        $pieces9 = "\x3A~9" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($header*) and any of ($set*) and any of ($stage*) and any of ($hide*) and any of ($run*) and 2 of ($header*) and
+        ((#set0 >= 18 and (2 of ($env*) or any of ($opts*) or 2 of ($run*))) or (3 of ($pieces*) and any of ($opts*)) or
+         (2 of ($env*) and 2 of ($opts*) and 2 of ($run*)))
+}
+
+rule Trojan_LNK_ConcealedEmbeddedInterpreter
+{
+    meta:
+        description = "Shortcut header with command shell, obscured interpreter and decoding, transient or embedded-file staging"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $ps0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $ps1 = "\x70ws\x68.e\x78e" ascii wide nocase
+        $shell0 = "\x63md\x2Eex\x65" ascii wide nocase
+        $shell1 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $shell2 = "\x63md\x20/c" ascii wide nocase
+        $hide0 = "\x76bh\x69de" ascii wide nocase
+        $hide1 = "\x2C0,\x66al\x73e" ascii wide nocase
+        $hide2 = "\x2C 0\x2C F\x61ls\x65" ascii wide nocase
+        $hide3 = "\x2C0,\x74ru\x65" ascii wide nocase
+        $hide4 = "\x2C 0\x2C T\x72ue" ascii wide nocase
+        $hide5 = "\x2C0)" ascii wide nocase
+        $hide6 = "\x2C 0\x29" ascii wide nocase
+        $hide7 = "\x2Dw \x68id\x64en" ascii wide nocase
+        $hide8 = "\x20-w\x20h " ascii wide nocase
+        $hide9 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $hide11 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide12 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x20" ascii wide nocase
+        $hide13 = "\x20-w\x69nd\x6Fws\x74yl\x65 1" ascii wide nocase
+        $hide14 = "\x20-w\x201 " ascii wide nocase
+        $hide15 = "\x20-w\x69 h\x69dd\x65n" ascii wide nocase
+        $hide16 = "\x20-w\x20hi\x64" ascii wide nocase
+        $run0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $run1 = "\x47et\x53tr\x69ng\x28" ascii wide nocase
+        $run2 = "\x69nv\x6Fke\x2Dex\x70re\x73si\x6Fn" ascii wide nocase
+        $run3 = "\x69ex\x20" ascii wide nocase
+        $run4 = "\x69ex\x28" ascii wide nocase
+        $run5 = "\x2Edo\x77nl\x6Fad\x73tr\x69ng" ascii wide nocase
+        $run6 = "\x2Edo\x77nl\x6Fad\x64at\x61" ascii wide nocase
+        $run7 = "\x2Edo\x77nl\x6Fad\x66il\x65" ascii wide nocase
+        $run8 = "\x57eb\x43li\x65nt" ascii wide nocase
+        $run9 = "\x5Bsc\x72ip\x74bl\x6Fck\x5D::\x43re\x61te" ascii wide nocase
+        $run10 = "\x2EIn\x76ok\x65(" ascii wide nocase
+        $run11 = "\x3A:L\x6Fad\x28" ascii wide nocase
+        $run12 = "\x2Den\x63od\x65dc\x6Fmm\x61nd" ascii wide nocase
+        $run13 = "\x20-e\x6Ec " ascii wide nocase
+        $run14 = "\x20-e\x20" ascii wide nocase
+        $run15 = "\x20-e\x63 " ascii wide nocase
+        $opts0 = "\x20-n\x6Fp" ascii wide nocase
+        $opts1 = "\x20-e\x78ec\x20by\x70as\x73" ascii wide nocase
+        $opts2 = "\x20-e\x70 b\x79pa\x73s" ascii wide nocase
+        $opts3 = "\x20-e\x78ec\x75ti\x6Fnp\x6Fli\x63y \x62yp\x61ss" ascii wide nocase
+        $opts4 = "\x20-n\x6Fni" ascii wide nocase
+        $opts5 = "\x20-n\x6Fex\x69t" ascii wide nocase
+        $opts6 = "\x20-c\x20" ascii wide nocase
+        $opts7 = "\x20-c\x6Fmm\x61nd\x20" ascii wide nocase
+        $env0 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72(2" ascii wide nocase
+        $env1 = "\x25TE\x4DP%" ascii wide nocase
+        $env2 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $env3 = "\x25TM\x50%" ascii wide nocase
+        $env4 = "\x25LO\x43AL\x41PP\x44AT\x41%" ascii wide nocase
+        $env5 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $env6 = "\x47et\x54em\x70Na\x6De" ascii wide nocase
+        $env7 = "\x2ESp\x65ci\x61lF\x6Fld\x65rs" ascii wide nocase
+        $env8 = "\x41pp\x44at\x61" ascii wide nocase
+        $env9 = "\x5CTe\x6Dp\x5C" ascii wide nocase
+        $drop0 = "\x66in\x64st\x72 " ascii wide nocase
+        $drop1 = "\x2Eln\x6B" ascii wide nocase
+        $drop2 = "\x6Dor\x65 +" ascii wide nocase
+        $drop3 = "\x52ea\x64Al\x6CBy\x74es" ascii wide nocase
+        $drop4 = "\x2ESu\x62st\x72in\x67(" ascii wide nocase
+        $drop5 = "\x53el\x65ct\x2DSt\x72in\x67" ascii wide nocase
+        $drop6 = "\x47et\x2DCo\x6Ete\x6Et" ascii wide nocase
+        $drop7 = "\x47C " ascii wide nocase
+        $drop8 = "\x2ERe\x61dA\x6ClT\x65xt" ascii wide nocase
+        $drop9 = "\x2EIn\x64ex\x4Ff(" ascii wide nocase
+        $drop10 = "\x53ta\x72t-\x50ro\x63es\x73" ascii wide nocase
+        $drop11 = "\x43op\x79-I\x74em" ascii wide nocase
+        $drop12 = "\x2ERe\x61dT\x6FEn\x64" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        uint32(0) == 0x4c and uint32(4) == 0x00021401 and any of ($ps*) and any of ($hide*) and
+        ((any of ($shell*) and any of ($run*) and any of ($opts*)) or (2 of ($drop*) and any of ($env*) and (any of ($opts*) or any of ($run*))))
+}
+
+rule TrojanDownloader_Linux_UnlinkedNetworkLaunch
+{
+    meta:
+        description = "Temporary command chain uses alternate transport, executable permissions and removal of retrieved artifacts"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $net0 = "\x77ge\x74 " ascii wide nocase
+        $net1 = "\x63ur\x6C " ascii wide nocase
+        $net2 = "\x62us\x79bo\x78 w\x67et" ascii wide nocase
+        $net3 = "\x74ft\x70 " ascii wide nocase
+        $link0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $link1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $perm0 = "\x63hm\x6Fd \x3777" ascii wide nocase
+        $perm1 = "\x63hm\x6Fd \x2Bx" ascii wide nocase
+        $perm2 = "\x63hm\x6Fd \x3755" ascii wide nocase
+        $perm3 = "\x63hm\x6Fd \x3077\x37" ascii wide nocase
+        $perm4 = "\x63hm\x6Fd \x2Brw\x78" ascii wide nocase
+        $del0 = "\x72m \x2Drf\x20" ascii wide nocase
+        $del1 = "\x72m \x2Df " ascii wide nocase
+        $del2 = "\x3Brm\x20" ascii wide nocase
+        $del3 = "\x3B r\x6D " ascii wide nocase
+        $del4 = "\x75nl\x69nk\x20" ascii wide nocase
+        $launch0 = "\x3B./" ascii wide nocase
+        $launch1 = "\x3B .\x2F" ascii wide nocase
+        $launch2 = "\x26& \x2E/" ascii wide nocase
+        $launch3 = "\x26&.\x2F" ascii wide nocase
+        $launch4 = "\x3Bsh\x20" ascii wide nocase
+        $launch5 = "\x3B s\x68 " ascii wide nocase
+        $launch6 = "\x3Bba\x73h " ascii wide nocase
+        $launch7 = "\x3B b\x61sh\x20" ascii wide nocase
+        $launch8 = "\x3B /\x62in\x2Fsh\x20" ascii wide nocase
+        $launch9 = "\x3Bsh\x20/" ascii wide nocase
+        $launch10 = "\x2Ftm\x70/" ascii wide nocase
+        $launch11 = "\x2Fde\x76/s\x68m/" ascii wide nocase
+        $stage0 = "\x63d \x2Ftm\x70" ascii wide nocase
+        $stage1 = "\x63d \x2Fva\x72/r\x75n" ascii wide nocase
+        $stage2 = "\x63d \x2Fde\x76/s\x68m" ascii wide nocase
+        $stage3 = "\x63d \x2Fva\x72/t\x6Dp" ascii wide nocase
+        $stage4 = "\x2Ftm\x70/" ascii wide nocase
+        $stage5 = "\x2Fva\x72/r\x75n/" ascii wide nocase
+        $stage6 = "\x2Fde\x76/s\x68m" ascii wide nocase
+        $stage7 = "\x62us\x79bo\x78" ascii wide nocase
+        $stage8 = "\x2Fva\x72/l\x69b/" ascii wide nocase
+        $stage9 = "\x2Fde\x76/n\x75ll" ascii wide nocase
+        $stage10 = "\x6Bil\x6Cal\x6C " ascii wide nocase
+        $stage11 = "\x70ki\x6Cl " ascii wide nocase
+        $stage12 = "\x2Fpr\x6Fc/" ascii wide nocase
+        $stage13 = "\x72m \x2Drf\x20*" ascii wide nocase
+        $stage14 = "\x2Fbi\x6E/b\x75sy\x62ox" ascii wide nocase
+        $stage15 = "\x74ft\x70 " ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($net*) and any of ($link*) and any of ($perm*) and any of ($del*) and any of ($launch*) and
+        ((($perm0 or $perm3) and 2 of ($stage*) and (2 of ($net*) or #net0 >= 2 or #del0 >= 2)) or
+         (2 of ($net*) and 2 of ($stage*) and (#perm1 >= 2 or #net0 >= 2) and any of ($launch0,$launch1,$launch2,$launch3)))
+}
+
+rule Trojan_JS_HostByteArrayUnpack
+{
+    meta:
+        description = "Repeated character reconstruction with dynamic execution and native automation dispatch"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host1 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $host2 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host3 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $host4 = "\x4DSX\x4DL2\x2EXM\x4CHT\x54P" ascii wide nocase
+        $host5 = "\x57in\x48tt\x70.W\x69nH\x74tp\x52eq\x75es\x74" ascii wide nocase
+        $host6 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $host7 = "\x4Dic\x72os\x6Fft\x2EXM\x4CHT\x54P" ascii wide nocase
+        $com0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $com1 = "\x43re\x61te\x4Fbj\x65ct\x28" ascii wide nocase
+        $com2 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $ws0 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $ws1 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $ws2 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s" ascii wide nocase
+        $ws3 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $ws4 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $ws5 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $ws6 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $ws7 = "\x57Sc\x72ip\x74.E\x63ho" ascii wide nocase
+        $code0 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $code1 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $ev0 = "\x65va\x6C(" ascii wide nocase
+        $ev1 = "\x65va\x6C (" ascii wide nocase
+        $ev2 = "\x6Eew\x20Fu\x6Ect\x69on\x28" ascii wide nocase
+        $ev3 = "\x6Eew\x20Fu\x6Ect\x69on\x20(" ascii wide nocase
+        $work0 = "\x2Ere\x70la\x63e(" ascii wide nocase
+        $work1 = "\x2Esp\x6Cit\x28" ascii wide nocase
+        $work2 = "\x2Ejo\x69n(" ascii wide nocase
+        $work3 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $work4 = "\x2Esu\x62st\x72(" ascii wide nocase
+        $work5 = "\x2Esl\x69ce\x28" ascii wide nocase
+        $work6 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $work7 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $work8 = "\x2Ein\x64ex\x4Ff(" ascii wide nocase
+        $work9 = "\x2Esu\x62st\x72in\x67(" ascii wide nocase
+        $win0 = "\x2ERu\x6E(" ascii wide nocase
+        $win1 = "\x2EEx\x65c(" ascii wide nocase
+        $win2 = "\x2ERu\x6E " ascii wide nocase
+        $win3 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $win4 = "\x2Eru\x6E (" ascii wide nocase
+        $win5 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $target0 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72(2" ascii wide nocase
+        $target1 = "\x25TE\x4DP%" ascii wide nocase
+        $target2 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $target3 = "\x47et\x54em\x70Na\x6De" ascii wide nocase
+        $target4 = "\x25TM\x50%" ascii wide nocase
+        $target5 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $target6 = "\x2Ere\x73po\x6Ese\x42od\x79" ascii wide nocase
+        $target7 = "\x2ESa\x76eT\x6FFi\x6Ce(" ascii wide nocase
+        $target8 = "\x41pp\x44at\x61" ascii wide nocase
+        $target9 = "\x2ECr\x65at\x65Te\x78tF\x69le" ascii wide nocase
+        $target10 = "\x2EGe\x74Fi\x6Ce(" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage2 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $stage3 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $stage4 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage5 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage6 = "\x6Dsh\x74a" ascii wide nocase
+        $stage7 = "\x72eg\x73vr\x332" ascii wide nocase
+        $stage8 = "\x72un\x64ll\x332" ascii wide nocase
+        $stage9 = "\x20-n\x6Fp " ascii wide nocase
+        $stage10 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $stage11 = "\x2Eex\x65 " ascii wide nocase
+        $stage12 = "\x2Esc\x72" ascii wide nocase
+        $stage13 = "\x2Edl\x6C" ascii wide nocase
+        $stage14 = "\x2Eba\x74" ascii wide nocase
+        $stage15 = "\x2Evb\x73" ascii wide nocase
+        $stage16 = "\x2Eps\x31" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($com*) and any of ($code*) and any of ($ev*) and
+        (((2 of ($ws*) or ($host0 and any of ($win*))) and (2 of ($work*) or #code0>=6 or #code1>=4)) or
+         (any of ($ws*) and 3 of ($work*) and (any of ($stage*) or any of ($target*) or 2 of ($host*))))
+}
+
+rule Trojan_PS_EncodedByteRelay
+{
+    meta:
+        description = "PowerShell scriptblock invocation of byte-decoded text coupled to encoded retrieval or an explicit concealed window"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $ps0 = "\x5BTe\x78t.\x45nc\x6Fdi\x6Eg]\x3A:" ascii wide nocase
+        $ps1 = "\x5BSy\x73te\x6D.T\x65xt\x2EEn\x63od\x69ng\x5D::" ascii wide nocase
+        $ps2 = "\x4Eew\x2DOb\x6Aec\x74 S\x79st\x65m.\x4Eet\x2EWe\x62Cl\x69en\x74" ascii wide nocase
+        $ps3 = "\x5BSy\x73te\x6D.C\x6Fnv\x65rt\x5D::" ascii wide nocase
+        $ps4 = "\x5BCo\x6Eve\x72t]\x3A:" ascii wide nocase
+        $bytes0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67(" ascii wide nocase
+        $bytes1 = "\x2EGe\x74St\x72in\x67(" ascii wide nocase
+        $bytes2 = "\x5D::\x47et\x53tr\x69ng\x28" ascii wide nocase
+        $bytes3 = "\x2EDo\x77nl\x6Fad\x44at\x61(" ascii wide nocase
+        $bytes4 = "\x2EDo\x77nl\x6Fad\x53tr\x69ng\x28" ascii wide nocase
+        $eval0 = "\x49EX\x20(" ascii wide nocase
+        $eval1 = "\x49EX\x28" ascii wide nocase
+        $eval2 = "\x49EX\x20$" ascii wide nocase
+        $eval3 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn \x24" ascii wide nocase
+        $eval4 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn \x28" ascii wide nocase
+        $eval5 = "\x5BSc\x72ip\x74Bl\x6Fck\x5D::\x43re\x61te\x28" ascii wide nocase
+        $eval6 = "\x2EIn\x76ok\x65()" ascii wide nocase
+        $hide0 = "\x20-n\x6Fp " ascii wide nocase
+        $hide1 = "\x20-n\x6Fni\x6Ete\x72ac\x74iv\x65" ascii wide nocase
+        $hide2 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $hide3 = "\x20-W\x69nd\x6FwS\x74yl\x65 H\x69dd\x65n" ascii wide nocase
+        $hide4 = "\x20-w\x20h " ascii wide nocase
+        $hide5 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide6 = "\x20-E\x78ec\x75ti\x6FnP\x6Fli\x63y \x42yp\x61ss" ascii wide nocase
+        $hide7 = "\x20-e\x70 b\x79pa\x73s" ascii wide nocase
+        $hide8 = "\x20-e\x78ec\x20by\x70as\x73" ascii wide nocase
+        $hide9 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $act0 = "\x20-j\x6Fin\x20" ascii wide nocase
+        $act1 = "\x5Bch\x61r]" ascii wide nocase
+        $act2 = "\x2Dbx\x6Fr" ascii wide nocase
+        $act3 = "\x2ERe\x70la\x63e(" ascii wide nocase
+        $act4 = "\x20-r\x65pl\x61ce\x20" ascii wide nocase
+        $act5 = "\x2ESp\x6Cit\x28" ascii wide nocase
+        $act6 = "\x5BBy\x74e[\x5D]" ascii wide nocase
+        $act7 = "\x47Zi\x70St\x72ea\x6D" ascii wide nocase
+        $act8 = "\x4Dem\x6Fry\x53tr\x65am" ascii wide nocase
+        $act9 = "\x2EGe\x74By\x74es\x28" ascii wide nocase
+        $act10 = "\x2EGe\x74St\x72ea\x6D(" ascii wide nocase
+        $act11 = "\x44ow\x6Elo\x61dS\x74ri\x6Eg" ascii wide nocase
+        $act12 = "\x2ETo\x43ha\x72Ar\x72ay\x28" ascii wide nocase
+        $act13 = "\x5BSy\x73te\x6D.N\x65t.\x57eb\x43li\x65nt\x5D" ascii wide nocase
+        $act14 = "\x24en\x76:T\x45MP" ascii wide nocase
+        $act15 = "\x2EFr\x6FmB\x61se\x364S\x74ri\x6Eg(" ascii wide nocase
+        $act16 = "\x57eb\x43li\x65nt" ascii wide nocase
+        $ps10 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $ps11 = "\x70ws\x68.e\x78e" ascii wide nocase
+        $ps12 = "\x24en\x76:" ascii wide nocase
+        $ps13 = "\x4Eew\x2DOb\x6Aec\x74 " ascii wide nocase
+        $ps14 = "\x24Er\x72or\x41ct\x69on\x50re\x66er\x65nc\x65" ascii wide nocase
+        $ps15 = "\x53cr\x69pt\x42lo\x63k" ascii wide nocase
+        $ps16 = "\x5BNe\x74.W\x65bC\x6Cie\x6Et]" ascii wide nocase
+        $psctx0 = "\x5BSy\x73te\x6D.C\x6Fnv\x65rt\x5D::" ascii wide nocase
+        $psctx1 = "\x5BSy\x73te\x6D.I\x4F.C\x6Fmp\x72es\x73io\x6E" ascii wide nocase
+        $psctx2 = "\x5BCo\x6Eve\x72t]\x3A:" ascii wide nocase
+        $psctx3 = "\x5BIO\x2ECo\x6Dpr\x65ss\x69on" ascii wide nocase
+        $psctx4 = "\x5BSy\x73te\x6D.T\x65xt\x2EEn\x63od\x69ng\x5D::" ascii wide nocase
+        $psctx5 = "\x5BSy\x73te\x6D.N\x65t.\x57eb\x43li\x65nt\x5D" ascii wide nocase
+        $psctx6 = "\x5BTe\x78t.\x45nc\x6Fdi\x6Eg]\x3A:" ascii wide nocase
+        $psctx7 = "\x5BSy\x73te\x6D.R\x65fl\x65ct\x69on\x2EAs\x73em\x62ly\x5D::" ascii wide nocase
+        $psctx8 = "\x5BRe\x66le\x63ti\x6Fn.\x41ss\x65mb\x6Cy]\x3A:" ascii wide nocase
+        $psctx9 = "\x5BSc\x72ip\x74Bl\x6Fck\x5D::\x43re\x61te" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        2 of ($psctx*) and any of ($ps*) and any of ($eval*) and any of ($ps1*) and (2 of ($bytes*) or ($bytes0 and 2 of ($ps*))) and
+        (2 of ($hide*) or (2 of ($act*) and (any of ($hide*) or $bytes3 or $bytes4 or 2 of ($eval*))))
+}
+
+rule Trojan_HTA_MinimizedCommandDispatch
+{
+    meta:
+        description = "Small HTML application combines script-host automation with window suppression and downloaded or obfuscated interpreter command"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $html0 = "\x3Csc\x72ip\x74" ascii wide nocase
+        $win0 = "\x77in\x64ow\x2Ecl\x6Fse\x28" ascii wide nocase
+        $win1 = "\x73el\x66.c\x6Cos\x65(" ascii wide nocase
+        $win2 = "\x77in\x64ow\x2Ere\x73iz\x65To\x28" ascii wide nocase
+        $win3 = "\x77in\x64ow\x2Emo\x76eT\x6F(" ascii wide nocase
+        $win4 = "\x77in\x64ow\x73ta\x74e=" ascii wide nocase
+        $win5 = "\x73ho\x77in\x74as\x6Bba\x72=" ascii wide nocase
+        $win6 = "\x3Cht\x61:a\x70pl\x69ca\x74io\x6E" ascii wide nocase
+        $obj0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $obj1 = "\x43re\x61te\x4Fbj\x65ct\x28" ascii wide nocase
+        $obj2 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $run0 = "\x2ERu\x6E(" ascii wide nocase
+        $run1 = "\x2EEx\x65c(" ascii wide nocase
+        $run2 = "\x2ERu\x6E " ascii wide nocase
+        $run3 = "\x53he\x6ClE\x78ec\x75te" ascii wide nocase
+        $run4 = "\x2Eru\x6E (" ascii wide nocase
+        $run5 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage2 = "\x25co\x6Dsp\x65c%" ascii wide nocase
+        $stage3 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $stage4 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage5 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage6 = "\x6Dsh\x74a" ascii wide nocase
+        $stage7 = "\x72eg\x73vr\x332" ascii wide nocase
+        $stage8 = "\x72un\x64ll\x332" ascii wide nocase
+        $stage9 = "\x20-n\x6Fp " ascii wide nocase
+        $stage10 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $stage11 = "\x2Eex\x65 " ascii wide nocase
+        $stage12 = "\x2Esc\x72" ascii wide nocase
+        $stage13 = "\x2Edl\x6C" ascii wide nocase
+        $stage14 = "\x2Eba\x74" ascii wide nocase
+        $stage15 = "\x2Evb\x73" ascii wide nocase
+        $stage16 = "\x2Eps\x31" ascii wide nocase
+        $ash0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $ash1 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $ash2 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $ash3 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $ash4 = "\x4DSX\x4DL2\x2EXM\x4CHT\x54P" ascii wide nocase
+        $ash5 = "\x57in\x48tt\x70.W\x69nH\x74tp\x52eq\x75es\x74" ascii wide nocase
+        $ash6 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $ash7 = "\x4Dic\x72os\x6Fft\x2EXM\x4CHT\x54P" ascii wide nocase
+        $hide0 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $hide1 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $hide2 = "\x20-n\x6Fp " ascii wide nocase
+        $hide3 = "\x20-w\x69n \x68id\x64en" ascii wide nocase
+        $hide4 = "\x20-w\x20h " ascii wide nocase
+        $hide5 = "\x20-w\x69nd\x6Fw \x68id\x64en" ascii wide nocase
+        $hide6 = "\x20-w\x69n \x68 " ascii wide nocase
+        $hide7 = "\x20-e\x78ec\x75ti\x6Fnp\x6Fli\x63y \x62yp\x61ss" ascii wide nocase
+        $hide8 = "\x20-e\x70 b\x79pa\x73s" ascii wide nocase
+        $hide9 = "\x20-n\x6Fni\x6Ete\x72ac\x74iv\x65" ascii wide nocase
+        $hide10 = "\x20-n\x6Fni\x20" ascii wide nocase
+        $hide11 = "\x20-e\x6Ec " ascii wide nocase
+        $hide12 = "\x20-c\x6Fmm\x61nd\x20" ascii wide nocase
+        $hide13 = "\x20-e\x78ec\x20by\x70as\x73" ascii wide nocase
+        $intent0 = "\x46ro\x6DBa\x73e6\x34St\x72in\x67" ascii wide nocase
+        $intent1 = "\x44ow\x6Elo\x61dS\x74ri\x6Eg" ascii wide nocase
+        $intent2 = "\x44ow\x6Elo\x61dF\x69le" ascii wide nocase
+        $intent3 = "\x2EDo\x77nl\x6Fad\x44at\x61" ascii wide nocase
+        $intent4 = "\x49nv\x6Fke\x2DEx\x70re\x73si\x6Fn" ascii wide nocase
+        $intent5 = "\x49EX\x20" ascii wide nocase
+        $intent6 = "\x20-E\x6Eco\x64ed\x43om\x6Dan\x64" ascii wide nocase
+        $intent7 = "\x20-e\x6Ec " ascii wide nocase
+        $intent8 = "\x2Ere\x73po\x6Ese\x54ex\x74" ascii wide nocase
+        $intent9 = "\x2Ere\x73po\x6Ese\x42od\x79" ascii wide nocase
+        $intent10 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $intent11 = "\x49nv\x6Fke\x2DWe\x62Re\x71ue\x73t" ascii wide nocase
+        $intent12 = "\x57eb\x43li\x65nt" ascii wide nocase
+        $intent13 = "\x49nv\x6Fke\x2DRe\x73tM\x65th\x6Fd" ascii wide nocase
+        $url0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $url1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        $html0 and any of ($win*) and any of ($obj*) and any of ($run*) and any of ($stage*) and any of ($ash*) and
+        ((2 of ($hide*) and (any of ($intent*) or any of ($url*))) or (any of ($hide*) and any of ($intent*) and any of ($url*)))
+}
+
+rule Trojan_JS_AutomationEvalHost
+{
+    meta:
+        description = "Native automation with dynamic evaluation, host control and encoded component reconstruction"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $win0 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $win1 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $win2 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $win3 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s" ascii wide nocase
+        $win4 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $win5 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $win6 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $win7 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $com0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $com1 = "\x43re\x61te\x4Fbj\x65ct\x28" ascii wide nocase
+        $com2 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $com3 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $eval0 = "\x65va\x6C(" ascii wide nocase
+        $eval1 = "\x65va\x6C (" ascii wide nocase
+        $eval2 = "\x6Eew\x20Fu\x6Ect\x69on\x28" ascii wide nocase
+        $eval3 = "\x6Eew\x20Fu\x6Ect\x69on\x20(" ascii wide nocase
+        $eval4 = "\x46un\x63ti\x6Fn(\x22re\x74ur\x6E" ascii wide nocase
+        $eval5 = "\x63on\x73tr\x75ct\x6Fr(\x22re\x74ur\x6E" ascii wide nocase
+        $ob0 = "\x66ro\x6DCh\x61rC\x6Fde" ascii wide nocase
+        $ob1 = "\x63ha\x72Co\x64eA\x74" ascii wide nocase
+        $ob2 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $ob3 = "\x2Ere\x70la\x63e(" ascii wide nocase
+        $ob4 = "\x2Esp\x6Cit\x28" ascii wide nocase
+        $ob5 = "\x2Ejo\x69n(" ascii wide nocase
+        $ob6 = "\x2Ere\x76er\x73e(" ascii wide nocase
+        $ob7 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $ob8 = "\x64ec\x6Fde\x55RI\x43om\x70on\x65nt\x28" ascii wide nocase
+        $ob9 = "\x2Esl\x69ce\x28" ascii wide nocase
+        $ob10 = "\x2Esu\x62st\x72in\x67(" ascii wide nocase
+        $ob11 = "\x2Esu\x62st\x72(" ascii wide nocase
+        $ob12 = "\x2Ein\x64ex\x4Ff(" ascii wide nocase
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host1 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $host2 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host3 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $host4 = "\x4DSX\x4DL2\x2EXM\x4CHT\x54P" ascii wide nocase
+        $host5 = "\x57in\x48tt\x70.W\x69nH\x74tp\x52eq\x75es\x74" ascii wide nocase
+        $host6 = "\x58ML\x48TT\x50" ascii wide nocase
+        $host7 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $host8 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
+        $host9 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $call0 = "\x2ERu\x6E(" ascii wide nocase
+        $call1 = "\x2EEx\x65c(" ascii wide nocase
+        $call2 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $call3 = "\x2ERu\x6E " ascii wide nocase
+        $call4 = "\x2EEx\x65c " ascii wide nocase
+        $call5 = "\x53he\x6ClE\x78ec\x75te\x20" ascii wide nocase
+        $file0 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72(2" ascii wide nocase
+        $file1 = "\x25TE\x4DP%" ascii wide nocase
+        $file2 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $file3 = "\x25TM\x50%" ascii wide nocase
+        $file4 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $file5 = "\x2Ere\x73po\x6Ese\x42od\x79" ascii wide nocase
+        $file6 = "\x47et\x54em\x70Na\x6De" ascii wide nocase
+        $file7 = "\x2ECr\x65at\x65Te\x78tF\x69le" ascii wide nocase
+        $file8 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $file9 = "\x2ESp\x65ci\x61lF\x6Fld\x65rs" ascii wide nocase
+        $file10 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $file11 = "\x2EOp\x65nT\x65xt\x46il\x65" ascii wide nocase
+        $file12 = "\x2EFi\x6CeE\x78is\x74s" ascii wide nocase
+        $file13 = "\x25US\x45RP\x52OF\x49LE\x25" ascii wide nocase
+        $file14 = "\x2EDe\x6Cet\x65Fi\x6Ce" ascii wide nocase
+        $file15 = "\x2EGe\x74Ab\x73ol\x75te\x50at\x68Na\x6De" ascii wide nocase
+        $action0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $action1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $action2 = "\x25CO\x4DSP\x45C%" ascii wide nocase
+        $action3 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $action4 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $action5 = "\x6Dsh\x74a.\x65xe" ascii wide nocase
+        $action6 = "\x72eg\x73vr\x332.\x65xe" ascii wide nocase
+        $action7 = "\x72un\x64ll\x332.\x65xe" ascii wide nocase
+        $action8 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $action9 = "\x20-n\x6Fp " ascii wide nocase
+        $action10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $action11 = "\x20-e\x6Eco\x64ed\x63om\x6Dan\x64" ascii wide nocase
+        $action12 = "\x20-e\x78ec\x75ti\x6Fnp\x6Fli\x63y \x62yp\x61ss" ascii wide nocase
+        $obf0 = "\x53tr\x69ng\x5B" ascii wide nocase
+        $obf1 = "\x75ne\x73ca\x70e(" ascii wide nocase
+        $obf2 = "\x2Efr\x6FmC\x68ar\x43od\x65(" ascii wide nocase
+        $obf3 = "\x70ar\x73eI\x6Et(" ascii wide nocase
+        $obf4 = "\x2Ech\x61rC\x6Fde\x41t(" ascii wide nocase
+        $obf5 = "\x2Ere\x70la\x63e(" ascii wide nocase
+        $obf6 = "\x2Ejo\x69n(" ascii wide nocase
+        $obf7 = "\x2Esp\x6Cit\x28" ascii wide nocase
+        $obf8 = "\x2Ere\x76er\x73e(" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($com*) and (any of ($win0,$win1,$win2,$win4,$win5,$win6) or any of ($call*) or 2 of ($host*)) and any of ($win*) and any of ($eval*) and any of ($ob*) and
+        ((2 of ($win*) and (any of ($obf*) or any of ($file*))) or
+         (any of ($host*) and any of ($call*) and (any of ($action*) or any of ($file*))) or
+         (any of ($obf*) and (2 of ($ob*) or #ob2 >= 6) and ($win1 or $win2 or $win0 or $win3)))
+}
+
+rule Trojan_JS_CommandFileAutomation
+{
+    meta:
+        description = "Host-aware COM file staging with secondary interpreter arguments, transient storage and launch"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $com0 = "\x41ct\x69ve\x58Ob\x6Aec\x74" ascii wide nocase
+        $com1 = "\x43re\x61te\x4Fbj\x65ct\x28" ascii wide nocase
+        $com2 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $com3 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $run0 = "\x2ERu\x6E(" ascii wide nocase
+        $run1 = "\x2EEx\x65c(" ascii wide nocase
+        $run2 = "\x2ESh\x65ll\x45xe\x63ut\x65(" ascii wide nocase
+        $run3 = "\x2ERu\x6E " ascii wide nocase
+        $run4 = "\x2EEx\x65c " ascii wide nocase
+        $run5 = "\x53he\x6ClE\x78ec\x75te\x20" ascii wide nocase
+        $host0 = "\x57Sc\x72ip\x74.S\x68el\x6C" ascii wide nocase
+        $host1 = "\x53he\x6Cl.\x41pp\x6Cic\x61ti\x6Fn" ascii wide nocase
+        $host2 = "\x53cr\x69pt\x69ng\x2EFi\x6CeS\x79st\x65mO\x62je\x63t" ascii wide nocase
+        $host3 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $host4 = "\x4DSX\x4DL2\x2EXM\x4CHT\x54P" ascii wide nocase
+        $host5 = "\x57in\x48tt\x70.W\x69nH\x74tp\x52eq\x75es\x74" ascii wide nocase
+        $host6 = "\x58ML\x48TT\x50" ascii wide nocase
+        $host7 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $host8 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
+        $host9 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $win0 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $win1 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $win2 = "\x57Sc\x72ip\x74.S\x63ri\x70tF\x75ll\x4Eam\x65" ascii wide nocase
+        $win3 = "\x57Sc\x72ip\x74.A\x72gu\x6Den\x74s" ascii wide nocase
+        $win4 = "\x57Sc\x72ip\x74[" ascii wide nocase
+        $win5 = "\x57Sc\x72ip\x74.S\x63ri\x70tN\x61me" ascii wide nocase
+        $win6 = "\x57Sc\x72ip\x74.C\x72ea\x74eO\x62je\x63t" ascii wide nocase
+        $win7 = "\x57Sc\x72ip\x74.N\x65tw\x6Frk" ascii wide nocase
+        $stage0 = "\x70ow\x65rs\x68el\x6C" ascii wide nocase
+        $stage1 = "\x63md\x2Eex\x65" ascii wide nocase
+        $stage2 = "\x25CO\x4DSP\x45C%" ascii wide nocase
+        $stage3 = "\x63sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage4 = "\x77sc\x72ip\x74.e\x78e" ascii wide nocase
+        $stage5 = "\x6Dsh\x74a.\x65xe" ascii wide nocase
+        $stage6 = "\x72eg\x73vr\x332.\x65xe" ascii wide nocase
+        $stage7 = "\x72un\x64ll\x332.\x65xe" ascii wide nocase
+        $stage8 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $stage9 = "\x20-n\x6Fp " ascii wide nocase
+        $stage10 = "\x20-w\x69nd\x6Fws\x74yl\x65 h\x69dd\x65n" ascii wide nocase
+        $stage11 = "\x20-e\x6Eco\x64ed\x63om\x6Dan\x64" ascii wide nocase
+        $stage12 = "\x20-e\x78ec\x75ti\x6Fnp\x6Fli\x63y \x62yp\x61ss" ascii wide nocase
+        $file0 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72(2" ascii wide nocase
+        $file1 = "\x25TE\x4DP%" ascii wide nocase
+        $file2 = "\x25AP\x50DA\x54A%" ascii wide nocase
+        $file3 = "\x25TM\x50%" ascii wide nocase
+        $file4 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $file5 = "\x2Ere\x73po\x6Ese\x42od\x79" ascii wide nocase
+        $file6 = "\x47et\x54em\x70Na\x6De" ascii wide nocase
+        $file7 = "\x2ECr\x65at\x65Te\x78tF\x69le" ascii wide nocase
+        $file8 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $file9 = "\x2ESp\x65ci\x61lF\x6Fld\x65rs" ascii wide nocase
+        $file10 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
+        $file11 = "\x2EOp\x65nT\x65xt\x46il\x65" ascii wide nocase
+        $file12 = "\x2EFi\x6CeE\x78is\x74s" ascii wide nocase
+        $file13 = "\x25US\x45RP\x52OF\x49LE\x25" ascii wide nocase
+        $file14 = "\x2EDe\x6Cet\x65Fi\x6Ce" ascii wide nocase
+        $file15 = "\x2EGe\x74Ab\x73ol\x75te\x50at\x68Na\x6De" ascii wide nocase
+        $payload0 = "\x2Eex\x65" ascii wide nocase
+        $payload1 = "\x2Edl\x6C" ascii wide nocase
+        $payload2 = "\x2Eps\x31" ascii wide nocase
+        $payload3 = "\x2Ejs" ascii wide nocase
+        $payload4 = "\x2Evb\x73" ascii wide nocase
+        $payload5 = "\x2Esc\x72" ascii wide nocase
+        $payload6 = "\x2Eba\x74" ascii wide nocase
+        $payload7 = "\x2Ecm\x64" ascii wide nocase
+        $payload8 = "\x2Eln\x6B" ascii wide nocase
+        $web0 = "\x68tt\x70:/\x2F" ascii wide nocase
+        $web1 = "\x68tt\x70s:\x2F/" ascii wide nocase
+        $web2 = "\x41DO\x44B.\x53tr\x65am" ascii wide nocase
+        $web3 = "\x2Ere\x73po\x6Ese\x42od\x79" ascii wide nocase
+        $web4 = "\x2Ere\x73po\x6Ese\x54ex\x74" ascii wide nocase
+        $web5 = "\x2Ese\x6Ed(" ascii wide nocase
+        $web6 = "\x2ESa\x76eT\x6FFi\x6Ce" ascii wide nocase
+        $web7 = "\x2EOp\x65n(\x22GE\x54\x22" ascii wide nocase
+        $web8 = "\x2EOp\x65n(\x22PO\x53T\x22" ascii wide nocase
+        $web9 = "\x44ow\x6Elo\x61dS\x74ri\x6Eg" ascii wide nocase
+        $web10 = "\x44ow\x6Elo\x61dF\x69le" ascii wide nocase
+        $do0 = "\x65va\x6C(" ascii wide nocase
+        $do1 = "\x65va\x6C (" ascii wide nocase
+        $do2 = "\x6Eew\x20Fu\x6Ect\x69on\x28" ascii wide nocase
+        $do3 = "\x6Eew\x20Fu\x6Ect\x69on\x20(" ascii wide nocase
+        $do4 = "\x46un\x63ti\x6Fn(\x22re\x74ur\x6E" ascii wide nocase
+        $do5 = "\x63on\x73tr\x75ct\x6Fr(\x22re\x74ur\x6E" ascii wide nocase
+        $wipe0 = "\x44el\x65te\x46il\x65" ascii wide nocase
+        $wipe1 = "\x2EDe\x6Cet\x65(" ascii wide nocase
+        $wipe2 = "\x2EDe\x6Cet\x65 " ascii wide nocase
+        $wipe3 = "\x2EDe\x6Cet\x65Fo\x6Cde\x72" ascii wide nocase
+        $wipe4 = "\x52eg\x57ri\x74e" ascii wide nocase
+        $wipe5 = "\x43re\x61te\x53ho\x72tc\x75t" ascii wide nocase
+        $wipe6 = "\x2ECo\x70yF\x69le" ascii wide nocase
+        $wipe7 = "\x2EGe\x74Fi\x6Ce(" ascii wide nocase
+        $wipe8 = "\x53cr\x69pt\x69ng\x2EDi\x63ti\x6Fna\x72y" ascii wide nocase
+        $wipe9 = "\x2EMo\x76eF\x69le" ascii wide nocase
+        $hold0 = "\x57Sc\x72ip\x74.S\x6Cee\x70" ascii wide nocase
+        $hold1 = "\x57Sc\x72ip\x74.Q\x75it" ascii wide nocase
+        $hold2 = "\x20-n\x6Fp" ascii wide nocase
+        $hold3 = "\x20-w\x20hi\x64de\x6E" ascii wide nocase
+        $hold4 = "\x20-e\x6Ec " ascii wide nocase
+        $hold5 = "\x20-e\x70 b\x79pa\x73s" ascii wide nocase
+        $hold6 = "\x2C0,\x66al\x73e" ascii wide nocase
+        $hold7 = "\x2C 0\x2C f\x61ls\x65" ascii wide nocase
+        $hold8 = "\x2C0,\x74ru\x65" ascii wide nocase
+        $hold9 = "\x2C 0\x2C t\x72ue" ascii wide nocase
+        $hold10 = "\x2C0)" ascii wide nocase
+        $hold11 = "\x2C 0\x29" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and
+        any of ($com*) and any of ($run*) and any of ($host*) and any of ($win*) and any of ($file*) and any of ($payload*) and
+        ((2 of ($web*) and any of ($stage*) and (any of ($wipe*) or any of ($hold*))) or
+         (2 of ($file*) and any of ($hold*) and 2 of ($wipe*) and any of ($do*)) or
+         (2 of ($stage*) and any of ($hold*) and (any of ($do*) or 2 of ($web*))))
+}

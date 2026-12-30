@@ -8222,3 +8222,1443 @@ rule Trojan_WinPE_SuspendedImageReplacement
         (2 of ($steal_*) or (1 of ($persist_*) and 1 of ($remote_*))) and
         1 of ($remote_1, $remote_2, $remote_5, $remote_6) and 1 of ($persist_*)
 }
+
+rule Trojan_WinPE_EntryGroup005
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "12 distinct entry regions in development data"
+    strings:
+        $a = { 00 33 C0 89 45 E0 89 45 FC 89 45 E4 8B 45 E4 3B }
+        $b = { 14 00 83 7D E0 00 75 11 FF 75 18 FF 75 E4 FF 75 }
+        $c = { 8B 4D 08 2B 4D 0C 89 4D 08 FF 55 14 EB ED 8B 45 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 88..pe.entry_point + 256) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 88 and @a[i] <= pe.entry_point + 256 and
+            $b at (@a[i] + 64) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup006
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "69 distinct entry regions in development data"
+    strings:
+        $a = { 30 00 68 85 C0 74 09 57 56 53 FF D0 85 C0 74 0C }
+        $b = { 83 FE 03 75 26 57 56 53 E8 E0 FE FF FF 85 C0 75 }
+        $c = { C0 74 08 57 56 53 FF D0 89 45 0C 8B 45 0C 5F 5E }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 40) and
+        $b at (pe.entry_point + 104) and
+        $c at (pe.entry_point + 136)
+}
+
+rule Trojan_WinPE_EntryGroup010
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "13 distinct entry regions in development data"
+    strings:
+        $a = { 68 00 EB 26 83 FE 01 74 05 83 FE 02 75 22 A1 48 }
+        $b = { 57 56 53 E8 15 FF FF FF 85 C0 75 04 33 C0 EB 4E }
+        $c = { 85 C0 75 37 57 50 53 E8 F1 FE FF FF 85 F6 74 05 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 24) and
+        $b at (pe.entry_point + 56) and
+        $c at (pe.entry_point + 88)
+}
+
+rule Trojan_WinPE_EntryGroup016
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "30 distinct entry regions in development data"
+    strings:
+        $a = { 0A 00 89 45 90 83 7D 94 00 75 09 8B 45 90 50 E8 }
+        $b = { EB 3F 8B 4D EC 8B 11 8B 02 89 45 8C 8B 4D EC 51 }
+        $c = { 8B 45 8C 89 45 90 83 7D 94 00 75 09 8B 4D 90 51 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 352) and
+        $b at (pe.entry_point + 384) and
+        $c at (pe.entry_point + 416)
+}
+
+rule Trojan_WinPE_EntryGroup017
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "16 distinct entry regions in development data"
+    strings:
+        $a = { 40 00 68 85 C0 74 09 57 56 53 FF D0 85 C0 74 0C }
+        $b = { 83 FE 03 75 26 57 56 53 E8 E0 FE FF FF 85 C0 75 }
+        $c = { C0 74 08 57 56 53 FF D0 89 45 0C 8B 45 0C 5F 5E }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 40) and
+        $b at (pe.entry_point + 104) and
+        $c at (pe.entry_point + 136)
+}
+
+rule Trojan_WinPE_EntryGroup020
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "25 distinct entry regions in development data"
+    strings:
+        $a = { B7 41 06 6B F0 28 03 F2 3B D6 74 19 8B 4D 0C 3B }
+        $b = { 28 3B D6 75 EA 33 C0 5E 5D C3 8B C2 EB F9 55 8B }
+        $c = { 75 1B 8B 48 3C 03 C8 81 39 50 45 00 00 75 0E B8 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 32) and
+        $b at (pe.entry_point + 64) and
+        $c at (pe.entry_point + 96)
+}
+
+rule Trojan_WinPE_EntryGroup021
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "25 distinct entry regions in development data"
+    strings:
+        $a = { DE 48 01 F2 40 F6 C7 80 75 C9 48 83 FA 01 75 09 }
+        $b = { 49 3B 66 10 0F 86 7C 00 00 00 55 48 89 E5 48 85 }
+        $c = { F1 48 D3 E7 48 83 F9 40 48 19 F6 48 21 F7 48 01 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 400..pe.entry_point + 720) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 400 and @a[i] <= pe.entry_point + 720 and
+            $b at (@a[i] + 64) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup023
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "16 distinct entry regions in development data"
+    strings:
+        $a = { 53 56 57 89 65 E8 33 DB 89 5D FC 6A 02 FF 15 5C }
+        $b = { 00 FF FF 15 58 40 40 00 8B 0D 4C 62 40 00 89 08 }
+        $c = { 45 94 50 FF 35 40 62 40 00 8D 45 9C 50 8D 45 90 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 32) and
+        $b at (pe.entry_point + 64) and
+        $c at (pe.entry_point + 160)
+}
+
+rule Trojan_WinPE_EntryGroup025
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "18 distinct entry regions in development data"
+    strings:
+        $a = { FF FF 8D 65 F4 5B 5E 5F 5D C3 8D B6 00 00 00 00 }
+        $b = { 55 89 E5 53 81 EC A4 00 00 00 89 8D 74 FF FF FF }
+        $c = { 07 00 84 DB 74 14 C7 45 F4 56 00 00 00 83 7D F4 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 192) and
+        $b at (pe.entry_point + 336) and
+        $c at (pe.entry_point + 560)
+}
+
+rule Trojan_WinPE_EntryGroup027
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "17 distinct entry regions in development data"
+    strings:
+        $a = { 02 03 04 05 06 07 08 09 0A 0B FF C4 00 B5 10 00 }
+        $b = { 33 62 72 82 09 0A 16 17 18 19 1A 25 26 27 28 29 }
+        $c = { 92 93 94 95 96 97 98 99 9A A2 A3 A4 A5 A6 A7 A8 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 408..pe.entry_point + 816) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 408 and @a[i] <= pe.entry_point + 816 and
+            $b at (@a[i] + 64) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup028
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "16 distinct entry regions in development data"
+    strings:
+        $a = { 04 25 30 00 00 00 48 8B 48 08 EB 05 48 3B C8 74 }
+        $b = { E8 3B 08 00 00 8B C8 E8 D0 1E 00 00 85 C0 74 04 }
+        $c = { 00 84 C0 75 04 32 C0 EB 12 E8 02 28 00 00 84 C0 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 80) and
+        $b at (pe.entry_point + 144) and
+        $c at (pe.entry_point + 208)
+}
+
+rule Trojan_WinPE_EntryGroup030
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "17 distinct entry regions in development data"
+    strings:
+        $a = { 58 8B 4C 24 50 66 8B 44 08 06 66 89 44 24 56 48 }
+        $b = { 24 54 48 8B 44 24 58 8B 4C 24 50 48 01 C8 48 83 }
+        $c = { 44 24 3C 00 00 00 00 83 7C 24 3C 08 73 37 48 8B }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 192..pe.entry_point + 368) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 192 and @a[i] <= pe.entry_point + 368 and
+            $b at (@a[i] + 32) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup031
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "17 distinct entry regions in development data"
+    strings:
+        $a = { 74 24 14 8B 6C 24 10 8B 5C 24 1C 83 C4 28 C2 04 }
+        $b = { 89 7C 24 04 E8 5F 01 00 00 FC E8 89 F1 FF FF E8 }
+        $c = { 0F 89 C8 C1 E0 02 29 C4 89 E7 8B 73 08 FC F3 A5 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 56) and
+        $b at (pe.entry_point + 120) and
+        $c at (pe.entry_point + 184)
+}
+
+rule Trojan_WinPE_EntryGroup032
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "15 distinct entry regions in development data"
+    strings:
+        $a = { 44 24 10 00 00 00 00 8B 44 24 18 50 8D 4E 0C C7 }
+        $b = { FF FF FF 8B 4C 24 08 8B C6 5E 64 89 0D 00 00 00 }
+        $c = { 8B 4C 24 08 5E 64 89 0D 00 00 00 00 83 C4 10 C3 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 848..pe.entry_point + 864) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 848 and @a[i] <= pe.entry_point + 864 and
+            $b at (@a[i] + 32) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup033
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "15 distinct entry regions in development data"
+    strings:
+        $a = { A1 30 00 00 00 89 45 D8 8B 45 E8 C7 00 83 C4 04 }
+        $b = { F4 03 48 1C 89 4D BC 8B 45 DC 8B 4D F4 03 48 20 }
+        $c = { 83 64 01 00 00 8B 45 8C 8B 4D B8 0F B7 04 41 8B }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 72) and
+        $b at (pe.entry_point + 136) and
+        $c at (pe.entry_point + 200)
+}
+
+rule Trojan_WinPE_EntryGroup034
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "12 distinct entry regions in development data"
+    strings:
+        $a = { E5 8D 40 00 52 75 6E 74 69 6D 65 20 65 72 72 6F }
+        $b = { 30 00 8B C0 45 72 72 6F 72 00 8B C0 30 31 32 33 }
+        $c = { 3A 6B 0B DE 3A 40 8B C0 0A 00 00 00 80 CB A4 4C }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 256..pe.entry_point + 592) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 256 and @a[i] <= pe.entry_point + 592 and
+            $b at (@a[i] + 32) and $c at (@a[i] + 256)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup035
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "13 distinct entry regions in development data"
+    strings:
+        $a = { 41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 98 }
+        $b = { 48 83 C0 10 48 39 C1 0F 84 8C 02 00 00 48 8B 09 }
+        $c = { 0F 84 73 02 00 00 66 81 3E 4D 5A 0F 85 68 02 00 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 0) and
+        $b at (pe.entry_point + 160) and
+        $c at (pe.entry_point + 192)
+}
+
+rule Trojan_WinPE_EntryGroup037
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "14 distinct entry regions in development data"
+    strings:
+        $a = { E8 48 FE FF FF C8 20 00 00 4C 89 7C 24 F8 48 83 }
+        $b = { 05 88 00 00 00 48 83 EC 08 48 89 04 24 48 8B 0C }
+        $c = { 0C 24 48 C7 C1 61 9A FE FF 48 83 EC 08 48 89 0C }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 0) and
+        $b at (pe.entry_point + 64) and
+        $c at (pe.entry_point + 128)
+}
+
+rule Trojan_WinPE_EntryGroup038
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "14 distinct entry regions in development data"
+    strings:
+        $a = { F8 2B 27 40 00 6A 00 FF 75 0C FF 75 F8 FF 75 08 }
+        $b = { EC 83 EC 08 53 56 57 FC 89 45 FC 33 C0 50 50 50 }
+        $c = { 08 33 CE E8 0F 03 00 00 6A 00 56 FF 76 14 FF 76 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 304) and
+        $b at (pe.entry_point + 368) and
+        $c at (pe.entry_point + 432)
+}
+
+rule Trojan_WinPE_EntryGroup039
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "14 distinct entry regions in development data"
+    strings:
+        $a = { C0 0F 94 C0 83 C4 1C 0F B6 C0 F7 D8 C3 90 90 90 }
+        $b = { FF FF 8D 65 F4 5B 5E 5F 5D C3 8D B6 00 00 00 00 }
+        $c = { C3 83 EC 1C C7 44 24 08 5A 00 00 00 C7 44 24 04 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 48) and
+        $b at (pe.entry_point + 192) and
+        $c at (pe.entry_point + 304)
+}
+
+rule Trojan_WinPE_EntryGroup042
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "13 distinct entry regions in development data"
+    strings:
+        $a = { 50 8D 45 F0 64 A3 00 00 00 00 89 65 E8 C7 45 90 }
+        $b = { FC FE FF FF FF 8B 45 88 E9 53 01 00 00 C7 45 FC }
+        $c = { 34 01 00 00 83 C4 04 6A 01 E8 2A 2D 00 00 83 C4 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 72) and
+        $b at (pe.entry_point + 136) and
+        $c at (pe.entry_point + 200)
+}
+
+rule Trojan_WinPE_EntryGroup044
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "11 distinct entry regions in development data"
+    strings:
+        $a = { D8 8B 44 24 08 F7 E1 03 D3 5B C2 10 00 8B FF 55 }
+        $b = { 10 89 6C 24 10 8D 6C 24 10 2B E0 53 56 57 A1 2C }
+        $c = { 59 5F 5F 5E 5B 8B E5 5D 51 C3 8B FF 55 8B EC FF }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 744) and
+        $b at (pe.entry_point + 872) and
+        $c at (pe.entry_point + 936)
+}
+
+rule Trojan_WinPE_EntryGroup048
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 00 00 74 1F 3D 0B 02 00 00 74 05 89 75 E4 EB 27 }
+        $b = { 00 EB 0E 83 79 74 0E 76 E2 29 C0 39 B1 E8 00 00 }
+        $c = { C0 EB 03 6A 0A 58 50 FF 75 E0 56 56 FF D7 50 E8 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 144) and
+        $b at (pe.entry_point + 176) and
+        $c at (pe.entry_point + 368)
+}
+
+rule Trojan_WinPE_EntryGroup052
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { E4 8B 45 0C 89 45 E8 8B 45 1C 89 45 EC 8B 45 20 }
+        $b = { 08 89 45 CC 8B 45 10 89 45 D0 E8 50 2C 00 00 8B }
+        $c = { 00 33 C0 40 EB 6C EB 6A 6A 01 8B 45 0C FF 70 18 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 536) and
+        $b at (pe.entry_point + 600) and
+        $c at (pe.entry_point + 728)
+}
+
+rule Trojan_WinPE_EntryGroup056
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "11 distinct entry regions in development data"
+    strings:
+        $a = { AE FE FF FF 83 C4 0C 5D C2 0C 00 CC CC 53 57 33 }
+        $b = { 89 44 24 18 89 54 24 14 0B C0 75 1B 8B 4C 24 14 }
+        $c = { F4 F7 F1 8B C8 F7 64 24 18 91 F7 64 24 14 03 D1 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 24) and
+        $b at (pe.entry_point + 88) and
+        $c at (pe.entry_point + 152)
+}
+
+rule Trojan_WinPE_EntryGroup058
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "10 distinct entry regions in development data"
+    strings:
+        $a = { 11 DB 73 E4 31 C9 83 E8 03 72 0D C1 E0 08 8A 06 }
+        $b = { 11 C9 01 DB 73 EF 75 09 8B 1E 83 EE FC 11 DB 73 }
+        $c = { 04 77 F1 01 CF E9 4C FF FF FF 5E 89 F7 B9 63 00 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 72) and
+        $b at (pe.entry_point + 136) and
+        $c at (pe.entry_point + 200)
+}
+
+rule Trojan_WinPE_EntryGroup061
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "10 distinct entry regions in development data"
+    strings:
+        $a = { 01 02 03 04 05 06 07 08 09 0A 0B FF C4 00 B5 10 }
+        $b = { 24 33 62 72 82 09 0A 16 17 18 19 1A 25 26 27 28 }
+        $c = { 8A 92 93 94 95 96 97 98 99 9A A2 A3 A4 A5 A6 A7 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 416..pe.entry_point + 840) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 416 and @a[i] <= pe.entry_point + 840 and
+            $b at (@a[i] + 64) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup062
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "10 distinct entry regions in development data"
+    strings:
+        $a = { FF FF FF C2 10 00 83 7D E4 00 75 11 FF 75 14 FF }
+        $b = { 31 01 10 FF 74 24 0C E8 AA 00 00 00 83 C4 0C C3 }
+        $c = { FC 00 8B 45 E4 8B 00 85 C0 74 0B FF D0 EB 07 33 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 688..pe.entry_point + 696) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 688 and @a[i] <= pe.entry_point + 696 and
+            $b at (@a[i] + 64) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup064
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "10 distinct entry regions in development data"
+    strings:
+        $a = { A5 A5 5F 5E 8B E5 5D C3 6A 05 E8 2E 02 00 00 CC }
+        $b = { 0B 01 00 00 66 39 88 18 00 40 00 75 3E 8B 45 08 }
+        $c = { 00 C0 0F 94 C1 8B C1 C3 8B 65 E8 C7 45 FC FE FF }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 352) and
+        $b at (pe.entry_point + 416) and
+        $c at (pe.entry_point + 480)
+}
+
+rule Trojan_WinPE_EntryGroup066
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 7D 0A 6A 08 E8 47 39 00 00 83 C4 04 E8 7F 8F 00 }
+        $b = { 8E 00 00 89 45 98 8B 55 CC 83 E2 01 74 09 0F B7 }
+        $c = { 4C 38 00 00 E8 87 38 00 00 C7 45 FC FE FF FF FF }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 240) and
+        $b at (pe.entry_point + 304) and
+        $c at (pe.entry_point + 368)
+}
+
+rule Trojan_WinPE_EntryGroup067
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "10 distinct entry regions in development data"
+    strings:
+        $a = { 60 BE 00 40 D6 04 8D BE 00 D0 69 FB 57 EB 0B 90 }
+        $b = { 11 DB 72 1F 48 01 DB 75 07 8B 1E 83 EE FC 11 DB }
+        $c = { 1E 83 EE FC 11 DB 72 CC 41 01 DB 75 07 8B 1E 83 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 0) and
+        $b at (pe.entry_point + 64) and
+        $c at (pe.entry_point + 128)
+}
+
+rule Trojan_WinPE_EntryGroup071
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "10 distinct entry regions in development data"
+    strings:
+        $a = { 48 83 EC 28 E8 FB 0B 00 00 48 83 C4 28 E9 72 FE }
+        $b = { 8B CB E8 7E 10 01 00 85 C0 74 13 48 8B CB E8 DB }
+        $c = { FB FF 74 06 E8 7F C7 FF FF CC E8 35 0F 00 00 CC }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 0) and
+        $b at (pe.entry_point + 32) and
+        $c at (pe.entry_point + 64)
+}
+
+rule Trojan_WinPE_EntryGroup072
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 07 8B 1E 83 EE FC 11 DB 11 C9 01 DB 73 EF 75 09 }
+        $b = { 04 89 07 83 C7 04 83 E9 04 77 F1 01 CF E9 4C FF }
+        $c = { C7 05 89 D8 E2 D9 8D BE 00 A0 00 00 8B 07 09 C0 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 128) and
+        $b at (pe.entry_point + 192) and
+        $c at (pe.entry_point + 256)
+}
+
+rule Trojan_WinPE_EntryGroup074
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 4B 08 89 43 04 89 6B 0C 55 51 50 58 59 5D 59 5B }
+        $b = { C9 66 81 78 18 0B 01 0F 94 C1 8B C1 5D C3 CC CC }
+        $c = { 1D 8B 7D 0C 8B 48 0C 3B F9 72 09 8B 58 08 03 D9 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a in (pe.entry_point + 576..pe.entry_point + 592) and
+        for any i in (1..#a) : (
+            @a[i] >= pe.entry_point + 576 and @a[i] <= pe.entry_point + 592 and
+            $b at (@a[i] + 64) and $c at (@a[i] + 128)
+        )
+}
+
+rule Trojan_WinPE_EntryGroup077
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "8 distinct entry regions in development data"
+    strings:
+        $a = { 00 8D 45 9C 50 8D 45 90 50 8D 45 A0 50 FF 15 CC }
+        $b = { 75 F2 80 3E 22 75 04 46 89 75 8C 8A 06 3A C3 74 }
+        $c = { 40 00 F6 45 D0 01 74 11 0F B7 45 D4 EB 0E 80 3E }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 168) and
+        $b at (pe.entry_point + 232) and
+        $c at (pe.entry_point + 264)
+}
+
+rule Trojan_WinPE_EntryGroup081
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 00 00 59 89 45 E4 C7 45 FC FE FF FF FF E8 5F 00 }
+        $b = { 29 00 00 83 C4 0C 3B DF 75 61 56 6A 08 FF 35 A4 }
+        $c = { FF C7 00 0C 00 00 00 E9 45 FF FF FF 33 FF 8B 75 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 288) and
+        $b at (pe.entry_point + 320) and
+        $c at (pe.entry_point + 384)
+}
+
+rule Trojan_WinPE_EntryGroup084
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 41 14 8D 51 18 03 D0 0F B7 41 06 6B F0 28 03 F2 }
+        $b = { 32 C0 5E C3 B0 01 5E C3 55 8B EC 83 7D 08 00 75 }
+        $c = { 00 00 84 C0 75 04 32 C0 5D C3 E8 8A 3C 00 00 84 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 24) and
+        $b at (pe.entry_point + 120) and
+        $c at (pe.entry_point + 152)
+}
+
+rule Trojan_WinPE_EntryGroup086
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { E8 62 40 00 00 E9 79 FE FF FF 8B FF 55 8B EC 56 }
+        $b = { 00 E8 67 41 00 00 F6 45 08 01 74 07 56 E8 C5 FA }
+        $c = { 51 52 E8 C3 41 00 00 59 59 85 C0 74 04 33 C0 EB }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 0) and
+        $b at (pe.entry_point + 64) and
+        $c at (pe.entry_point + 128)
+}
+
+rule Trojan_WinPE_EntryGroup087
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 05 6A 0C 58 5D C3 E8 9F FF FF FF 8B 4D 08 89 08 }
+        $b = { 27 00 00 85 C0 75 05 6A 0C 58 5D C3 E8 6C FF FF }
+        $c = { FF 55 8B EC 8B 4D 08 85 C9 74 1B 6A E0 33 D2 58 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 424) and
+        $b at (pe.entry_point + 488) and
+        $c at (pe.entry_point + 552)
+}
+
+rule Trojan_WinPE_EntryGroup089
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 1C 8B 55 08 8B 02 81 78 14 22 05 93 19 74 0E 8B }
+        $b = { 11 40 00 8B 45 F8 89 45 F4 8B 4D F4 33 4D FC 89 }
+        $c = { 40 BB EB 1C 8B 55 F4 81 E2 00 00 FF FF 75 11 8B }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 696) and
+        $b at (pe.entry_point + 856) and
+        $c at (pe.entry_point + 952)
+}
+
+rule Trojan_WinPE_EntryGroup092
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "9 distinct entry regions in development data"
+    strings:
+        $a = { 83 EC 1C C7 44 24 08 3C 00 00 00 C7 44 24 04 5C }
+        $b = { 55 57 56 53 8B 44 24 1C 8B 7C 24 14 8B 74 24 18 }
+        $c = { C1 F8 04 29 D8 0F AF C2 30 04 0E 83 C1 01 3B 4C }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 416) and
+        $b at (pe.entry_point + 544) and
+        $c at (pe.entry_point + 608)
+}
+
+rule Trojan_WinPE_EntryGroup096
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "8 distinct entry regions in development data"
+    strings:
+        $a = { 55 8B EC 51 51 53 56 57 8B 7D 08 8D 77 08 56 FF }
+        $b = { C0 75 10 D9 EE 21 47 28 21 47 2C DD 5F 20 E9 9F }
+        $c = { 89 45 FC DF 6D F8 DD 5D F8 DD 45 F8 DF 2B DD 5D }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 24) and
+        $b at (pe.entry_point + 56) and
+        $c at (pe.entry_point + 88)
+}
+
+rule Trojan_WinPE_EntryGroup099
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "6 distinct entry regions in development data"
+    strings:
+        $a = { 01 48 8B 43 40 48 8B 50 48 39 32 7C 3A 48 63 FE }
+        $b = { FF 50 18 48 85 C0 75 D6 48 83 7C 24 28 50 75 CE }
+        $c = { BA 00 00 00 00 48 89 C1 FF 50 40 48 8D 0D E6 3F }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 24) and
+        $b at (pe.entry_point + 56) and
+        $c at (pe.entry_point + 120)
+}
+
+rule Trojan_WinPE_EntryGroup100
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "7 distinct entry regions in development data"
+    strings:
+        $a = { 00 48 83 C4 28 E9 52 FE FF FF CC CC 4C 8B DC 49 }
+        $b = { 41 54 41 55 41 56 41 57 48 83 EC 40 4D 8B 79 08 }
+        $c = { 4C 8B EA 48 8B E9 A8 66 0F 85 ED 00 00 00 49 63 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_AMD64 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 8) and
+        $b at (pe.entry_point + 40) and
+        $c at (pe.entry_point + 72)
+}
+
+rule Trojan_WinPE_EntryGroup101
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "7 distinct entry regions in development data"
+    strings:
+        $a = { 60 BE 15 20 41 00 8D BE EB EF FE FF 57 89 E5 8D }
+        $b = { 68 31 77 01 00 57 83 C3 04 53 68 E6 7A 00 00 56 }
+        $c = { 44 24 68 8B 84 24 A8 00 00 00 0F B6 32 C7 45 00 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 0) and
+        $b at (pe.entry_point + 32) and
+        $c at (pe.entry_point + 128)
+}
+
+rule Trojan_WinPE_EntryGroup106
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "6 distinct entry regions in development data"
+    strings:
+        $a = { 64 8B 35 00 00 00 00 89 75 FC C7 45 F8 B9 2C 40 }
+        $b = { 00 00 00 5F 5E 5B C9 C2 08 00 55 8B EC 83 EC 08 }
+        $c = { 8B FF 55 8B EC 56 FC 8B 75 0C 8B 4E 08 33 CE E8 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 312) and
+        $b at (pe.entry_point + 376) and
+        $c at (pe.entry_point + 440)
+}
+
+rule Trojan_WinPE_EntryGroup107
+{
+    meta:
+        description = "Three ordered entry-region blocks shared across distinct native loader variants"
+        author = "PYAS Security"
+        date = "2026-12-30"
+        cluster = "6 distinct entry regions in development data"
+    strings:
+        $a = { 42 00 C3 83 C0 08 C3 E8 05 4A 00 00 85 C0 75 06 }
+        $b = { E8 E2 FF FF FF 8B 4D 08 51 89 08 E8 82 FF FF FF }
+        $c = { 30 68 04 10 00 00 50 8D 45 B4 53 50 E8 7F 4E 00 }
+    condition:
+        General_WinPE_ValidPE and pe.machine == pe.MACHINE_I386 and
+        pe.data_directories[14].size == 0 and
+        $a at (pe.entry_point + 88) and
+        $b at (pe.entry_point + 120) and
+        $c at (pe.entry_point + 216)
+}
+
+rule Trojan_MSIL_ResourceProcessSwap
+{
+    meta:
+        description = "Managed resource decryptor coupled to suspended process context replacement"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $resource0 = "GetManifestResourceStream" ascii fullword
+        $resource1 = "GetObject" ascii fullword
+        $resource2 = "GetResourceStream" ascii fullword
+        $decode0 = "CreateDecryptor" ascii fullword
+        $decode1 = "TransformFinalBlock" ascii fullword
+        $decode2 = "FromBase64String" ascii fullword
+        $decode3 = "GZipStream" ascii fullword
+        $proc0 = "CreateProcessW" ascii fullword
+        $proc1 = "CreateProcessA" ascii fullword
+        $proc2 = "CreateProcess" ascii fullword
+        $ctx0 = "GetThreadContext" ascii fullword
+        $ctx1 = "Wow64GetThreadContext" ascii fullword
+        $set0 = "SetThreadContext" ascii fullword
+        $set1 = "Wow64SetThreadContext" ascii fullword
+        $map0 = "NtUnmapViewOfSection" ascii fullword
+        $map1 = "ZwUnmapViewOfSection" ascii fullword
+        $map2 = "ReadProcessMemory" ascii fullword
+        $write0 = "WriteProcessMemory" ascii fullword
+        $resume0 = "ResumeThread" ascii fullword
+        $alloc0 = "VirtualAllocEx" ascii fullword
+    condition:
+        General_WinPE_ValidPE and
+        pe.data_directories[14].size >= 72 and
+        any of ($resource*) and any of ($decode*) and any of ($proc*) and any of ($ctx*) and any of ($set*) and any of ($map*) and $write0 and $resume0 and $alloc0
+}
+
+rule Trojan_MSIL_RemoteThreadSwap
+{
+    meta:
+        description = "Suspended thread redirection coupled to managed decryption or dynamic imports"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $write0 = "Wr\x69teProcessMemory" ascii fullword
+        $write1 = "Nt\x57riteVirtualMemory" ascii fullword
+        $write2 = "Zw\x57riteVirtualMemory" ascii fullword
+        $alloc0 = "Vi\x72tualAllocEx" ascii fullword
+        $alloc1 = "Nt\x41llocateVirtualMemory" ascii fullword
+        $alloc2 = "Zw\x41llocateVirtualMemory" ascii fullword
+        $shadow0 = "Se\x74ThreadContext" ascii fullword
+        $shadow1 = "Wo\x7764SetThreadContext" ascii fullword
+        $shadow2 = "Nt\x55nmapViewOfSection" ascii fullword
+        $shadow3 = "Zw\x55nmapViewOfSection" ascii fullword
+        $resume0 = "Re\x73umeThread" ascii fullword
+        $resume1 = "Nt\x52esumeThread" ascii fullword
+        $resume2 = "Zw\x52esumeThread" ascii fullword
+        $suspend0 = "Ge\x74ThreadContext" ascii fullword
+        $suspend1 = "Wo\x7764GetThreadContext" ascii fullword
+        $suspend2 = "Su\x73pendThread" ascii fullword
+        $suspend3 = "Re\x61dProcessMemory" ascii fullword
+        $spawn0 = "Cr\x65ateProcessA" ascii fullword
+        $spawn1 = "Cr\x65ateProcessW" ascii fullword
+        $spawn2 = "Cr\x65ateProcess" ascii fullword
+        $spawn3 = "Op\x65nProcess" ascii fullword
+        $crypt0 = "Cr\x65ateDecryptor" ascii fullword
+        $crypt1 = "Un\x70rotect" ascii fullword
+        $crypt2 = "Cr\x79ptUnprotectData" ascii fullword
+        $crypt3 = "Pr\x6ftectedData" ascii fullword
+        $crypt4 = "Tr\x61nsformFinalBlock" ascii fullword
+        $api0 = "Ge\x74ProcAddress" ascii fullword
+        $api1 = "Lo\x61dLibraryA" ascii fullword
+        $api2 = "Lo\x61dLibraryW" ascii fullword
+        $api3 = "Ge\x74DelegateForFunctionPointer" ascii fullword
+        $payload0 = "Ge\x74ManifestResourceStream" ascii fullword
+        $payload1 = "Ge\x74Object" ascii fullword
+        $payload2 = "Do\x77nloadData" ascii fullword
+        $payload3 = "Do\x77nloadString" ascii fullword
+    condition:
+        General_WinPE_ValidPE and
+        pe.data_directories[14].size >= 72 and
+        uint32(0x3c) < 3584 and (uint32(uint32(0x3c) + 236) >= 72 or uint32(uint32(0x3c) + 252) >= 72) and
+        any of ($write*) and any of ($alloc*) and any of ($shadow*) and any of ($resume*) and any of ($suspend*) and any of ($spawn*) and
+        (any of ($crypt*) or (2 of ($api*) and any of ($payload*)))
+}
+
+rule TrojanSpy_MSIL_SecretStoreExport
+{
+    meta:
+        description = "Secret-store collection plus decryption and transfer or combined scraping of multiple browser databases"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $browser0 = "Lo\x67in Data" ascii fullword
+        $browser1 = "Lo\x63al State" ascii fullword
+        $browser2 = "We\x62 Data" ascii fullword
+        $browser3 = "Co\x6fkies" ascii fullword
+        $browser4 = "ke\x794.db" ascii fullword
+        $browser5 = "lo\x67ins.json" ascii fullword
+        $browser6 = "au\x74ofill" ascii fullword
+        $browser7 = "pa\x73sword_value" ascii fullword
+        $browser8 = "en\x63rypted_key" ascii fullword
+        $collect0 = "Re\x61dAllBytes" ascii fullword
+        $collect1 = "Re\x61dAllText" ascii fullword
+        $collect2 = "Op\x65nSubKey" ascii fullword
+        $collect3 = "Op\x65nRead" ascii fullword
+        $collect4 = "Fi\x6ceStream" ascii fullword
+        $collect5 = "Ge\x74Files" ascii fullword
+        $crypt0 = "Cr\x65ateDecryptor" ascii fullword
+        $crypt1 = "Un\x70rotect" ascii fullword
+        $crypt2 = "Cr\x79ptUnprotectData" ascii fullword
+        $crypt3 = "Pr\x6ftectedData" ascii fullword
+        $crypt4 = "Tr\x61nsformFinalBlock" ascii fullword
+        $tx0 = "Sm\x74pClient" ascii fullword
+        $tx1 = "Up\x6coadFile" ascii fullword
+        $tx2 = "Up\x6coadData" ascii fullword
+        $tx3 = "Up\x6coadValues" ascii fullword
+        $tx4 = "Up\x6coadString" ascii fullword
+        $tx5 = "Se\x6edMailAsync" ascii fullword
+        $tx6 = "Se\x6edDocument" ascii fullword
+        $sql0 = "SQ\x4citeConnection" ascii fullword
+        $sql1 = "Ex\x65cuteReader" ascii fullword
+        $sql2 = "Re\x61dTable" ascii fullword
+        $sql3 = "Ge\x74Value" ascii fullword
+        $sql4 = "Re\x61dAllText" ascii fullword
+        $loot0 = "Ge\x74ProcessesByName" ascii fullword
+        $loot1 = "Ge\x74AsyncKeyState" ascii fullword
+        $loot2 = "Ge\x74ForegroundWindow" ascii fullword
+        $loot3 = "Co\x70yFromScreen" ascii fullword
+        $loot4 = "Ge\x74ClipboardData" ascii fullword
+        $loot5 = "Cr\x65ateFromDirectory" ascii fullword
+        $loot6 = "Ge\x74Cookies" ascii fullword
+    condition:
+        General_WinPE_ValidPE and
+        pe.data_directories[14].size >= 72 and
+        uint32(0x3c) < 3584 and (uint32(uint32(0x3c) + 236) >= 72 or uint32(uint32(0x3c) + 252) >= 72) and
+        any of ($browser*) and any of ($collect*) and any of ($crypt*) and
+        ((3 of ($browser*) and any of ($tx*)) or (4 of ($browser*) and any of ($sql*) and any of ($loot*)))
+}
+
+rule Backdoor_MSIL_DesktopShellRelay
+{
+    meta:
+        description = "Managed shell with active window sampling, remote byte retrieval, registry modification, process queries and timed transport"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $proc0 = "G\x65tCurrentProcess" ascii fullword
+        $proc1 = "G\x65tProcessById" ascii fullword
+        $proc2 = "g\x65t_ProcessName" ascii fullword
+        $proc3 = "g\x65t_MainWindowTitle" ascii fullword
+        $proc4 = "G\x65tProcessesByName" ascii fullword
+        $proc5 = "G\x65tProcesses" ascii fullword
+        $proc6 = "G\x65tProcessesByName" ascii fullword
+        $proc7 = "K\x69ll" ascii fullword
+        $reg0 = "S\x65tValue" ascii fullword
+        $reg1 = "O\x70enSubKey" ascii fullword
+        $reg2 = "C\x72eateSubKey" ascii fullword
+        $reg3 = "D\x65leteSubKeyTree" ascii fullword
+        $reg4 = "D\x65leteSubKey" ascii fullword
+        $remote0 = "s\x65t_SendTimeout" ascii fullword
+        $remote1 = "S\x65nd" ascii fullword
+        $remote2 = "C\x6Fnnect" ascii fullword
+        $remote3 = "B\x65ginConnect" ascii fullword
+        $remote4 = "B\x65ginReceive" ascii fullword
+        $remote5 = "N\x65tworkStream" ascii fullword
+        $remote6 = "T\x63pClient" ascii fullword
+        $remote7 = "R\x65ceive" ascii fullword
+        $remote8 = "s\x65t_ReceiveTimeout" ascii fullword
+        $network0 = "D\x6FwnloadData" ascii fullword
+        $network1 = "D\x6FwnloadString" ascii fullword
+        $network2 = "D\x6FwnloadFile" ascii fullword
+        $network3 = "U\x70loadData" ascii fullword
+        $network4 = "U\x70loadString" ascii fullword
+        $network5 = "U\x70loadFile" ascii fullword
+        $write0 = "W\x72iteAllBytes" ascii fullword
+        $write1 = "W\x72iteAllText" ascii fullword
+        $write2 = "W\x72iteAllLines" ascii fullword
+        $write3 = "W\x72iteAllTextAsync" ascii fullword
+        $write4 = "C\x72eateDirectory" ascii fullword
+        $write5 = "S\x65tAttributes" ascii fullword
+        $api0 = "A\x73sembly" ascii fullword
+        $api1 = "S\x79stem.Reflection" ascii fullword
+        $api2 = "L\x6Fad" ascii fullword
+        $api3 = "I\x6Evoke" ascii fullword
+        $api4 = "G\x65tType" ascii fullword
+        $api5 = "G\x65tMethod" ascii fullword
+        $api6 = "C\x72eateInstance" ascii fullword
+        $api7 = "G\x65tManifestResourceStream" ascii fullword
+        $api8 = "G\x65tObject" ascii fullword
+        $api9 = "R\x75ntimeMethodHandle" ascii fullword
+        $launch0 = "S\x68ell" ascii fullword
+        $launch1 = "M\x69crosoft.VisualBasic" ascii fullword
+        $start0 = "S\x74art" ascii fullword
+        $tool0 = "G\x65tForegroundWindow" ascii fullword
+        $tool1 = "G\x65tWindowText" ascii fullword
+        $tool2 = "G\x65tWindowTextA" ascii fullword
+        $tool3 = "G\x65tWindowTextW" ascii fullword
+        $tool4 = "G\x65tActiveWindow" ascii fullword
+        $tool5 = "C\x6FmputerInfo" ascii fullword
+        $tool6 = "P\x72ojectData" ascii fullword
+        $tool7 = "I\x6Eteraction" ascii fullword
+        $tool8 = "g\x65t_ComputerName" ascii fullword
+        $tool9 = "M\x79Project" ascii fullword
+        $tool10 = "M\x79Settings" ascii fullword
+        $tool11 = "V\x42Math" ascii fullword
+    condition:
+        General_WinPE_ValidPE and
+        pe.data_directories[14].size >= 72 and
+        uint32(0x3c) < 3584 and (uint32(uint32(0x3c) + 236) >= 72 or uint32(uint32(0x3c) + 252) >= 72) and
+        any of ($proc*) and any of ($reg*) and any of ($network*) and any of ($write*) and any of ($launch*) and any of ($start*) and $proc0 and $proc1 and $proc2 and $proc3 and $network0 and $write0 and $start0 and $launch0 and
+        $reg0 and $reg1 and $reg2 and 3 of ($api*) and $api2 and $remote0 and $remote1 and (2 of ($tool*) or 4 of ($remote*))
+}
+
+rule TrojanSpy_MSIL_ProfilesSessionRelay
+{
+    meta:
+        description = "Managed profile collector combines process and window inspection, file and registry reads, machine-keystore encryption and a multi-method downloader"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $proc0 = "G\x65tCurrentProcess" ascii fullword
+        $proc1 = "G\x65tProcessById" ascii fullword
+        $proc2 = "g\x65t_ProcessName" ascii fullword
+        $proc3 = "g\x65t_MainWindowTitle" ascii fullword
+        $proc4 = "G\x65tProcessesByName" ascii fullword
+        $proc5 = "G\x65tProcesses" ascii fullword
+        $proc6 = "G\x65tProcessesByName" ascii fullword
+        $proc7 = "K\x69ll" ascii fullword
+        $reg0 = "S\x65tValue" ascii fullword
+        $reg1 = "O\x70enSubKey" ascii fullword
+        $reg2 = "C\x72eateSubKey" ascii fullword
+        $reg3 = "D\x65leteSubKeyTree" ascii fullword
+        $reg4 = "D\x65leteSubKey" ascii fullword
+        $network0 = "D\x6FwnloadData" ascii fullword
+        $network1 = "D\x6FwnloadString" ascii fullword
+        $network2 = "D\x6FwnloadFile" ascii fullword
+        $network3 = "U\x70loadData" ascii fullword
+        $network4 = "U\x70loadString" ascii fullword
+        $network5 = "U\x70loadFile" ascii fullword
+        $vault0 = "G\x65tFiles" ascii fullword
+        $vault1 = "R\x65adAllBytes" ascii fullword
+        $vault2 = "R\x65adAllText" ascii fullword
+        $vault3 = "G\x65tDirectories" ascii fullword
+        $vault4 = "G\x65tSubKeyNames" ascii fullword
+        $vault5 = "G\x65tEnvironmentVariable" ascii fullword
+        $write0 = "W\x72iteAllBytes" ascii fullword
+        $write1 = "W\x72iteAllText" ascii fullword
+        $write2 = "W\x72iteAllLines" ascii fullword
+        $write3 = "W\x72iteAllTextAsync" ascii fullword
+        $write4 = "C\x72eateDirectory" ascii fullword
+        $write5 = "S\x65tAttributes" ascii fullword
+        $crypto0 = "C\x72eateDecryptor" ascii fullword
+        $crypto1 = "C\x72eateEncryptor" ascii fullword
+        $crypto2 = "T\x72ansformFinalBlock" ascii fullword
+        $crypto3 = "s\x65t_UseMachineKeyStore" ascii fullword
+        $crypto4 = "s\x65t_Key" ascii fullword
+        $crypto5 = "F\x72omBase64String" ascii fullword
+        $crypto6 = "R\x69jndaelManaged" ascii fullword
+        $crypto7 = "A\x65sManaged" ascii fullword
+        $crypto8 = "D\x45SCryptoServiceProvider" ascii fullword
+        $crypto9 = "C\x6FmputeHash" ascii fullword
+        $shell0 = "S\x68ell" ascii fullword
+        $shell1 = "S\x74art" ascii fullword
+        $shell2 = "K\x69ll" ascii fullword
+        $shell3 = "G\x65tProcessesByName" ascii fullword
+        $tx0 = "U\x70loadFile" ascii fullword
+        $tx1 = "S\x65nd" ascii fullword
+        $tx2 = "U\x70loadString" ascii fullword
+        $tx3 = "U\x70loadData" ascii fullword
+        $tx4 = "U\x70loadValues" ascii fullword
+    condition:
+        General_WinPE_ValidPE and
+        pe.data_directories[14].size >= 72 and
+        uint32(0x3c) < 3584 and (uint32(uint32(0x3c) + 236) >= 72 or uint32(uint32(0x3c) + 252) >= 72) and
+        all of ($proc0,$proc1,$proc2,$proc3) and 5 of ($proc*) and $network0 and $network1 and $network2 and 3 of ($network*) and 2 of ($reg*) and 3 of ($vault*) and
+        any of ($write*) and all of ($crypto0,$crypto1,$crypto2,$crypto3) and 4 of ($crypto*) and any of ($shell*) and any of ($tx*)
+}
+
+rule Trojan_MSIL_MemoryDecryptionRelayBound
+{
+    meta:
+        description = "Encrypted reflective stage with anti-inspection and dynamically resolved unmanaged memory or thread operations"
+        author = "PYAS Security"
+        date = "2026-12-30"
+    strings:
+        $decode0 = "Cr\x65ateDecryptor" ascii fullword
+        $decode1 = "Tr\x61nsformFinalBlock" ascii fullword
+        $decode2 = "se\x74_Key" ascii fullword
+        $decode3 = "se\x74_IV" ascii fullword
+        $decode4 = "se\x74_Mode" ascii fullword
+        $decode5 = "se\x74_Padding" ascii fullword
+        $decode6 = "Ri\x6AndaelManaged" ascii fullword
+        $decode7 = "Cr\x79ptoStream" ascii fullword
+        $decode8 = "Ae\x73Managed" ascii fullword
+        $decode9 = "Fr\x6FmBase64String" ascii fullword
+        $decode10 = "GZ\x69pStream" ascii fullword
+        $decode11 = "De\x66lateStream" ascii fullword
+        $decode12 = "DE\x53CryptoServiceProvider" ascii fullword
+        $decode13 = "Tr\x69pleDESCryptoServiceProvider" ascii fullword
+        $reflect0 = "As\x73embly" ascii fullword
+        $reflect1 = "Sy\x73tem.Reflection" ascii fullword
+        $reflect2 = "Lo\x61d" ascii fullword
+        $reflect3 = "In\x76oke" ascii fullword
+        $reflect4 = "Ge\x74Method" ascii fullword
+        $reflect5 = "Ge\x74Types" ascii fullword
+        $reflect6 = "Ge\x74Type" ascii fullword
+        $reflect7 = "Ge\x74Methods" ascii fullword
+        $reflect8 = "Cr\x65ateInstance" ascii fullword
+        $reflect9 = "In\x76okeMember" ascii fullword
+        $reflect10 = "ge\x74_EntryPoint" ascii fullword
+        $reflect11 = "Re\x73olveEventHandler" ascii fullword
+        $reflect12 = "ad\x64_AssemblyResolve" ascii fullword
+        $reflect13 = "Lo\x61dModule" ascii fullword
+        $reflect14 = "Ru\x6EtimeMethodHandle" ascii fullword
+        $api0 = "Ge\x74ProcAddress" ascii fullword
+        $api1 = "Ge\x74DelegateForFunctionPointer" ascii fullword
+        $api2 = "Vi\x72tualProtect" ascii fullword
+        $api3 = "Ge\x74ModuleHandle" ascii fullword
+        $api4 = "Ch\x65ckRemoteDebuggerPresent" ascii fullword
+        $api5 = "Ge\x74ForegroundWindow" ascii fullword
+        $api6 = "Nt\x55nmapViewOfSection" ascii fullword
+        $api7 = "Wr\x69teProcessMemory" ascii fullword
+        $api8 = "Ge\x74AsyncKeyState" ascii fullword
+        $api9 = "Ge\x74KeyState" ascii fullword
+        $api10 = "Rt\x6CMoveMemory" ascii fullword
+        $api11 = "Vi\x72tualAlloc" ascii fullword
+        $api12 = "Ge\x74ThreadContext" ascii fullword
+        $api13 = "Is\x44ebuggerPresent" ascii fullword
+        $api14 = "Ch\x65ckRemoteDebuggerPresent" ascii fullword
+        $api15 = "Cr\x65ateRemoteThread" ascii fullword
+        $api16 = "Un\x70rotect" ascii fullword
+        $api17 = "Is\x41ttached" ascii fullword
+        $ctx0 = "Ge\x74CurrentProcess" ascii fullword
+        $ctx1 = "Ge\x74ProcessById" ascii fullword
+        $ctx2 = "ge\x74_MainWindowTitle" ascii fullword
+        $ctx3 = "ge\x74_ProcessName" ascii fullword
+        $ctx4 = "Ki\x6Cl" ascii fullword
+        $ctx5 = "Ge\x74Processes" ascii fullword
+        $ctx6 = "Ge\x74ProcessesByName" ascii fullword
+        $ctx7 = "se\x74_CreateNoWindow" ascii fullword
+        $ctx8 = "se\x74_WindowStyle" ascii fullword
+        $ctx9 = "Sh\x6FwWindow" ascii fullword
+        $ctx10 = "se\x74_UseShellExecute" ascii fullword
+        $ctx11 = "Se\x74Attributes" ascii fullword
+        $ctx12 = "Sl\x65ep" ascii fullword
+        $ctx13 = "Ge\x74CommandLineArgs" ascii fullword
+        $ctx14 = "se\x74_ShowInTaskbar" ascii fullword
+        $res0 = "Ge\x74ManifestResourceStream" ascii fullword
+        $res1 = "Ge\x74Object" ascii fullword
+        $res2 = "Re\x73ourceManager" ascii fullword
+        $res3 = "Ge\x74ManifestResourceNames" ascii fullword
+        $res4 = "Ge\x74CallingAssembly" ascii fullword
+        $res5 = "Ge\x74EntryAssembly" ascii fullword
+        $res6 = "Ge\x74ExecutingAssembly" ascii fullword
+        $res7 = "Re\x73ourceReader" ascii fullword
+        $remote0 = "Do\x77nloadData" ascii fullword
+        $remote1 = "Do\x77nloadString" ascii fullword
+        $remote2 = "Up\x6CoadData" ascii fullword
+        $remote3 = "Up\x6CoadFile" ascii fullword
+        $remote4 = "Tc\x70Client" ascii fullword
+        $remote5 = "So\x63ket" ascii fullword
+        $remote6 = "Be\x67inReceive" ascii fullword
+        $remote7 = "Be\x67inConnect" ascii fullword
+        $remote8 = "Se\x6Ed" ascii fullword
+        $remote9 = "se\x74_SendTimeout" ascii fullword
+        $remote10 = "Ge\x74Stream" ascii fullword
+        $remote11 = "We\x62Client" ascii fullword
+        $remote12 = "Ne\x74workStream" ascii fullword
+        $remote13 = "Ss\x6CStream" ascii fullword
+        $remote14 = "Do\x77nloadFile" ascii fullword
+        $remote15 = "Ge\x74ResponseStream" ascii fullword
+        $mem0 = "Vi\x72tualAllocEx" ascii fullword
+        $mem1 = "Vi\x72tualProtectEx" ascii fullword
+        $mem2 = "Cr\x65ateThread" ascii fullword
+        $mem3 = "Cr\x65ateProcessW" ascii fullword
+        $mem4 = "Cr\x65ateProcessA" ascii fullword
+        $mem5 = "Nt\x41llocateVirtualMemory" ascii fullword
+        $mem6 = "Se\x74ThreadContext" ascii fullword
+        $mem7 = "Re\x73umeThread" ascii fullword
+        $mem8 = "Nt\x57riteVirtualMemory" ascii fullword
+        $mem9 = "Op\x65nProcess" ascii fullword
+        $mem10 = "Re\x61dProcessMemory" ascii fullword
+        $mem11 = "Vi\x72tualAlloc" ascii fullword
+        $mem12 = "Vi\x72tualProtect" ascii fullword
+        $native0 = "Vi\x72tua\x6CAll\x6FcEx" ascii fullword
+        $native1 = "Wr\x69teP\x72oce\x73sMe\x6Dory" ascii fullword
+        $native2 = "Se\x74Thr\x65adC\x6Fnte\x78t" ascii fullword
+        $native3 = "Nt\x55nma\x70Vie\x77OfS\x65cti\x6Fn" ascii fullword
+        $native4 = "Zw\x55nma\x70Vie\x77OfS\x65cti\x6Fn" ascii fullword
+        $native5 = "Ge\x74Thr\x65adC\x6Fnte\x78t" ascii fullword
+        $native6 = "Re\x61dPr\x6Fces\x73Mem\x6Fry" ascii fullword
+        $native7 = "Vi\x72tua\x6CAll\x6Fc" ascii fullword
+        $native8 = "Vi\x72tua\x6CPro\x74ect" ascii fullword
+        $native9 = "Ge\x74Pro\x63Add\x72ess" ascii fullword
+        $native10 = "Lo\x61dLi\x62rar\x79A" ascii fullword
+        $native11 = "Lo\x61dLi\x62rar\x79W" ascii fullword
+        $native12 = "Re\x73ume\x54hre\x61d" ascii fullword
+        $native13 = "Cr\x65ate\x50roc\x65ssW" ascii fullword
+        $native14 = "Cr\x65ate\x50roc\x65ssA" ascii fullword
+        $native15 = "Cr\x65ate\x50roc\x65ss" ascii fullword
+        $native16 = "Al\x6CocH\x47lob\x61l" ascii fullword
+        $native17 = "Ge\x74Del\x65gat\x65For\x46unc\x74ion\x50oin\x74er" ascii fullword
+        $hideout0 = "se\x74_Cr\x65ate\x4EoWi\x6Edow" ascii fullword
+        $hideout1 = "se\x74_Wi\x6Edow\x53tyl\x65" ascii fullword
+        $hideout2 = "se\x74_Sh\x6FwIn\x54ask\x62ar" ascii fullword
+        $hideout3 = "Sh\x6FwWi\x6Edow" ascii fullword
+        $hideout4 = "Se\x74Att\x72ibu\x74es" ascii fullword
+        $hideout5 = "Se\x74Fil\x65Att\x72ibu\x74es" ascii fullword
+        $hideout6 = "Ge\x74Pro\x63ess\x65sBy\x4Eame" ascii fullword
+        $hideout7 = "Ge\x74Pro\x63ess\x42yId" ascii fullword
+        $hideout8 = "Ge\x74Cur\x72ent\x50roc\x65ss" ascii fullword
+        $hideout9 = "ge\x74_Ma\x69nWi\x6Edow\x54itl\x65" ascii fullword
+        $hideout10 = "Ki\x6Cl" ascii fullword
+        $hideout11 = "Se\x74Pro\x63ess\x44PIA\x77are" ascii fullword
+        $dotnet0 = "Ge\x74Man\x69fes\x74Res\x6Furc\x65Str\x65am" ascii fullword
+        $dotnet1 = "Ge\x74Obj\x65ct" ascii fullword
+        $dotnet2 = "Re\x73our\x63eMa\x6Eage\x72" ascii fullword
+        $dotnet3 = "Cr\x65ate\x44ecr\x79pto\x72" ascii fullword
+        $dotnet4 = "Tr\x61nsf\x6FrmF\x69nal\x42loc\x6B" ascii fullword
+        $dotnet5 = "Lo\x61d" ascii fullword
+        $dotnet6 = "In\x76oke" ascii fullword
+        $dotnet7 = "As\x73emb\x6Cy" ascii fullword
+        $dotnet8 = "Ge\x74Exe\x63uti\x6EgAs\x73emb\x6Cy" ascii fullword
+        $dotnet9 = "ge\x74_En\x74ryP\x6Fint" ascii fullword
+        $dotnet10 = "Cr\x65ate\x49nst\x61nce" ascii fullword
+        $dotnet11 = "Ge\x74Del\x65gat\x65For\x46unc\x74ion\x50oin\x74er" ascii fullword
+        $dotnet12 = "Ge\x74Pro\x63Add\x72ess" ascii fullword
+        $dotnet13 = "Ri\x6Anda\x65lMa\x6Eage\x64" ascii fullword
+        $dotnet14 = "Fr\x6FmBa\x73e64\x53tri\x6Eg" ascii fullword
+        $dotnet15 = "Do\x77nlo\x61dDa\x74a" ascii fullword
+        $dotnet16 = "Do\x77nlo\x61dSt\x72ing" ascii fullword
+        $dotnet17 = "Un\x70rot\x65ct" ascii fullword
+        $dotnet18 = "Pr\x6Ftec\x74edD\x61ta" ascii fullword
+        $secrets0 = "Ge\x74Asy\x6EcKe\x79Sta\x74e" ascii fullword
+        $secrets1 = "Ge\x74For\x65gro\x75ndW\x69ndo\x77" ascii fullword
+        $secrets2 = "Ge\x74Win\x64owT\x65xt" ascii fullword
+        $secrets3 = "Ge\x74Key\x62oar\x64Sta\x74e" ascii fullword
+        $secrets4 = "Ge\x74Key\x53tat\x65" ascii fullword
+        $secrets5 = "Ge\x74Win\x64owT\x68rea\x64Pro\x63ess\x49d" ascii fullword
+        $secrets6 = "Co\x70yFr\x6FmSc\x72een" ascii fullword
+        $secrets7 = "Op\x65nCl\x69pbo\x61rd" ascii fullword
+        $secrets8 = "Ge\x74Cli\x70boa\x72dDa\x74a" ascii fullword
+        $secrets9 = "Ge\x74Las\x74Inp\x75tIn\x66o" ascii fullword
+        $secrets10 = "Ge\x74Key\x62oar\x64Lay\x6Fut" ascii fullword
+        $secrets11 = "To\x55nic\x6FdeE\x78" ascii fullword
+        $secrets12 = "To\x55nic\x6Fde" ascii fullword
+        $secrets13 = "Se\x74Win\x64ows\x48ook\x45x" ascii fullword
+        $secrets14 = "Se\x74Win\x64ows\x48ook\x45xW" ascii fullword
+        $secrets15 = "Ca\x6ClNe\x78tHo\x6FkEx" ascii fullword
+        $transfer0 = "Sm\x74pCl\x69ent" ascii fullword
+        $transfer1 = "Up\x6Coad\x56alu\x65s" ascii fullword
+        $transfer2 = "Up\x6Coad\x44ata" ascii fullword
+        $transfer3 = "Up\x6Coad\x46ile" ascii fullword
+        $transfer4 = "Up\x6Coad\x53tri\x6Eg" ascii fullword
+        $transfer5 = "Se\x6EdMa\x69lAs\x79nc" ascii fullword
+        $transfer6 = "Se\x6EdTo" ascii fullword
+        $transfer7 = "Se\x6EdFi\x6Ce" ascii fullword
+        $transfer8 = "se\x74_Se\x6EdTi\x6Deou\x74" ascii fullword
+        $transfer9 = "Be\x67inS\x65nd" ascii fullword
+        $transfer10 = "Ne\x74wor\x6BStr\x65am" ascii fullword
+        $transfer11 = "Tc\x70Cli\x65nt" ascii fullword
+        $transfer12 = "So\x63ket" ascii fullword
+        $transfer13 = "Be\x67inR\x65cei\x76e" ascii fullword
+        $transfer14 = "Be\x67inC\x6Fnne\x63t" ascii fullword
+        $transfer15 = "We\x62Req\x75est" ascii fullword
+        $transfer16 = "Ge\x74Res\x70ons\x65Str\x65am" ascii fullword
+        $transfer17 = "Ne\x74wor\x6BCre\x64ent\x69al" ascii fullword
+        $modify0 = "Se\x74Val\x75e" ascii fullword
+        $modify1 = "Cr\x65ate\x53ubK\x65y" ascii fullword
+        $modify2 = "Re\x67ist\x72yKe\x79" ascii fullword
+        $modify3 = "Op\x65nSu\x62Key" ascii fullword
+        $modify4 = "Ge\x74Fol\x64erP\x61th" ascii fullword
+        $modify5 = "Ge\x74Env\x69ron\x6Dent\x56ari\x61ble" ascii fullword
+        $modify6 = "Ge\x74Tem\x70Pat\x68" ascii fullword
+        $modify7 = "Ge\x74Pro\x63ess\x65sBy\x4Eame" ascii fullword
+        $modify8 = "Se\x74Att\x72ibu\x74es" ascii fullword
+        $modify9 = "Wr\x69teA\x6ClBy\x74es" ascii fullword
+        $modify10 = "Cr\x65ate\x44ire\x63tor\x79" ascii fullword
+        $modify11 = "De\x6Cete\x53ubK\x65yTr\x65e" ascii fullword
+    condition:
+        (General_WinPE_ValidPE and
+        pe.data_directories[14].size >= 72 and
+        uint32(0x3c) < 3584 and (uint32(uint32(0x3c) + 236) >= 72 or uint32(uint32(0x3c) + 252) >= 72) and
+        $decode0 and $decode2 and ($decode1 or $decode7) and any of ($mem*) and 3 of ($api*) and
+        ((2 of ($res*) and any of ($ctx*) and 3 of ($reflect*) and ($reflect2 or $reflect3)) or
+         (2 of ($remote*) and any of ($ctx*) and 3 of ($decode*) and 2 of ($mem*) and any of ($reflect*)))) and
+        ((all of ($native0,$native1,$native2,$native12) and (2 of ($hideout*) or 4 of ($dotnet*)) and any of ($modify*) and (any of ($transfer*) or any of ($secrets*))) or
+         (3 of ($native*) and $native1 and $native12 and 2 of ($hideout*) and 5 of ($dotnet*) and (any of ($transfer*) or any of ($secrets*))))
+}
+
+rule Trojan_WinPE_DesktopCacheCluster
+{
+    meta:
+        description = "Legacy x86 entry padding with desktop switching, ACL changes, URL cache enumeration, autorun-related writes and self-copy APIs"
+        author = "PYAS Security"
+        evidence = "Compound family-like native PE structure and API set; no exact build or sample identity required"
+    strings:
+        $move_0 = "CopyFileA" ascii fullword
+        $move_1 = "WinExec" ascii fullword
+        $move_2 = "GetWindowsDirectoryA" ascii fullword
+        $move_3 = "GetSystemDirectoryA" ascii fullword
+        $move_4 = "RegCreateKeyExA" ascii fullword
+        $move_5 = "RegSetValueExA" ascii fullword
+        $move_6 = "CreateProcessA" ascii fullword
+        $move_7 = "OpenMutexA" ascii fullword
+        $cache0 = "FindFirstUrlCacheEntryA" ascii fullword
+        $cache1 = "FindNextUrlCacheEntryA" ascii fullword
+        $cache2 = "DeleteUrlCacheEntry" ascii fullword
+        $desk0 = "GetThreadDesktop" ascii fullword
+        $desk1 = "SetThreadDesktop" ascii fullword
+        $desk2 = "CreateDesktopA" ascii fullword
+        $acl0 = "SetSecurityInfo" ascii fullword
+        $acl1 = "GetSecurityInfo" ascii fullword
+        $vm0 = "VirtualQuery" ascii fullword
+        $vm1 = "TerminateProcess" ascii fullword
+        $vm2 = "GetExitCodeThread" ascii fullword
+        $vm3 = "CreateThread" ascii fullword
+        $vm4 = "GetForegroundWindow" ascii fullword
+        $vm5 = "CoCreateInstance" ascii fullword
+    condition:
+        General_WinPE_ValidPE and filesize <= 4MB and pe.machine == pe.MACHINE_I386 and
+        pe.number_of_sections >= 4 and pe.number_of_sections <= 24 and
+        pe.data_directories[14].size == 0 and pe.data_directories[0].size == 0 and
+        pe.data_directories[2].size == 0 and pe.data_directories[4].size == 0 and
+        pe.data_directories[5].size == 0 and
+        all of ($acl*) and all of ($desk*) and all of ($cache*) and 5 of ($vm*) and 7 of ($move_*) and
+        pe.entry_point + 36 < filesize and
+        (for 7 off in (0..35) : (uint8(pe.entry_point + off) == 0x90)) and
+        pe.imports("USER32.dll", "SetThreadDesktop") and pe.imports("ADVAPI32.dll", "SetSecurityInfo") and
+        pe.imports("WININET.dll", "FindFirstUrlCacheEntryA") and pe.imports("KERNEL32.dll", "WinExec")
+}

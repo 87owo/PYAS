@@ -2499,7 +2499,7 @@
         {
             "Name": "Attack_Autorun_lacon_bndt32_3039",
             "Code": 3039,
-            "Kill": false,
+            "Kill": true,
             "Category": "Registry",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\appdata\\local\\temp\\lacon.exe"
@@ -2586,7 +2586,7 @@
         {
             "Name": "Attack_Autorun_kqmugmgu_kqmugmguexe_3043",
             "Code": 3043,
-            "Kill": false,
+            "Kill": true,
             "Category": "Registry",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\programdata\\pcekoqog\\kqmugmgu.exe"
@@ -2640,7 +2640,7 @@
         {
             "Name": "Attack_Autorun_ommcegko_ommcegkoexe_3046",
             "Code": 3046,
-            "Kill": false,
+            "Kill": true,
             "Category": "Registry",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\programdata\\dmeyoyoy\\ommcegko.exe"
@@ -3287,7 +3287,7 @@
         {
             "Name": "Attack_Autorun_cwaiicqa_cwaiicqaexe_3076",
             "Code": 3076,
-            "Kill": false,
+            "Kill": true,
             "Category": "Registry",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\rgygiouc\\cwaiicqa.exe"
@@ -3913,7 +3913,7 @@
         {
             "Name": "Attack_Autorun_reymoiwi_reymoiwiexe_3103",
             "Code": 3103,
-            "Kill": false,
+            "Kill": true,
             "Category": "Registry",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\caweggcq\\reymoiwi.exe"
@@ -4214,7 +4214,7 @@
         {
             "Name": "Attack_Autorun_xwcqkkku_xwcqkkkuexe_3117",
             "Code": 3117,
-            "Kill": false,
+            "Kill": true,
             "Category": "Registry",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\useouasi\\xwcqkkku.exe"
@@ -5344,7 +5344,7 @@
         {
             "Name": "Attack_RegCommand_u448re566kym_cmd_1076",
             "Code": 1076,
-            "Kill": false,
+            "Kill": true,
             "Category": "Process",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\appdata\\local\\temp\\u448re566kym.exe"
@@ -5419,7 +5419,7 @@
         {
             "Name": "Attack_RegCommand_nadlote_cmd_1079",
             "Code": 1079,
-            "Kill": false,
+            "Kill": true,
             "Category": "Process",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\appdata\\local\\temp\\nadlote.exe"
@@ -5488,7 +5488,7 @@
         {
             "Name": "Attack_RegCommand_conlhost_reg_1082",
             "Code": 1082,
-            "Kill": false,
+            "Kill": true,
             "Category": "Process",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\public\\conlhost.exe"
@@ -5534,7 +5534,7 @@
         {
             "Name": "Attack_RunOnce_gruel_rundll32_3122",
             "Code": 3122,
-            "Kill": false,
+            "Kill": true,
             "Category": "Registry",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\appdata\\local\\temp\\gruel.a.exe"
@@ -5979,7 +5979,7 @@
         {
             "Name": "Attack_Startup_lacon_exe_2018",
             "Code": 2018,
-            "Kill": false,
+            "Kill": true,
             "Category": "File",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\appdata\\local\\temp\\lacon.exe"
@@ -6043,7 +6043,7 @@
         {
             "Name": "Attack_Startup_copy_064046_vbs_2021",
             "Code": 2021,
-            "Kill": false,
+            "Kill": true,
             "Category": "File",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\appdata\\local\\temp\\copy_064046.scr.exe"
@@ -6151,7 +6151,7 @@
         {
             "Name": "Attack_StartupCopy_u448re566kym_cmd_1089",
             "Code": 1089,
-            "Kill": false,
+            "Kill": true,
             "Category": "Process",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\users\\*\\appdata\\local\\temp\\u448re566kym.exe"
@@ -6561,7 +6561,7 @@
         {
             "Name": "Attack_Task_gbudn_schtasks_1107",
             "Code": 1107,
-            "Kill": false,
+            "Kill": true,
             "Category": "Process",
             "Initiator": [
                 "\\Device\\HarddiskVolume*\\programdata\\3101f8f780\\gbudn.exe"
@@ -8168,6 +8168,337 @@
             ],
             "TargetExclude": [
                 "\\REGISTRY\\USER\\S-1-5-21-*\\*\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\*"
+            ]
+        },
+        {
+            "Name": "Attack_Defender_Temp_Explicit_User_Binary",
+            "Code": 1142,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 143,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*.exe\"",
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*.exe\" ?force",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*.exe'",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*.exe' ?force",
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*.exe\"",
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*.exe\" ?force",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*.exe'",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*.exe' ?force"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "CommandLineExclude": [
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*\\*.exe\"",
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*\\*.exe\" ?force",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*\\*.exe'",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*\\*.exe' ?force",
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*\\*.exe\"",
+                "*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*\\*.exe\" ?force",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*\\*.exe'",
+                "*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*\\*.exe' ?force",
+                "* -whatif*",
+                "* -confirm*"
+            ]
+        },
+        {
+            "Name": "Attack_Defender_Temp_Shell_User_Binary",
+            "Code": 1143,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 143,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*.exe\"",
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*.exe\" ?force",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*.exe'",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*.exe' ?force",
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*.exe\"",
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*.exe\" ?force",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*.exe'",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*.exe' ?force"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "CommandLineExclude": [
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*\\*.exe\"",
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\local\\temp\\*\\*.exe\" ?force",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*\\*.exe'",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\local\\temp\\*\\*.exe' ?force",
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*\\*.exe\"",
+                "*?c *powershell*add-mppreference *?exclusionpath \"?:\\users\\*\\appdata\\roaming\\*\\*.exe\" ?force",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*\\*.exe'",
+                "*?c *powershell*add-mppreference *?exclusionpath '?:\\users\\*\\appdata\\roaming\\*\\*.exe' ?force",
+                "* -whatif*",
+                "* -confirm*"
+            ]
+        },
+        {
+            "Name": "Attack_Defender_Temp_Combined_Root_and_EXE_Exclusions",
+            "Code": 1144,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 151,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+            ],
+            "CommandLine": [
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath ?:\\",
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath ?:\\ ?force",
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath \"?:\\\"",
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath \"?:\\\" ?force",
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath '?:\\'",
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath '?:\\' ?force",
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath \"?:\\\"'",
+                "*add-mppreference *?exclusionextension *exe*?exclusionpath '?:\\'\""
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ]
+        },
+        {
+            "Name": "Attack_Recovery_UserTemp_Silent_All_Shadows",
+            "Code": 1145,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 141,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*?c *vssadmin* delete shadows ?all ?quiet",
+                "*?c *vssadmin* delete shadows ?all ?quiet &*",
+                "*?c *vssadmin* delete shadows ?quiet ?all",
+                "*?c *vssadmin* delete shadows ?quiet ?all &*"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "CommandLineExclude": [
+                "*?c echo *",
+                "*?c rem *",
+                "*?c type *",
+                "*?c set *"
+            ]
+        },
+        {
+            "Name": "Attack_Recovery_UserTemp_Boot_Impairment",
+            "Code": 1146,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 147,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*?c *bcdedit* ?set *bootstatuspolicy ignoreallfailures*",
+                "*?c *bcdedit* ?set *recoveryenabled no*"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "CommandLineExclude": [
+                "*?c echo *",
+                "*?c rem *",
+                "*?c type *",
+                "*?c set *"
+            ]
+        },
+        {
+            "Name": "Attack_Persistence_Temp_Run_Roaming_Scheduled",
+            "Code": 1147,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 140,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*?c *schtasks* ?create *?sc minute *?mo 1 *?tr *\\users\\*\\appdata\\roaming\\*.exe*",
+                "*?c *schtasks* ?create *?sc onlogon *?rl highest *?tr *\\users\\*\\appdata\\roaming\\*.exe*",
+                "*?c *schtasks* ?create *?tr *\\users\\*\\appdata\\roaming\\*.exe*?sc minute *?mo 1 *",
+                "*?c *schtasks* ?create *?tr *\\users\\*\\appdata\\roaming\\*.exe*?sc onlogon *?rl highest*",
+                "*?c *schtasks* ?create *?rl highest *?sc onlogon *?tr *\\users\\*\\appdata\\roaming\\*.exe*"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "CommandLineExclude": [
+                "*?c echo *",
+                "*?c rem *",
+                "*?c type *",
+                "*?c set *"
+            ]
+        },
+        {
+            "Name": "Attack_Recovery_Temp_Backup_Catalog_Deletion",
+            "Code": 1148,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 147,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\cmd.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\cmd.exe"
+            ],
+            "CommandLine": [
+                "*?c *wbadmin* delete catalog ?quiet*"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "CommandLineExclude": [
+                "*?c echo *",
+                "*?c rem *",
+                "*?c type *",
+                "*?c set *"
+            ]
+        },
+        {
+            "Name": "Attack_Recovery_Temp_Wmi_Shadow_Remove",
+            "Code": 1150,
+            "Kill": false,
+            "Category": "Process",
+            "FileOpenNameAvailable": true,
+            "Operations": [
+                "Execute"
+            ],
+            "Priority": 139,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\Device\\HarddiskVolume*\\Windows\\System32\\wbem\\wmic.exe",
+                "\\Device\\HarddiskVolume*\\Windows\\SysWOW64\\wbem\\wmic.exe"
+            ],
+            "CommandLine": [
+                "*shadowcopy delete",
+                "*shadowcopy delete ?nointeractive",
+                "*shadowcopy call delete"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "CommandLineExclude": [
+                "*?c echo *",
+                "*?c rem *",
+                "*?c type *",
+                "*?c set *"
+            ]
+        },
+        {
+            "Name": "Attack_Temp_Internet_Shortcut_Autorun",
+            "Code": 2045,
+            "Kill": false,
+            "Category": "File",
+            "Operations": [
+                "Create",
+                "Write",
+                "Rename"
+            ],
+            "Priority": 144,
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\client.url"
+            ],
+            "TargetExclude": [
+                "\\device\\harddiskvolume*\\users\\*\\*\\appdata\\roaming\\*"
+            ],
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ]
+        },
+        {
+            "Name": "Attack_Temp_Winlogon_Profile_Shell",
+            "Code": 3133,
+            "Kill": false,
+            "Category": "Registry",
+            "Initiator": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "Target": [
+                "\\REGISTRY\\USER\\S-1-5-21-*\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Shell"
+            ],
+            "Operations": [
+                "Write"
+            ],
+            "Priority": 142,
+            "InitiatorExclude": [
+                "\\device\\harddiskvolume*\\Users\\*\\AppData\\Local\\Temp\\*\\*.exe",
+                "\\device\\harddiskvolume*\\Users\\*\\*\\AppData\\Local\\Temp\\*.exe"
+            ],
+            "TargetExclude": [
+                "\\REGISTRY\\USER\\S-1-5-21-*\\*\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Shell"
             ]
         }
     ]

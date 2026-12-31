@@ -1,4 +1,5 @@
 from PYAS_Diagnostics import log_exception
+import mmap
 import os
 import yara
 
@@ -34,9 +35,17 @@ class RuleScanner:
         if yara_files:
             self.compile_all_rules(yara_files)
 
+    @staticmethod
+    def _needs_wide_path(path):
+        return os.name == "nt" and (not os.fsdecode(path).isascii() or len(path) >= 260)
+
     def load_compiled_rule(self, file):
         try:
-            self.rules = yara.load(file)
+            if self._needs_wide_path(file):
+                with open(file, "rb") as stream:
+                    self.rules = yara.load(file=stream)
+            else:
+                self.rules = yara.load(file)
         except Exception:
             log_exception("PYAS_Rules.RuleScanner.load_compiled_rule:38")
             pass
@@ -51,7 +60,14 @@ class RuleScanner:
 
     def compile_all_rules(self, file_map):
         try:
-            self.rules = yara.compile(filepaths=file_map)
+            if any(self._needs_wide_path(path) for path in file_map.values()):
+                sources = {}
+                for namespace, path in file_map.items():
+                    with open(path, encoding="utf-8-sig") as stream:
+                        sources[namespace] = stream.read()
+                self.rules = yara.compile(sources=sources)
+            else:
+                self.rules = yara.compile(filepaths=file_map)
         except Exception:
             log_exception("PYAS_Rules.RuleScanner.compile_all_rules:51")
             pass
@@ -61,7 +77,16 @@ class RuleScanner:
             if not self.rules:
                 return False, False
 
-            matches = self.rules.match(filepath=file_path)
+            path = os.fspath(file_path)
+            if self._needs_wide_path(path):
+                with open(path, "rb") as stream:
+                    if os.fstat(stream.fileno()).st_size:
+                        with mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as view:
+                            matches = self.rules.match(data=view)
+                    else:
+                        matches = self.rules.match(data=b"")
+            else:
+                matches = self.rules.match(filepath=path)
 
             if matches:
                 rule_name = str(matches[0])

@@ -5,10 +5,11 @@ import json
 import time
 import stat
 import threading
+from collections.abc import Iterator
 from itertools import islice
 import ctypes
 import ctypes.wintypes
-from PYAS_Tools import MEMORY_BASIC_INFORMATION
+from PYAS_WinAPI import PROCESS_QUERY_INFORMATION, PROCESS_VM_READ
 from PYAS_WinAPI import ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, FILE_SCAN_RETRY_SECONDS
 from PYAS_Cloud import CloudQueueMixin
 
@@ -107,6 +108,9 @@ class ScannerMixin(CloudQueueMixin):
 
             elif os.path.isfile(targets):
                 yield self.norm_path(targets), True
+
+        elif isinstance(targets, Iterator):
+            yield from targets
 
         elif isinstance(targets, (list, tuple, set)):
             for t in targets:
@@ -484,6 +488,68 @@ class ScannerMixin(CloudQueueMixin):
 
             return active
 
+    def _smart_scan_targets(self):
+        for proc in self.get_process_list():
+            if self._is_scan_cancel_requested():
+                return
+
+            pid = proc["pid"]
+            images = []
+            if pid > 4:
+                access = PROCESS_QUERY_INFORMATION | PROCESS_VM_READ
+                handle = self.kernel32.OpenProcess(access, False, pid)
+                if handle:
+                    try:
+                        images = list(self.iter_process_images(handle, self._is_scan_cancel_requested))
+                    finally:
+                        self.kernel32.CloseHandle(handle)
+
+            if proc["path"] and proc["path"] != "None":
+                yield proc["path"]
+            yield from images
+
+        if self._is_scan_cancel_requested():
+            return
+
+        try:
+            startup = self.get_startup_list()
+        except Exception:
+            log_exception("PYAS_Scanner.ScannerMixin._smart_scan_targets")
+            startup = []
+
+        for item in startup:
+            if self._is_scan_cancel_requested():
+                return
+
+            path = item.get("path")
+            if item.get("status") == "enabled" and isinstance(path, str) and path:
+                path = os.path.expandvars(path.strip().strip('"'))
+                if os.path.isabs(path) and os.path.isfile(path):
+                    yield path
+
+        for folder in ("Desktop", "Downloads", "AppData"):
+            yield os.path.join(self.path_user, folder)
+        yield self.path_config
+
+    def _smart_scan_files(self):
+        seen = set()
+        for target in self._smart_scan_targets():
+            if self._is_scan_cancel_requested():
+                return
+
+            for path, explicit in self.yield_files(target):
+                if self._is_scan_cancel_requested():
+                    return
+                if not path:
+                    continue
+
+                key = os.path.normcase(path)
+                if key in seen:
+                    continue
+                if explicit:
+                    seen.add(key)
+                yield path, explicit
+
     def trigger_scan(self, method):
         targets = []
 
@@ -492,82 +558,7 @@ class ScannerMixin(CloudQueueMixin):
 
         try:
             if method == "smart":
-                for folder in ["Desktop", "Downloads", "AppData"]:
-                    if self._is_scan_cancel_requested():
-                        return self._finish_scan_cancelled()
-
-                    fp = os.path.join(self.path_user, folder)
-
-                    if os.path.exists(fp):
-                        targets.append(fp)
-
-                if self._is_scan_cancel_requested():
-                    return self._finish_scan_cancelled()
-
-                if os.path.exists(self.path_config):
-                    targets.append(self.path_config)
-
-                buf = ctypes.create_unicode_buffer(1024)
-                max_address = 0x7FFFFFFFFFFF if ctypes.sizeof(ctypes.c_void_p) == 8 else 0x7FFFFFFF
-                system_dir = self.path_system.lower()
-
-                for proc in self.get_process_list():
-                    if self._is_scan_cancel_requested():
-                        return self._finish_scan_cancelled()
-
-                    if proc["path"] and proc["path"] != "None":
-                        targets.append(proc["path"])
-
-                    pid = proc["pid"]
-
-                    if pid <= 4:
-                        continue
-
-                    h_process = self.kernel32.OpenProcess(0x1000, False, pid)
-
-                    if h_process:
-                        try:
-                            address = 0
-                            mbi = MEMORY_BASIC_INFORMATION()
-
-                            while (
-                                address < max_address
-                                and not self._is_scan_cancel_requested()
-                                and self.kernel32.VirtualQueryEx(
-                                    h_process,
-                                    ctypes.c_void_p(address),
-                                    ctypes.byref(mbi),
-                                    ctypes.sizeof(mbi),
-                                )
-                            ):
-
-                                if mbi.State == 0x1000 and mbi.Type == 0x1000000:
-                                    if self.psapi.GetMappedFileNameW(
-                                        h_process, ctypes.c_void_p(address), buf, 1024
-                                    ):
-                                        raw_path = buf.value
-
-                                        if raw_path.startswith("\\"):
-                                            raw_path = self.device_path_to_drive(raw_path)
-
-                                        file_path = self.norm_path(raw_path)
-
-                                        if file_path and not file_path.lower().startswith(
-                                            system_dir
-                                        ):
-                                            targets.append(file_path)
-
-                                if mbi.RegionSize == 0:
-                                    break
-
-                                address += mbi.RegionSize
-                        finally:
-                            self.kernel32.CloseHandle(h_process)
-
-                    if self._is_scan_cancel_requested():
-                        return self._finish_scan_cancelled()
-
-                if not self.start_scan(list(set(targets)), from_preparing=True):
+                if not self.start_scan(self._smart_scan_files(), from_preparing=True):
                     return self._finish_scan_cancelled()
 
                 return True

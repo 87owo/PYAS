@@ -8,6 +8,7 @@ import ctypes.wintypes
 from PYAS_WinAPI import (
     TCP_ESTATS_DATA_ROD,
     MIB_TCPROW_OWNER_PID,
+    MEMORY_BASIC_INFORMATION,
     PROCESSENTRY32W,
     PROCESS_BASIC_INFORMATION,
     PYAS_PROCESS_TERMINATE_ACCESS,
@@ -35,6 +36,38 @@ class ProcessMixin:
                 return path.replace(buf.value, drive, 1)
 
         return path
+
+    def iter_process_images(self, h_process, cancelled=None):
+        address = 0
+        mbi = MEMORY_BASIC_INFORMATION()
+        buf = ctypes.create_unicode_buffer(32768)
+        last_base = None
+        address_limit = 1 << (8 * ctypes.sizeof(ctypes.c_void_p))
+
+        while not (cancelled and cancelled()):
+            if not self.kernel32.VirtualQueryEx(
+                h_process, ctypes.c_void_p(address), ctypes.byref(mbi), ctypes.sizeof(mbi)
+            ):
+                break
+
+            next_address = (mbi.BaseAddress or 0) + mbi.RegionSize
+            if next_address <= address or next_address >= address_limit:
+                break
+
+            if mbi.State == 0x1000 and mbi.Type == 0x1000000 and mbi.AllocationBase != last_base:
+                length = self.psapi.GetMappedFileNameW(
+                    h_process, ctypes.c_void_p(address), buf, len(buf)
+                )
+                if 0 < length < len(buf):
+                    last_base = mbi.AllocationBase
+                    path = buf.value
+                    if path.startswith("\\"):
+                        path = self.device_path_to_drive(path)
+                    path = self.norm_path(path)
+                    if path:
+                        yield path
+
+            address = next_address
 
     def get_exe_info(self, pid, include_identity=False):
         name, file_path, created = None, None, None

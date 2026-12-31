@@ -7,7 +7,7 @@ import time
 import threading
 import ctypes
 import ctypes.wintypes
-from PYAS_WinAPI import FILE_NOTIFY_INFORMATION, MEMORY_BASIC_INFORMATION
+from PYAS_WinAPI import FILE_NOTIFY_INFORMATION
 from PYAS_WinAPI import (
     ERROR_IO_PENDING,
     FILE_ATTRIBUTE_NORMAL,
@@ -230,60 +230,27 @@ class RealtimeMixin:
 
     def scan_process_memory(self, pid, h_process):
         scanned_paths = set()
-        address = 0
-        mbi = MEMORY_BASIC_INFORMATION()
         system_dir = self.path_system.lower()
-
-        buf = ctypes.create_unicode_buffer(1024)
-        max_address = 0x7FFFFFFFFFFF if ctypes.sizeof(ctypes.c_void_p) == 8 else 0x7FFFFFFF
 
         with self.lock_config:
             ext_filter = self.pyas_config.get("suffix_switch", True)
             suffix = self.pyas_config.get("suffix", [])
 
-        try:
-            while address < max_address and self.kernel32.VirtualQueryEx(
-                h_process, ctypes.c_void_p(address), ctypes.byref(mbi), ctypes.sizeof(mbi)
-            ):
-                if mbi.State == 0x1000 and mbi.Type == 0x1000000:
-                    if self.psapi.GetMappedFileNameW(
-                        h_process, ctypes.c_void_p(address), buf, 1024
-                    ):
+        for file_path in self.iter_process_images(h_process):
+            if file_path in scanned_paths or self.path_system in file_path:
+                continue
 
-                        raw_path = buf.value
+            scanned_paths.add(file_path)
+            file_path_lower = file_path.lower()
+            if file_path_lower.startswith(system_dir) or self.is_in_whitelist(file_path):
+                continue
 
-                        if raw_path.startswith("\\"):
-                            raw_path = self.device_path_to_drive(raw_path)
+            ext = os.path.splitext(file_path_lower)[-1]
+            if ext != ".exe" and (not ext_filter or ext in suffix):
+                if self.safe_scan_engine(file_path):
+                    return file_path
 
-                        file_path = self.norm_path(raw_path)
-
-                        if (
-                            file_path
-                            and file_path not in scanned_paths
-                            and self.path_system not in file_path
-                        ):
-
-                            scanned_paths.add(file_path)
-                            file_path_lower = file_path.lower()
-
-                            if not file_path_lower.startswith(
-                                system_dir
-                            ) and not self.is_in_whitelist(file_path):
-                                ext = os.path.splitext(file_path_lower)[-1]
-
-                                if ext != ".exe" and (not ext_filter or ext in suffix):
-                                    if self.safe_scan_engine(file_path):
-                                        return file_path
-
-                                    self.cloud_check(file_path)
-
-                if mbi.RegionSize == 0:
-                    break
-
-                address += mbi.RegionSize
-
-        finally:
-            scanned_paths.clear()
+                self.cloud_check(file_path)
 
         return None
 

@@ -65,18 +65,22 @@ def secondary_candidate(target):
     )
 
 
-def build_popup_rule(target, windows):
-    if not target or not target.get("path") or not target.get("fingerprint", {}).get("class"):
-        return None
-
-    fingerprint = target["fingerprint"]
-    peers = [
+def _peer_windows(target, windows):
+    return [
         window
         for window in windows
         if window.get("pid") == target.get("pid")
         and normalized_path(window.get("path")) == normalized_path(target.get("path"))
         and window["hwnd"] != target["hwnd"]
     ]
+
+
+def build_popup_rule(target, windows):
+    if not target or not target.get("path") or not target.get("fingerprint", {}).get("class"):
+        return None
+
+    fingerprint = target["fingerprint"]
+    peers = _peer_windows(target, windows)
     identical = any(
         all(
             fingerprint.get(key) == window.get("fingerprint", {}).get(key)
@@ -166,13 +170,7 @@ def popup_rule_matches(rule, target, windows):
     if not structural_match or target.get("modal"):
         return False
 
-    peers = [
-        window
-        for window in windows
-        if window.get("pid") == target.get("pid")
-        and normalized_path(window.get("path")) == normalized_path(target.get("path"))
-        and window["hwnd"] != target["hwnd"]
-    ]
+    peers = _peer_windows(target, windows)
     identical = [
         window for window in peers if signature_matches(expected, window.get("fingerprint"))
     ]
@@ -545,7 +543,7 @@ class PopupWindowMixin:
                 if snapshot:
                     windows.append(snapshot)
             except Exception:
-                log_exception("PYAS_Popup.PopupWindowMixin._popup_windows.enum_window:246")
+                log_exception("PYAS_Popup.PopupWindowMixin._popup_windows.enum_window")
                 return True
 
             return True
@@ -755,7 +753,7 @@ class PopupWindowMixin:
 
                             break
             except Exception as e:
-                log_exception("PYAS_Popup.PopupWindowMixin.popup_intercept_thread:369")
+                log_exception("PYAS_Popup.PopupWindowMixin.popup_intercept_thread")
                 now = time.monotonic()
 
                 if now - last_warning.get("error", -30) >= 30:

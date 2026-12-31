@@ -79,7 +79,7 @@ class CloudScanner:
                 return r
 
         except Exception:
-            log_exception("PYAS_Cloud.CloudScanner._request:31")
+            log_exception("PYAS_Cloud.CloudScanner._request")
             pass
 
         return None
@@ -182,7 +182,7 @@ class CloudScanner:
 
             return True, sha256
         except Exception:
-            log_exception("PYAS_Cloud.CloudScanner.upload_file:101")
+            log_exception("PYAS_Cloud.CloudScanner.upload_file")
             return False, None
 
     def get_result(self, sha256, api_host, api_key, max_retries=6, interval=10):
@@ -272,7 +272,7 @@ class CloudQueueMixin:
 
                     self.cloud_queue.task_done()
             except Exception:
-                log_exception("PYAS_Cloud.CloudQueueMixin.cloud_worker:31")
+                log_exception("PYAS_Cloud.CloudQueueMixin.cloud_worker")
                 pass
 
     def perform_cloud_scan(self, file_path, cancel_event=None):
@@ -323,7 +323,7 @@ class CloudQueueMixin:
                 )
 
         except Exception as e:
-            log_exception("PYAS_Cloud.CloudQueueMixin.perform_cloud_scan:66")
+            log_exception("PYAS_Cloud.CloudQueueMixin.perform_cloud_scan")
             self.write_log("WARN", "perform_cloud_scan", detail=str(e), success=False)
 
         finally:
@@ -331,7 +331,7 @@ class CloudQueueMixin:
                 try:
                     self._lock_file(file_path, True)
                 except Exception:
-                    log_exception("PYAS_Cloud.CloudQueueMixin.perform_cloud_scan:73")
+                    log_exception("PYAS_Cloud.CloudQueueMixin.perform_cloud_scan")
                     pass
 
         return False

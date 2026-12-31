@@ -221,7 +221,7 @@ class DriverMixin:
 
             return True, 0
         except OSError as e:
-            log_exception("PYAS_Driver.DriverMixin._configure_driver_identity:74")
+            log_exception("PYAS_Driver.DriverMixin._configure_driver_identity")
             return False, int(getattr(e, "winerror", 0) or 1)
 
     def _ensure_driver_service(self):
@@ -512,7 +512,7 @@ class DriverMixin:
             return False
 
         except Exception as e:
-            log_exception("PYAS_Driver.DriverMixin.install_system_driver:267")
+            log_exception("PYAS_Driver.DriverMixin.install_system_driver")
             self.write_log("WARN", "install_system_driver", detail=str(e), success=False)
             return False
 
@@ -528,7 +528,7 @@ class DriverMixin:
         try:
             return int(value)
         except Exception:
-            log_exception("PYAS_Driver.DriverMixin._driver_handle_value:281")
+            log_exception("PYAS_Driver.DriverMixin._driver_handle_value")
             return None
 
     def _connect_driver_port(self, asynchronous=False):
@@ -580,7 +580,7 @@ class DriverMixin:
         try:
             self.kernel32.CloseHandle(port)
         except Exception:
-            log_exception("PYAS_Driver.DriverMixin._close_driver_port:326")
+            log_exception("PYAS_Driver.DriverMixin._close_driver_port")
             pass
 
         return True
@@ -703,7 +703,7 @@ class DriverMixin:
                         ctypes.byref(bytes_returned),
                     )
                 except Exception as e:
-                    log_exception("PYAS_Driver.DriverMixin._set_driver_unload_authorization:427")
+                    log_exception("PYAS_Driver.DriverMixin._set_driver_unload_authorization")
                     self.write_log(
                         "WARN", "Driver Unload Authorization", detail=str(e), success=False
                     )
@@ -734,7 +734,7 @@ class DriverMixin:
                 try:
                     self.kernel32.CloseHandle(temp_port)
                 except Exception:
-                    log_exception("PYAS_Driver.DriverMixin._ensure_driver_port:454")
+                    log_exception("PYAS_Driver.DriverMixin._ensure_driver_port")
                     pass
 
                 return True
@@ -782,14 +782,14 @@ class DriverMixin:
                 if status == 0 and bytes_returned.value == ctypes.sizeof(state):
                     return int(state.value)
             except Exception:
-                log_exception("PYAS_Driver.DriverMixin._query_driver_state:496")
+                log_exception("PYAS_Driver.DriverMixin._query_driver_state")
                 pass
             finally:
                 if local_port:
                     try:
                         self.kernel32.CloseHandle(local_port)
                     except Exception:
-                        log_exception("PYAS_Driver.DriverMixin._query_driver_state:502")
+                        log_exception("PYAS_Driver.DriverMixin._query_driver_state")
                         pass
 
             if use_existing:
@@ -907,7 +907,7 @@ class DriverMixin:
                     try:
                         revoked = self._set_driver_unload_authorization(False)
                     except Exception:
-                        log_exception("PYAS_Driver.DriverMixin._filter_unload_with_privilege:606")
+                        log_exception("PYAS_Driver.DriverMixin._filter_unload_with_privilege")
                         revoked = False
 
                 unload_authorized = not revoked
@@ -919,14 +919,14 @@ class DriverMixin:
                 result["authorization_failed"] = True
 
         except Exception as e:
-            log_exception("PYAS_Driver.DriverMixin._filter_unload_with_privilege:616")
+            log_exception("PYAS_Driver.DriverMixin._filter_unload_with_privilege")
             result["exception"] = str(e)
         finally:
             if unload_authorized and self.check_system_driver():
                 try:
                     self._set_driver_unload_authorization(False)
                 except Exception:
-                    log_exception("PYAS_Driver.DriverMixin._filter_unload_with_privilege:622")
+                    log_exception("PYAS_Driver.DriverMixin._filter_unload_with_privilege")
                     pass
 
             self._restore_token_privilege(privilege_state)
@@ -1000,31 +1000,34 @@ class DriverMixin:
         service_state = self._query_driver_service_state()
         return service_state in (2, 3, 4)
 
+    def _send_rule_command(self, command, path):
+        msg = PYAS_USER_MESSAGE()
+        msg.Command = command
+        msg.Path = path
+        bytes_returned = ctypes.wintypes.DWORD(0)
+
+        try:
+            return (
+                self.fltlib.FilterSendMessage(
+                    self.driver_port,
+                    ctypes.byref(msg),
+                    ctypes.sizeof(msg),
+                    None,
+                    0,
+                    ctypes.byref(bytes_returned),
+                )
+                == 0
+            )
+        except Exception:
+            log_exception("PYAS_Driver.DriverMixin._send_rule_command")
+            return False
+
     def clear_driver_rules(self):
         with self.lock_driver:
             if not self.driver_port:
                 return False
 
-            msg = PYAS_USER_MESSAGE()
-            msg.Command = 4
-            msg.Path = ""
-            bytes_returned = ctypes.wintypes.DWORD(0)
-
-            try:
-                return (
-                    self.fltlib.FilterSendMessage(
-                        self.driver_port,
-                        ctypes.byref(msg),
-                        ctypes.sizeof(msg),
-                        None,
-                        0,
-                        ctypes.byref(bytes_returned),
-                    )
-                    == 0
-                )
-            except Exception:
-                log_exception("PYAS_Driver.DriverMixin.clear_driver_rules:723")
-                return False
+            return self._send_rule_command(4, "")
 
     def _load_driver_rule_file(self, json_path):
         with self.lock_driver:
@@ -1041,26 +1044,7 @@ class DriverMixin:
             if "\0" in nt_path or len(nt_path.encode("utf-16-le", errors="surrogatepass")) >= PYAS_USER_MESSAGE.Path.size:
                 return False
 
-            msg = PYAS_USER_MESSAGE()
-            msg.Command = 3
-            msg.Path = nt_path
-            bytes_returned = ctypes.wintypes.DWORD(0)
-
-            try:
-                return (
-                    self.fltlib.FilterSendMessage(
-                        self.driver_port,
-                        ctypes.byref(msg),
-                        ctypes.sizeof(msg),
-                        None,
-                        0,
-                        ctypes.byref(bytes_returned),
-                    )
-                    == 0
-                )
-            except Exception:
-                log_exception("PYAS_Driver.DriverMixin.load_driver_rule_file:751")
-                return False
+            return self._send_rule_command(3, nt_path)
 
     def _cancel_driver_receive(self, port, overlapped):
         request = ctypes.byref(overlapped)
@@ -1257,7 +1241,7 @@ class DriverMixin:
                 self.driver_stop_event.wait(0.02)
 
         except Exception as e:
-            log_exception("PYAS_Driver.DriverMixin.pipe_server_thread:928")
+            log_exception("PYAS_Driver.DriverMixin.pipe_server_thread")
             self.driver_listener_failed_event.set()
 
             if not self.driver_stop_event.is_set():

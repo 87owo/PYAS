@@ -134,7 +134,7 @@ def _collect_resource_ranges(pe, file_size):
                     end = min(file_size, start + max(0, size))
                     ranges.append((start, max(start, end)))
                 except Exception:
-                    log_exception("PYAS_Features._collect_resource_ranges:109")
+                    log_exception("PYAS_Features._collect_resource_ranges")
                     ranges.append((0, 0))
 
     return ranges
@@ -299,7 +299,7 @@ class PEFeatureMixin:
 
             return f
         except Exception:
-            log_exception("PYAS_Features.PEFeatureMixin._safe_float:221")
+            log_exception("PYAS_Features.PEFeatureMixin._safe_float")
             return 0.0
 
     def _base_defaults(self):
@@ -686,7 +686,7 @@ class PEFeatureMixin:
                     ]
                 )
             except Exception:
-                log_exception("PYAS_Features.PEFeatureMixin.extract_features:553")
+                log_exception("PYAS_Features.PEFeatureMixin.extract_features")
                 pass
 
             sections = list(getattr(pe, "sections", []))
@@ -898,7 +898,7 @@ class PEFeatureMixin:
 
                                     except Exception:
                                         log_exception(
-                                            "PYAS_Features.PEFeatureMixin.extract_features:704"
+                                            "PYAS_Features.PEFeatureMixin.extract_features"
                                         )
                                         continue
 
@@ -923,7 +923,7 @@ class PEFeatureMixin:
                         try:
                             dlls.add(entry.dll.decode("ascii", "ignore").lower())
                         except Exception:
-                            log_exception("PYAS_Features.PEFeatureMixin.extract_features:727")
+                            log_exception("PYAS_Features.PEFeatureMixin.extract_features")
                             pass
 
                     for imp in getattr(entry, "imports", []):
@@ -933,7 +933,7 @@ class PEFeatureMixin:
                             try:
                                 apis.add(imp.name.decode("ascii", "ignore"))
                             except Exception:
-                                log_exception("PYAS_Features.PEFeatureMixin.extract_features:735")
+                                log_exception("PYAS_Features.PEFeatureMixin.extract_features")
                                 pass
 
                 base["ImportFunctionCount"] = float(func_count)
@@ -986,7 +986,7 @@ class PEFeatureMixin:
             return {"Base": base, "DLLs": list(dlls), "APIs": list(apis)}
 
         except Exception:
-            log_exception("PYAS_Features.PEFeatureMixin.extract_features:782")
+            log_exception("PYAS_Features.PEFeatureMixin.extract_features")
             return None
         finally:
             if pe:

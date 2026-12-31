@@ -19,7 +19,7 @@ class SignatureScanner:
             try:
                 setattr(self, name.lower(), ctypes.WinDLL(name, use_last_error=True))
             except Exception:
-                log_exception("PYAS_Signature.SignatureScanner.init_windll:14")
+                log_exception("PYAS_Signature.SignatureScanner.init_windll")
                 pass
 
         try:
@@ -31,7 +31,7 @@ class SignatureScanner:
                 ctypes.c_void_p,
             ]
         except Exception:
-            log_exception("PYAS_Signature.SignatureScanner.init_windll:21")
+            log_exception("PYAS_Signature.SignatureScanner.init_windll")
             pass
 
     def sign_verify(self, file_path):
@@ -65,5 +65,5 @@ class SignatureScanner:
 
             return self.WinVerifyTrust(None, ctypes.byref(self.verify), ctypes.byref(td)) == 0
         except Exception:
-            log_exception("PYAS_Signature.SignatureScanner.sign_verify:55")
+            log_exception("PYAS_Signature.SignatureScanner.sign_verify")
             return False

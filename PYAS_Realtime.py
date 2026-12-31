@@ -67,14 +67,14 @@ class RealtimeMixin:
                             )
 
                         except Exception:
-                            log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread:39")
+                            log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread")
 
                             if suspended:
                                 self._resume_after_scan(h)
 
                             self.kernel32.CloseHandle(h)
             except Exception as e:
-                log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread:46")
+                log_exception("PYAS_Realtime.RealtimeMixin.protect_proc_thread")
                 self.write_log("WARN", "protect_proc_thread", detail=str(e), success=False)
 
     def _observe_threat_process(self, history, pid, handle, name, parent_pid, sampled):
@@ -219,13 +219,13 @@ class RealtimeMixin:
                 try:
                     self._resume_after_scan(h)
                 except Exception:
-                    log_exception("PYAS_Realtime.RealtimeMixin.handle_new_process:123")
+                    log_exception("PYAS_Realtime.RealtimeMixin.handle_new_process")
                     pass
 
             try:
                 self.kernel32.CloseHandle(h)
             except Exception:
-                log_exception("PYAS_Realtime.RealtimeMixin.handle_new_process:129")
+                log_exception("PYAS_Realtime.RealtimeMixin.handle_new_process")
                 pass
 
     def scan_process_memory(self, pid, h_process):
@@ -349,7 +349,7 @@ class RealtimeMixin:
                                         self._queue_file_scan(file_path)
 
                 except Exception:
-                    log_exception("PYAS_Realtime.RealtimeMixin.protect_file_thread:230")
+                    log_exception("PYAS_Realtime.RealtimeMixin.protect_file_thread")
 
                     with self.lock_config:
                         enabled = self.pyas_config.get("document_switch", False)
@@ -509,7 +509,7 @@ class RealtimeMixin:
             finally:
                 self.kernel32.CloseHandle(gate_handle)
         except Exception:
-            log_exception("PYAS_Realtime.RealtimeMixin.handle_new_file:341")
+            log_exception("PYAS_Realtime.RealtimeMixin.handle_new_file")
             pass
 
     def protect_net_thread(self):
@@ -536,7 +536,7 @@ class RealtimeMixin:
                     )
 
             except Exception as e:
-                log_exception("PYAS_Realtime.RealtimeMixin.protect_net_thread:363")
+                log_exception("PYAS_Realtime.RealtimeMixin.protect_net_thread")
                 self.write_log("WARN", "protect_net_thread", detail=str(e), success=False)
 
         with self.lock_net:
@@ -578,5 +578,5 @@ class RealtimeMixin:
                 self.kernel32.CloseHandle(h)
 
         except Exception as e:
-            log_exception("PYAS_Realtime.RealtimeMixin.handle_new_connection:387")
+            log_exception("PYAS_Realtime.RealtimeMixin.handle_new_connection")
             self.write_log("WARN", "handle_new_connection", pid=pid, detail=str(e), success=False)

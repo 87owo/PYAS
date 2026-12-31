@@ -255,7 +255,7 @@ class ProcessMixin:
                 try:
                     name = exe_name
                 except Exception:
-                    log_exception("PYAS_Process.ProcessMixin.get_process_list:140")
+                    log_exception("PYAS_Process.ProcessMixin.get_process_list")
                     name = "Unknown"
 
             result.append({"pid": pid, "name": name, "path": file_path or "None", "created": created})
@@ -289,7 +289,7 @@ class ProcessMixin:
                     self.kernel32.CloseHandle(h)
 
         except Exception as e:
-            log_exception("PYAS_Process.ProcessMixin.kill_process:159")
+            log_exception("PYAS_Process.ProcessMixin.kill_process")
             self.write_log(
                 "WARN", "kill_process", pid=pid, detail=str(e), operate=True, success=False
             )

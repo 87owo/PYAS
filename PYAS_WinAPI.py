@@ -359,7 +359,7 @@ class WindowsMixin:
             try:
                 setattr(self, name.lower(), ctypes.WinDLL(name, use_last_error=True))
             except Exception as e:
-                log_exception("PYAS_WinAPI.WindowsMixin.init_windll:323")
+                log_exception("PYAS_WinAPI.WindowsMixin.init_windll")
                 self.write_log("WARN", "init_windll", detail=str(e), success=False)
 
         self.iphlpapi.GetExtendedTcpTable.argtypes = [

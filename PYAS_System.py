@@ -113,7 +113,7 @@ class SystemMixin:
 
             return not (hotplug.MediaRemovable or hotplug.MediaHotplug or hotplug.DeviceHotplug)
         except Exception:
-            log_exception("PYAS_System.SystemMixin._is_internal_physical_drive:80")
+            log_exception("PYAS_System.SystemMixin._is_internal_physical_drive")
             return False
         finally:
             self.kernel32.CloseHandle(handle)
@@ -133,7 +133,7 @@ class SystemMixin:
                         snapshot[drive] = mbr
 
             except Exception:
-                log_exception("PYAS_System.SystemMixin.backup_mbr:97")
+                log_exception("PYAS_System.SystemMixin.backup_mbr")
                 continue
 
         self.mbr_backup = snapshot
@@ -146,7 +146,7 @@ class SystemMixin:
                         return True
 
             except Exception:
-                log_exception("PYAS_System.SystemMixin.check_system_mbr:107")
+                log_exception("PYAS_System.SystemMixin.check_system_mbr")
                 pass
 
         return False
@@ -163,7 +163,7 @@ class SystemMixin:
                         self.write_log("INFO", "MBR Repair", source=drive_path, operate=True)
 
             except Exception:
-                log_exception("PYAS_System.SystemMixin.repair_system_mbr:120")
+                log_exception("PYAS_System.SystemMixin.repair_system_mbr")
                 pass
 
     def _get_restrict_lists(self):
@@ -303,10 +303,10 @@ class SystemMixin:
                                     pass
 
                     except OSError:
-                        log_exception("PYAS_System.SystemMixin.check_system_image:185")
+                        log_exception("PYAS_System.SystemMixin.check_system_image")
 
         except Exception:
-            log_exception("PYAS_System.SystemMixin.check_system_image:188")
+            log_exception("PYAS_System.SystemMixin.check_system_image")
             pass
 
         return False
@@ -330,7 +330,7 @@ class SystemMixin:
                         )
 
             except Exception:
-                log_exception("PYAS_System.SystemMixin.scan_system_repair:205")
+                log_exception("PYAS_System.SystemMixin.scan_system_repair")
                 pass
 
         permissions, paths = self._get_restrict_lists()
@@ -422,7 +422,7 @@ class SystemMixin:
                         log_exception("PYAS_System.SystemMixin.scan_system_repair.read_subkey")
 
         except Exception:
-            log_exception("PYAS_System.SystemMixin.scan_system_repair:250")
+            log_exception("PYAS_System.SystemMixin.scan_system_repair")
             pass
 
         wp = self._reg_read(winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop", "Wallpaper")
@@ -500,10 +500,10 @@ class SystemMixin:
                                     pass
 
                     except OSError:
-                        log_exception("PYAS_System.SystemMixin.repair_system_image:292")
+                        log_exception("PYAS_System.SystemMixin.repair_system_image")
 
         except Exception as e:
-            log_exception("PYAS_System.SystemMixin.repair_system_image:295")
+            log_exception("PYAS_System.SystemMixin.repair_system_image")
             self.write_log("WARN", "repair_system_image", detail=str(e), success=False)
 
     def repair_system_wallpaper(self):
@@ -526,14 +526,14 @@ class SystemMixin:
                 try:
                     os.remove(os.path.join(theme_dir, fname))
                 except Exception:
-                    log_exception("PYAS_System.SystemMixin.repair_system_wallpaper:310")
+                    log_exception("PYAS_System.SystemMixin.repair_system_wallpaper")
                     pass
 
             shutil.rmtree(os.path.join(theme_dir, "CachedFiles"), ignore_errors=True)
             self.user32.SystemParametersInfoW(20, 0, wallpaper, 3)
 
         except Exception as e:
-            log_exception("PYAS_System.SystemMixin.repair_system_wallpaper:316")
+            log_exception("PYAS_System.SystemMixin.repair_system_wallpaper")
             self.write_log("WARN", "repair_system_wallpaper", detail=str(e), success=False)
 
     def execute_system_repair(self, items):
@@ -624,7 +624,7 @@ class SystemMixin:
                 time.sleep(0.5)
 
             except Exception as e:
-                log_exception("PYAS_System.SystemMixin.protect_system_thread:357")
+                log_exception("PYAS_System.SystemMixin.protect_system_thread")
                 self.write_log("WARN", "protect_system_thread", detail=str(e), success=False)
 
     def check_process_survival(self):
@@ -643,5 +643,5 @@ class SystemMixin:
                 self.write_log("INFO", "System Restart", source="explorer.exe")
 
         except Exception:
-            log_exception("PYAS_System.SystemMixin.check_process_survival:371")
+            log_exception("PYAS_System.SystemMixin.check_process_survival")
             pass

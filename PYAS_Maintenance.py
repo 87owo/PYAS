@@ -17,7 +17,7 @@ class MaintenanceMixin:
         try:
             items = os.listdir(path)
         except Exception:
-            log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete:16")
+            log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete")
             return deleted
 
         for fd in items:
@@ -33,7 +33,7 @@ class MaintenanceMixin:
                     try:
                         remove_checked_local_path(file, directory=True)
                     except Exception:
-                        log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete:29")
+                        log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete")
                         pass
 
                 else:
@@ -43,7 +43,7 @@ class MaintenanceMixin:
                     deleted += remove_checked_local_path(file)
 
             except Exception:
-                log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete:40")
+                log_exception("PYAS_Maintenance.MaintenanceMixin._traverse_delete")
                 continue
 
         return deleted
@@ -107,7 +107,7 @@ class MaintenanceMixin:
             if self.shell32.SHQueryRecycleBinW(None, ctypes.byref(info)) == 0 and info.i64Size > 0:
                 return info.i64Size
         except Exception:
-            log_exception("PYAS_Maintenance.MaintenanceMixin._get_recycle_bin_size:67")
+            log_exception("PYAS_Maintenance.MaintenanceMixin._get_recycle_bin_size")
             pass
 
         return 0
@@ -124,13 +124,13 @@ class MaintenanceMixin:
                     try:
                         junk_list.append({"path": file_path, "size": os.path.getsize(file_path)})
                     except Exception:
-                        log_exception("PYAS_Maintenance.MaintenanceMixin.scan_system_junk:83")
+                        log_exception("PYAS_Maintenance.MaintenanceMixin.scan_system_junk")
 
             for fp in self._yield_log_files():
                 try:
                     junk_list.append({"path": fp, "size": os.path.getsize(fp)})
                 except Exception:
-                    log_exception("PYAS_Maintenance.MaintenanceMixin.scan_system_junk:89")
+                    log_exception("PYAS_Maintenance.MaintenanceMixin.scan_system_junk")
                     pass
 
             rb_size = self._get_recycle_bin_size()
@@ -141,7 +141,7 @@ class MaintenanceMixin:
             return junk_list
 
         except Exception as e:
-            log_exception("PYAS_Maintenance.MaintenanceMixin.scan_system_junk:98")
+            log_exception("PYAS_Maintenance.MaintenanceMixin.scan_system_junk")
             self.write_log("WARN", "scan_system_junk", detail=str(e), success=False)
             return []
 
@@ -167,7 +167,7 @@ class MaintenanceMixin:
                     try:
                         total_deleted += remove_checked_local_path(path)
                     except Exception:
-                        log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk:120")
+                        log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk")
                         pass
             else:
                 for path in self._get_junk_dirs():
@@ -177,7 +177,7 @@ class MaintenanceMixin:
                     try:
                         total_deleted += remove_checked_local_path(fp)
                     except Exception:
-                        log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk:131")
+                        log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk")
                         pass
 
                 rb_size = self._get_recycle_bin_size()
@@ -197,7 +197,7 @@ class MaintenanceMixin:
                             total_deleted += size
 
                 except Exception:
-                    log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk:146")
+                    log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk")
                     pass
 
             self.write_log(
@@ -206,7 +206,7 @@ class MaintenanceMixin:
             return total_deleted
 
         except Exception as e:
-            log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk:152")
+            log_exception("PYAS_Maintenance.MaintenanceMixin.clean_system_junk")
             self.write_log("WARN", "clean_system_junk", detail=str(e), operate=True, success=False)
             return 0
 
@@ -307,7 +307,7 @@ class MaintenanceMixin:
                 )
 
             except Exception as e:
-                log_exception("PYAS_Maintenance.MaintenanceMixin.optimize_memory._optimize:213")
+                log_exception("PYAS_Maintenance.MaintenanceMixin.optimize_memory._optimize")
                 self.write_log("WARN", "optimize_memory", detail=str(e), success=False)
 
         threading.Thread(target=_optimize, daemon=True).start()

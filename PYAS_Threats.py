@@ -5,7 +5,26 @@ import shutil
 
 
 class ThreatMixin:
+    def add_list_files(self, list_key, paths):
+        if list_key not in ("quarantine", "white_list") or not isinstance(paths, list):
+            return {}
+        if not all(
+            isinstance(path, str) and os.path.isabs(path) and os.path.splitdrive(path)[0]
+            for path in paths
+        ):
+            return {}
+
+        outcomes = {}
+        self._change_named_list(list_key, paths, "add", None, outcomes)
+        return {
+            path: outcomes.get(os.path.normcase(os.path.normpath(path)), "failed")
+            for path in paths
+        }
+
     def manage_named_list(self, list_key, files, action="add", lock_func=None):
+        return self._change_named_list(list_key, files, action, lock_func)
+
+    def _change_named_list(self, list_key, files, action, lock_func, outcomes=None):
         if list_key == "game_list":
             return self._games.change(files, action)
         if list_key == "quarantine" and lock_func is None:
@@ -34,7 +53,7 @@ class ThreatMixin:
                                 acted_items.append(dest)
 
                             except Exception:
-                                log_exception("PYAS_Threats.ThreatMixin.manage_named_list:34")
+                                log_exception("PYAS_Threats.ThreatMixin.manage_named_list")
                                 pass
                         else:
                             acted_items.append(dest)
@@ -46,7 +65,7 @@ class ThreatMixin:
 
                         acted_items.append(file_path)
                     except Exception:
-                        log_exception("PYAS_Threats.ThreatMixin.manage_named_list:45")
+                        log_exception("PYAS_Threats.ThreatMixin.manage_named_list")
                         pass
 
             if acted_items and getattr(self, "driver_port", None):
@@ -59,48 +78,14 @@ class ThreatMixin:
             return len(acted_items)
 
         if action == "add":
-            if list_key == "white_list":
-                self.remove_list_items("quarantine", norm_paths)
-
-            elif list_key == "quarantine":
-                self.remove_list_items("white_list", norm_paths)
+            return self._add_protection_files(list_key, norm_paths, lock_func, outcomes)
 
         acted_items = []
 
         with self.lock_config:
             target_list = self.pyas_config.setdefault(list_key, [])
 
-            if action == "add":
-                for path in norm_paths:
-                    path_case = os.path.normcase(path)
-                    exists = False
-
-                    for item in target_list:
-                        val = item.get("file", "") if isinstance(item, dict) else item
-                        np = self.norm_path(val, must_exist=False)
-
-                        if np and os.path.normcase(np) == path_case:
-                            exists = True
-                            break
-
-                    if not exists:
-                        if lock_func:
-                            lock_func(path, True)
-
-                        new_item = {"file": path, "time": time.time()}
-                        is_directory = None
-
-                        if list_key == "white_list":
-                            is_directory = os.path.isdir(path)
-                            new_item["is_dir"] = is_directory
-
-                        target_list.append(new_item)
-                        acted_items.append(path)
-
-                        if list_key == "white_list":
-                            self.sync_driver_whitelist(path, True, is_directory)
-
-            elif action == "remove":
+            if action == "remove":
                 norm_paths_case = {os.path.normcase(p) for p in norm_paths}
                 new_list = []
 
@@ -128,13 +113,111 @@ class ThreatMixin:
 
                 target_list[:] = new_list
 
-            if acted_items:
-                self.write_log(
-                    "INFO", "Config Update", detail=f"List [{list_key}] {action}: {acted_items}"
-                )
-                self.save_config()
+            if acted_items and not self.save_config():
+                return 0
 
         return len(acted_items)
+
+    def _add_protection_files(self, list_key, norm_paths, lock_func, outcomes):
+        with self.lock_config:
+            target_list = self.pyas_config.setdefault(list_key, [])
+            additions = []
+            indexed = {}
+            for item in target_list:
+                value = item.get("file") if isinstance(item, dict) else item
+                if value:
+                    normalized = self.norm_path(value, must_exist=False)
+                    if normalized:
+                        indexed[os.path.normcase(normalized)] = None
+
+            for path in norm_paths:
+                path_key = os.path.normcase(path)
+                if path_key in indexed:
+                    if outcomes is not None and indexed[path_key] is None:
+                        outcomes.setdefault(path_key, "existing")
+                    continue
+
+                if outcomes is not None and not os.path.isfile(path):
+                    outcomes[path_key] = "failed"
+                    continue
+
+                new_item = {"file": path, "time": time.time()}
+                if list_key == "white_list":
+                    new_item["is_dir"] = os.path.isdir(path)
+
+                additions.append(new_item)
+                indexed[path_key] = new_item
+
+            if not additions:
+                return 0
+
+            paths = [item["file"] for item in additions]
+            other_key = {"white_list": "quarantine", "quarantine": "white_list"}.get(list_key)
+            other_list = self.pyas_config.get(other_key, []) if other_key else []
+            selected = {os.path.normcase(path) for path in paths}
+            removed = []
+            retained = []
+            for item in other_list:
+                value = item.get("file") if isinstance(item, dict) else item
+                normalized = self.norm_path(value, must_exist=False) if value else None
+                if normalized and os.path.normcase(normalized) in selected:
+                    removed.append(item)
+                else:
+                    retained.append(item)
+
+            if list_key == "quarantine" and lock_func:
+                for path in paths:
+                    locked = lock_func(path, True)
+                    if outcomes is not None and not locked:
+                        key = os.path.normcase(path)
+                        with self.lock_file_ops:
+                            outcomes[key] = "pending" if key in self.pending_file_locks else "failed"
+
+            target_list.extend(additions)
+            if removed:
+                self.pyas_config[other_key] = retained
+            try:
+                saved = self.save_config()
+            except Exception:
+                log_exception("PYAS_Threats.ThreatMixin._add_protection_files")
+                saved = False
+
+            if not saved:
+                if list_key == "quarantine":
+                    for item in removed:
+                        value = item["file"] if isinstance(item, dict) else item
+                        self.sync_driver_whitelist(value, False)
+                else:
+                    del target_list[-len(additions):]
+                    if removed:
+                        self.pyas_config[other_key] = other_list
+                if outcomes is not None:
+                    for path in paths:
+                        outcomes[os.path.normcase(path)] = "save_failed"
+                return 0
+
+            for item in removed:
+                path = item["file"] if isinstance(item, dict) else item
+                if other_key == "quarantine":
+                    self._lock_file(path, False)
+                else:
+                    directory = item.get("is_dir") if isinstance(item, dict) else None
+                    self.sync_driver_whitelist(path, False, directory)
+
+            for item in additions:
+                path = item["file"]
+                key = os.path.normcase(path)
+                if list_key == "white_list":
+                    synced = self.sync_driver_whitelist(path, True, item["is_dir"])
+                    if outcomes is not None and getattr(self, "driver_port", None) and not synced:
+                        outcomes[key] = "failed"
+                if outcomes is not None:
+                    outcomes.setdefault(key, "applied")
+
+            self.write_log(
+                "INFO", "Config Update", detail=f"List [{list_key}] add: {paths}"
+            )
+            return len(paths)
 
     def remove_list_items(self, list_key, paths_to_remove):
         if list_key in ("custom_rule", "game_list"):
@@ -192,8 +275,7 @@ class ThreatMixin:
                 self.write_log(
                     "INFO", "Config Update", detail=f"List [{list_key}] remove: {removed_items}"
                 )
-                self.save_config()
-                return True
+                return self.save_config()
 
         return False
 
@@ -287,7 +369,7 @@ class ThreatMixin:
                 self.write_log("INFO", "File Extract", source=src, target=target_path, operate=True)
 
             except Exception as e:
-                log_exception("PYAS_Threats.ThreatMixin.extract_list_items:210")
+                log_exception("PYAS_Threats.ThreatMixin.extract_list_items")
                 self.write_log(
                     "WARN", "extract_list_items", source=src, detail=str(e), success=False
                 )

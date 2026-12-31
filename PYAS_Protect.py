@@ -182,7 +182,7 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                     ):
                         success = False
                 except Exception:
-                    log_exception("PYAS_Protect.ProtectMixin.sync_driver_whitelist:84")
+                    log_exception("PYAS_Protect.ProtectMixin.sync_driver_whitelist")
                     success = False
 
             return success
@@ -209,13 +209,13 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
             self.virus_lock[file_path] = (fd, lock_size)
             return True, None
         except Exception as e:
-            log_exception("PYAS_Protect.ProtectMixin._try_lock_file:102")
+            log_exception("PYAS_Protect.ProtectMixin._try_lock_file")
 
             if fd is not None:
                 try:
                     os.close(fd)
                 except Exception:
-                    log_exception("PYAS_Protect.ProtectMixin._try_lock_file:106")
+                    log_exception("PYAS_Protect.ProtectMixin._try_lock_file")
                     pass
 
             return False, e
@@ -318,7 +318,7 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                 try:
                     self._unlock_file_range(fd, lock_size)
                 except Exception as e:
-                    log_exception("PYAS_Protect.ProtectMixin.lock_file:170")
+                    log_exception("PYAS_Protect.ProtectMixin.lock_file")
 
                     if not quiet:
                         self.write_log(
@@ -328,7 +328,7 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                     try:
                         os.close(fd)
                     except Exception:
-                        log_exception("PYAS_Protect.ProtectMixin.lock_file:176")
+                        log_exception("PYAS_Protect.ProtectMixin.lock_file")
                         pass
 
                     del self.virus_lock[file_path]
@@ -356,7 +356,7 @@ class ProtectMixin(DriverMixin, SystemMixin, RealtimeMixin, PopupWindowMixin):
                         self._lock_file(file_path, True, quiet=True)
 
             except Exception:
-                log_exception("PYAS_Protect.ProtectMixin.relock_file:201")
+                log_exception("PYAS_Protect.ProtectMixin.relock_file")
                 pass
 
             time.sleep(5)

@@ -115,7 +115,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
         try:
             return subprocess.run([executable, *arguments], **options)
         except (FileNotFoundError, OSError):
-            log_exception("PYAS_Tools.ToolsMixin._run_windows_tool:43")
+            log_exception("PYAS_Tools.ToolsMixin._run_windows_tool")
             return None
 
     def _run_powershell(self, command, **kwargs):
@@ -157,7 +157,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
             return bool(wevtapi.EvtClearLog(None, log_name, None, 0))
 
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin._clear_event_log:69")
+            log_exception("PYAS_Tools.ToolsMixin._clear_event_log")
             return False
 
     def _manage_service_native(self, service_name, action):
@@ -240,7 +240,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
 
                 advapi32.CloseServiceHandle(manager)
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin._manage_service_native:137")
+            log_exception("PYAS_Tools.ToolsMixin._manage_service_native")
             return False
 
     def _manage_scheduled_task(self, task_path, action):
@@ -285,7 +285,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
                 return val
 
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin._reg_read:181")
+            log_exception("PYAS_Tools.ToolsMixin._reg_read")
             return None
 
     def _reg_write(self, root, path, value_name, value_type, value):
@@ -312,7 +312,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
 
             return True
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin._reg_delete:205")
+            log_exception("PYAS_Tools.ToolsMixin._reg_delete")
             return False
 
     def start_daemon_thread(self, target, *args, **kwargs):
@@ -336,7 +336,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
                 return ap if (not must_exist or os.path.exists(ap)) else None
 
             except Exception:
-                log_exception("PYAS_Tools.ToolsMixin.norm_path:223")
+                log_exception("PYAS_Tools.ToolsMixin.norm_path")
                 return None
 
         return path
@@ -373,7 +373,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
                                     )
                                     return value.strip()
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin.get_file_version:246")
+            log_exception("PYAS_Tools.ToolsMixin.get_file_version")
             pass
         finally:
             if pe is not None:
@@ -389,7 +389,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
             return val1 + (0,) * (width - len(val1)) >= val2 + (0,) * (width - len(val2))
 
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin.compare_versions:259")
+            log_exception("PYAS_Tools.ToolsMixin.compare_versions")
             return False
 
     def check_update(self):
@@ -422,7 +422,7 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
                 return {"has_update": False, "latest": latest, "current": current, "url": page}
 
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin.check_update:274")
+            log_exception("PYAS_Tools.ToolsMixin.check_update")
             pass
 
         return {"error": True}
@@ -437,5 +437,5 @@ class ToolsMixin(AutostartMixin, ProcessMixin, MaintenanceMixin, ThreatMixin, Sh
 
             return h.hexdigest()
         except Exception:
-            log_exception("PYAS_Tools.ToolsMixin.calc_file_hash:285")
+            log_exception("PYAS_Tools.ToolsMixin.calc_file_hash")
             return None

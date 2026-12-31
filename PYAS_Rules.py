@@ -47,7 +47,7 @@ class RuleScanner:
             else:
                 self.rules = yara.load(file)
         except Exception:
-            log_exception("PYAS_Rules.RuleScanner.load_compiled_rule:38")
+            log_exception("PYAS_Rules.RuleScanner.load_compiled_rule")
             pass
 
     def load_network_list(self, file):
@@ -55,7 +55,7 @@ class RuleScanner:
             with open(file, "r", encoding="utf-8", errors="ignore") as f:
                 self.network.extend(line.strip() for line in f if line.strip())
         except Exception:
-            log_exception("PYAS_Rules.RuleScanner.load_network_list:45")
+            log_exception("PYAS_Rules.RuleScanner.load_network_list")
             pass
 
     def compile_all_rules(self, file_map):
@@ -69,7 +69,7 @@ class RuleScanner:
             else:
                 self.rules = yara.compile(filepaths=file_map)
         except Exception:
-            log_exception("PYAS_Rules.RuleScanner.compile_all_rules:51")
+            log_exception("PYAS_Rules.RuleScanner.compile_all_rules")
             pass
 
     def yara_scan(self, file_path):
@@ -98,12 +98,12 @@ class RuleScanner:
 
                     return f"{label}:{platform}/{family}.{len(matches)}!yr", 100
                 except Exception:
-                    log_exception("PYAS_Rules.RuleScanner.yara_scan:70")
+                    log_exception("PYAS_Rules.RuleScanner.yara_scan")
                     return rule_name, 100
 
             return False, False
         except Exception:
-            log_exception("PYAS_Rules.RuleScanner.yara_scan:74")
+            log_exception("PYAS_Rules.RuleScanner.yara_scan")
             return False, False
 
     def yara_mem_scan(self, pid):
@@ -123,10 +123,10 @@ class RuleScanner:
 
                     return f"{label}:{platform}/{family}.{len(matches)}!ym", 100
                 except Exception:
-                    log_exception("PYAS_Rules.RuleScanner.yara_mem_scan:91")
+                    log_exception("PYAS_Rules.RuleScanner.yara_mem_scan")
                     return rule_name, 100
 
             return False, False
         except Exception:
-            log_exception("PYAS_Rules.RuleScanner.yara_mem_scan:95")
+            log_exception("PYAS_Rules.RuleScanner.yara_mem_scan")
             return False, False

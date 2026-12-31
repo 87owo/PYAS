@@ -1,6 +1,7 @@
 from PYAS_Diagnostics import log_exception
 from PYAS_WindowsPaths import find_windows_tool, known_folder, machine_state_path, read_logon_status
 import os
+import re
 import io
 import csv
 import json
@@ -595,12 +596,54 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
             )
             return True
         except Exception as e:
-            log_exception("PYAS_Autostart.AutostartMixin.manage_autostart:201")
+            log_exception("PYAS_Autostart.AutostartMixin.manage_autostart")
             self.autostart_mode = "unavailable"
             self.write_log("WARN", "manage_autostart", detail=f"{stage}: {e}", success=False)
             return False
 
     def get_startup_list(self):
+        return self._collect_startup_items(for_scan=False)
+
+    def _startup_scan_paths(self):
+        items = self._collect_startup_items(for_scan=True)
+        seen = set()
+        for item in items:
+            if item["status"] != "enabled":
+                continue
+
+            if not isinstance(item.get("command"), str):
+                continue
+            command = os.path.expandvars(item["command"]).strip()
+            if not command:
+                continue
+
+            candidates = self.extract_paths_from_cmdline(command) or [command]
+            for match in re.finditer(
+                r'(?:^|[\s,="])([a-z]:[\\/][^"*?<>|\r\n:]*?\.(?:exe|dll|bat|cmd|vbs|sys|com|pif))(?=[",\s]|$)',
+                command,
+                re.IGNORECASE,
+            ):
+                candidates.append(match.group(1))
+
+            for candidate in dict.fromkeys(candidates):
+                path = candidate.strip().strip('"')
+                drive, tail = os.path.splitdrive(path)
+                if len(drive) != 2 or not tail.startswith(("\\", "/")):
+                    continue
+                key = os.path.normcase(os.path.normpath(path))
+                if key in seen:
+                    continue
+                seen.add(key)
+                if os.path.isfile(path):
+                    yield path
+
+    def _collect_startup_items(self, *, for_scan):
+        def item_path(command, fallback=None):
+            if for_scan:
+                return {"command": command}
+            paths = self.extract_paths_from_cmdline(command)
+            return {"path": paths[0] if paths else fallback or command}
+
         items = []
 
         def get_reg_startup():
@@ -636,27 +679,25 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                         while True:
                             try:
                                 name, val, _ = winreg.EnumValue(reg, i)
-                                file_path = self.extract_paths_from_cmdline(val)
-                                fp = file_path[0] if file_path else val
                                 res.append(
                                     {
                                         "id": f"reg|{root}|{path}|{name}",
                                         "type": "type_reg",
                                         "name": name,
                                         "status": status,
-                                        "path": fp,
+                                        **item_path(val),
                                     }
                                 )
                                 i += 1
 
                             except OSError:
                                 log_exception(
-                                    "PYAS_Autostart.AutostartMixin.get_startup_list.get_reg_startup:230"
+                                    "PYAS_Autostart.AutostartMixin.get_startup_list.get_reg_startup"
                                 )
                                 break
                 except Exception:
                     log_exception(
-                        "PYAS_Autostart.AutostartMixin.get_startup_list.get_reg_startup:232"
+                        "PYAS_Autostart.AutostartMixin.get_startup_list.get_reg_startup"
                     )
                     pass
 
@@ -693,13 +734,9 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
 
                                     path, _ = winreg.QueryValueEx(sub, "ImagePath")
 
-                                    if (
-                                        path
-                                        and "svchost" not in path.lower()
-                                        and "windows" not in path.lower()
+                                    if path and (
+                                        for_scan or not any(name in path.lower() for name in ("svchost", "windows"))
                                     ):
-                                        fp = self.extract_paths_from_cmdline(path)
-                                        fpp = fp[0] if fp else path
                                         status = "enabled" if start == 2 else "disabled"
                                         res.append(
                                             {
@@ -707,23 +744,23 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                                                 "type": "type_srv",
                                                 "name": name,
                                                 "status": status,
-                                                "path": fpp,
+                                                **item_path(path),
                                             }
                                         )
 
                             except Exception:
                                 log_exception(
-                                    "PYAS_Autostart.AutostartMixin.get_startup_list.get_services:262"
+                                    "PYAS_Autostart.AutostartMixin.get_startup_list.get_services"
                                 )
                                 pass
                         except OSError:
                             log_exception(
-                                "PYAS_Autostart.AutostartMixin.get_startup_list.get_services:264"
+                                "PYAS_Autostart.AutostartMixin.get_startup_list.get_services"
                             )
                             break
 
             except Exception:
-                log_exception("PYAS_Autostart.AutostartMixin.get_startup_list.get_services:267")
+                log_exception("PYAS_Autostart.AutostartMixin.get_startup_list.get_services")
                 pass
 
             return res
@@ -756,9 +793,7 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                             path = row[8]
                             status = row[3]
 
-                            if path and "windows" not in path.lower():
-                                fp = self.extract_paths_from_cmdline(path)
-                                fpp = fp[0] if fp else path
+                            if path and (for_scan or "windows" not in path.lower()):
                                 res.append(
                                     {
                                         "id": f"tsk|{row[1]}",
@@ -769,7 +804,7 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                                             if status.lower() == "disabled"
                                             else "enabled"
                                         ),
-                                        "path": fpp,
+                                        **item_path(path),
                                     }
                                 )
 
@@ -802,11 +837,9 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                     arguments = str(task.get("Arguments") or "").strip()
                     command_line = " ".join(part for part in (execute, arguments) if part)
 
-                    if not name or not command_line or "windows" in command_line.lower():
+                    if not name or not command_line or (not for_scan and "windows" in command_line.lower()):
                         continue
 
-                    paths = self.extract_paths_from_cmdline(command_line)
-                    path = paths[0] if paths else execute or command_line
                     status = (
                         "disabled"
                         if str(task.get("State") or "").lower() == "disabled"
@@ -818,12 +851,12 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                             "type": "type_tsk",
                             "name": name,
                             "status": status,
-                            "path": path,
+                            **item_path(command_line, execute),
                         }
                     )
 
             except Exception:
-                log_exception("PYAS_Autostart.AutostartMixin.get_startup_list.get_tasks:326")
+                log_exception("PYAS_Autostart.AutostartMixin.get_startup_list.get_tasks")
                 pass
 
             return res
@@ -909,7 +942,7 @@ if ($Legacy -and (Resolve-Sid $Legacy.Definition.Principal.UserId) -eq $Sid -and
                 return False
 
             except Exception as e:
-                log_exception("PYAS_Autostart.AutostartMixin.manage_startup.process_item:379")
+                log_exception("PYAS_Autostart.AutostartMixin.manage_startup.process_item")
                 self.write_log("WARN", "manage_startup", detail=str(e), success=False)
                 return False
 

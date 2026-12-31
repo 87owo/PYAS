@@ -242,7 +242,7 @@ class RuntimeMixin:
             except queue.Empty:
                 continue
             except Exception:
-                log_exception("PYAS_Runtime.RuntimeMixin.ui_dispatcher_thread:146")
+                log_exception("PYAS_Runtime.RuntimeMixin.ui_dispatcher_thread")
                 pass
             finally:
                 for _ in batch:

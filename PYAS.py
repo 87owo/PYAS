@@ -9,6 +9,8 @@ import sys
 import time
 import copy
 import json
+import re
+from functools import lru_cache
 import uuid
 import queue
 import platform
@@ -96,6 +98,7 @@ WEBVIEW_API_METHODS = (
     "hide_window",
     "init_ui_ready",
     "kill_process",
+    "add_list_files",
     "manage_named_list",
     "manage_shredder",
     "manage_startup",
@@ -250,7 +253,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 ctypes.byref(handled),
             )) and bool(handled.value)
         except Exception:
-            log_exception("PYAS._MainMixin.send_existing_window_message:96")
+            log_exception("PYAS._MainMixin.send_existing_window_message")
             return False
 
     def _is_driver_service_absent(self):
@@ -333,14 +336,14 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 idx = self.args_pyas.index("-scan")
                 target = self.args_pyas[idx + 1]
             except Exception:
-                log_exception("PYAS._MainMixin.forward_to_existing_instance:155")
+                log_exception("PYAS._MainMixin.forward_to_existing_instance")
                 return 2
 
             if self.send_existing_window_message(hwnd, PYAS_MESSAGE_SCAN, target, timeout=1200):
                 try:
                     self.user32.SetForegroundWindow(hwnd)
                 except Exception:
-                    log_exception("PYAS._MainMixin.forward_to_existing_instance:161")
+                    log_exception("PYAS._MainMixin.forward_to_existing_instance")
                     pass
 
                 return 0
@@ -351,7 +354,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             try:
                 self.user32.SetForegroundWindow(hwnd)
             except Exception:
-                log_exception("PYAS._MainMixin.forward_to_existing_instance:169")
+                log_exception("PYAS._MainMixin.forward_to_existing_instance")
                 pass
 
             return 0
@@ -367,7 +370,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
             return True
         except Exception:
-            log_exception("PYAS._MainMixin.check_singleton:181")
+            log_exception("PYAS._MainMixin.check_singleton")
             return False
 
     def get_tray_text(self, key):
@@ -438,7 +441,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             try:
                 return Image.open(icon_path)
             except Exception:
-                log_exception("PYAS._MainMixin.get_app_icon:218")
+                log_exception("PYAS._MainMixin.get_app_icon")
                 pass
 
     def show_tray(self):
@@ -465,90 +468,16 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
         def _check():
             res = self.check_update()
 
-            title_error = self._loc(
-                {
-                    "traditional_switch": "錯誤",
-                    "simplified_switch": "错误",
-                    "english_switch": "Error",
-                    "japanese_switch": "エラー",
-                    "korean_switch": "오류",
-                    "french_switch": "Erreur",
-                    "spanish_switch": "Error",
-                    "hindi_switch": "त्रुटि",
-                    "arabic_switch": "خطأ",
-                    "russian_switch": "Ошибка",
-                    "slovenian_switch": "Napaka",
-                    "german_switch": "Fehler",
-                }
-            )
-
-            title_prompt = self._loc(
-                {
-                    "traditional_switch": "提示",
-                    "simplified_switch": "提示",
-                    "english_switch": "Prompt",
-                    "japanese_switch": "プロンプト",
-                    "korean_switch": "프롬프트",
-                    "french_switch": "Indication",
-                    "spanish_switch": "Aviso",
-                    "hindi_switch": "सुझाव",
-                    "arabic_switch": "تلميح",
-                    "russian_switch": "Подсказка",
-                    "slovenian_switch": "Namig",
-                    "german_switch": "Hinweis",
-                }
-            )
-
-            msg_fail = self._loc(
-                {
-                    "traditional_switch": "檢查更新失敗",
-                    "simplified_switch": "检查更新失败",
-                    "english_switch": "Update check failed",
-                    "japanese_switch": "アップデートの確認に失敗しました",
-                    "korean_switch": "업데이트 확인 실패",
-                    "french_switch": "Échec de la vérification des mises à jour",
-                    "spanish_switch": "Fallo al buscar actualizaciones",
-                    "hindi_switch": "अपडेट की जाँच विफल रही",
-                    "arabic_switch": "فشل التحقق من التحديثات",
-                    "russian_switch": "Ошибка проверки обновлений",
-                    "slovenian_switch": "Preverjanje posodobitev ni uspelo",
-                    "german_switch": "Updateprüfung fehlgeschlagen",
-                }
-            )
-
-            msg_new = self._loc(
-                {
-                    "traditional_switch": "發現新版本",
-                    "simplified_switch": "发现新版本",
-                    "english_switch": "New version found",
-                    "japanese_switch": "新しいバージョンが見つかりました",
-                    "korean_switch": "새 버전을 찾았습니다",
-                    "french_switch": "Nouvelle version trouvée",
-                    "spanish_switch": "Nueva versión encontrada",
-                    "hindi_switch": "नया संस्करण मिला",
-                    "arabic_switch": "تم العثور على إصدار جديد",
-                    "russian_switch": "Найдена новая версия",
-                    "slovenian_switch": "Najdena nova različica",
-                    "german_switch": "Neue Version gefunden",
-                }
-            )
-
-            msg_latest = self._loc(
-                {
-                    "traditional_switch": "當前已是最新版本",
-                    "simplified_switch": "当前已是最新版本",
-                    "english_switch": "Currently at latest version",
-                    "japanese_switch": "現在は最新バージョンです",
-                    "korean_switch": "현재 최신 버전입니다",
-                    "french_switch": "Actuellement à la dernière version",
-                    "spanish_switch": "Actualmente en la última versión",
-                    "hindi_switch": "वर्तमान में नवीनतम संस्करण है",
-                    "arabic_switch": "أنت تستخدم أحدث إصدار حاليًا",
-                    "russian_switch": "Установлена последняя версия",
-                    "slovenian_switch": "Trenutno imate najnovejšo različico",
-                    "german_switch": "Bereits auf dem neuesten Stand",
-                }
-            )
+            try:
+                messages = _tray_update_messages()
+            except (OSError, ValueError, KeyError, IndexError, TypeError):
+                log_exception("PYAS.tray_check_update")
+                return
+            title_error = self._loc(messages["title_error"])
+            title_prompt = self._loc(messages["title_prompt"])
+            msg_fail = self._loc(messages["msg_update_fail"])
+            msg_new = self._loc(messages["msg_new_version"])
+            msg_latest = self._loc(messages["msg_latest_version"])
 
             if res.get("error"):
                 self.show_alert(title_error, msg_fail, "error")
@@ -603,7 +532,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             try:
                 window.destroy()
             except Exception:
-                log_exception("PYAS._MainMixin.destroy_window_with_timeout.destroy_window:315")
+                log_exception("PYAS._MainMixin.destroy_window_with_timeout.destroy_window")
                 pass
             finally:
                 done.set()
@@ -647,7 +576,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 try:
                     self._window.show()
                 except Exception:
-                    log_exception("PYAS._MainMixin.close:348")
+                    log_exception("PYAS._MainMixin.close")
                     pass
 
             return False
@@ -657,7 +586,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 try:
                     self.tray_icon.stop()
                 except Exception:
-                    log_exception("PYAS._MainMixin.close:355")
+                    log_exception("PYAS._MainMixin.close")
                     pass
 
                 self.tray_icon = None
@@ -669,7 +598,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             try:
                 window.hide()
             except Exception:
-                log_exception("PYAS._MainMixin.close:364")
+                log_exception("PYAS._MainMixin.close")
                 pass
 
         with self.lock_config:
@@ -693,13 +622,13 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                     try:
                         self._unlock_file_range(fd, lock_size)
                     except Exception:
-                        log_exception("PYAS._MainMixin.close:388")
+                        log_exception("PYAS._MainMixin.close")
                         pass
 
                     try:
                         os.close(fd)
                     except Exception:
-                        log_exception("PYAS._MainMixin.close:392")
+                        log_exception("PYAS._MainMixin.close")
                         pass
 
                 self.virus_lock.clear()
@@ -711,7 +640,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                         self.ntdll.NtResumeProcess(h)
                         self.kernel32.CloseHandle(h)
                     except Exception:
-                        log_exception("PYAS._MainMixin.close:402")
+                        log_exception("PYAS._MainMixin.close")
                         pass
 
                 self.suspended_procs.clear()
@@ -723,7 +652,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 try:
                     self.kernel32.CloseHandle(handle)
                 except Exception:
-                    log_exception("PYAS._MainMixin.close:411")
+                    log_exception("PYAS._MainMixin.close")
                     pass
 
                 setattr(self, mutex_name, None)
@@ -862,7 +791,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
         try:
             self.tray_icon.notify(message, title)
         except Exception:
-            log_exception("PYAS._MainMixin.trigger_block_notification:483")
+            log_exception("PYAS._MainMixin.trigger_block_notification")
             pass
 
     def show_notification(self, title, message):
@@ -871,7 +800,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 self.tray_icon.notify(message, title)
 
         except Exception as e:
-            log_exception("PYAS._MainMixin.show_notification:491")
+            log_exception("PYAS._MainMixin.show_notification")
             self.write_log("WARN", "show_notification", detail=str(e), success=False)
 
     def show_alert(self, title, message, style="info"):
@@ -948,7 +877,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
             return success
         except Exception as error:
-            log_exception("PYAS._MainMixin.register_context_menu:523")
+            log_exception("PYAS._MainMixin.register_context_menu")
             self.write_log("WARN", "register_context_menu", detail=str(error), success=False)
             return False
 
@@ -970,7 +899,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                     )
 
             except Exception as ex:
-                log_exception("PYAS._MainMixin.on_drop._process_drop:540")
+                log_exception("PYAS._MainMixin.on_drop._process_drop")
                 self.write_log("WARN", "on_drop", detail=str(ex), success=False)
 
         threading.Thread(target=_process_drop, daemon=True).start()
@@ -1042,7 +971,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
 
                 return True
             except Exception:
-                log_exception("PYAS._MainMixin.open_file_location:597")
+                log_exception("PYAS._MainMixin.open_file_location")
                 pass
 
             return False
@@ -1059,7 +988,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
                 return True
 
             except Exception:
-                log_exception("PYAS._MainMixin.open_file_location:610")
+                log_exception("PYAS._MainMixin.open_file_location")
                 pass
 
         return False
@@ -1069,7 +998,7 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
             origin = cloud_origin(self.pyas_config.get("api_host"))
             return bool(origin and self.open_url(origin))
         except Exception:
-            log_exception("PYAS._MainMixin.open_website:617")
+            log_exception("PYAS._MainMixin.open_website")
             return False
 
     def open_url(self, url):
@@ -1092,12 +1021,22 @@ class _MainMixin(WindowsMixin, ConfigMixin, LogMixin, RuntimeMixin):
         try:
             return webbrowser.open(origin or url)
         except Exception:
-            log_exception("PYAS._MainMixin.open_url:623")
+            log_exception("PYAS._MainMixin.open_url")
             return False
 
 
 class WindowAPI(_MainMixin, ScannerMixin, ToolsMixin, ProtectMixin):
     pass
+
+
+@lru_cache(maxsize=1)
+def _tray_update_messages():
+    path = os.path.join(get_base_path(), "Interface", "static", "js", "i18n.js")
+    with open(path, encoding="utf-8-sig") as source:
+        data = source.read().split("dict:", 1)[1].lstrip()
+    messages, _ = json.JSONDecoder().raw_decode(re.sub(r",(\s*\n\s*})", r"\1", data))
+    keys = ('title_error', 'title_prompt', 'msg_update_fail', 'msg_new_version', 'msg_latest_version')
+    return {key: {lang: labels[key] for lang, labels in messages.items()} for key in keys}
 
 
 def get_base_path():
@@ -1133,7 +1072,7 @@ def show_startup_error(message):
     try:
         ctypes.windll.user32.MessageBoxW(None, message, PYAS_WINDOW_TITLE, 0x00000010)
     except Exception:
-        log_exception("PYAS.show_startup_error:662")
+        log_exception("PYAS.show_startup_error")
         pass
 
 
@@ -1301,7 +1240,7 @@ class WindowHook:
                     hwnd, self.WM_COPYDATA, MSGFLT_DISALLOW, ctypes.byref(filter_info)
                 )) and filter_info[1] != 3
             except Exception:
-                log_exception("PYAS.WindowHook.hook:732")
+                log_exception("PYAS.WindowHook.hook")
                 pass
 
     def call_default(self, hwnd, msg, wparam, lparam):
@@ -1374,7 +1313,7 @@ class WindowHook:
                     threading.Thread(target=self.api_ref.restore_from_tray, daemon=True).start()
 
             except Exception:
-                log_exception("PYAS.WindowHook.wndproc:762")
+                log_exception("PYAS.WindowHook.wndproc")
                 pass
 
             return 1
@@ -1416,7 +1355,7 @@ class WindowHook:
                     0x0004 | 0x0010 | 0x0020,
                 )
             except Exception:
-                log_exception("PYAS.WindowHook.wndproc:788")
+                log_exception("PYAS.WindowHook.wndproc")
                 pass
 
         return self.call_default(hwnd, msg, wparam, lparam)

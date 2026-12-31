@@ -212,7 +212,7 @@ class PEScanner(PEFeatureMixin):
                     max_dll = max(max_dll, int(val_str))
                     self.dll_hash_pad = len(val_str)
                 except Exception:
-                    log_exception("PYAS_PE.PEScanner._parse_hash_dims:127")
+                    log_exception("PYAS_PE.PEScanner._parse_hash_dims")
                     pass
             elif feat.startswith("ApiHash_"):
                 try:
@@ -220,7 +220,7 @@ class PEScanner(PEFeatureMixin):
                     max_api = max(max_api, int(val_str))
                     self.api_hash_pad = len(val_str)
                 except Exception:
-                    log_exception("PYAS_PE.PEScanner._parse_hash_dims:134")
+                    log_exception("PYAS_PE.PEScanner._parse_hash_dims")
                     pass
 
         if max_dll >= 0:
@@ -305,5 +305,5 @@ class PEScanner(PEFeatureMixin):
 
             return False, False
         except Exception:
-            log_exception("PYAS_PE.PEScanner.pe_scan:203")
+            log_exception("PYAS_PE.PEScanner.pe_scan")
             return False, False

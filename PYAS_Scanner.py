@@ -127,7 +127,7 @@ class ScannerMixin(CloudQueueMixin):
             st = os.lstat(path)
             return bool(getattr(st, "st_file_attributes", 0) & 0x400)
         except OSError:
-            log_exception("PYAS_Scanner.ScannerMixin._is_reparse_point:101")
+            log_exception("PYAS_Scanner.ScannerMixin._is_reparse_point")
             return True
 
     def scan_engine(self, file_path):
@@ -141,7 +141,7 @@ class ScannerMixin(CloudQueueMixin):
             if pe_label:
                 return pe_label
         except Exception:
-            log_exception("PYAS_Scanner.ScannerMixin.scan_engine:115")
+            log_exception("PYAS_Scanner.ScannerMixin.scan_engine")
             pass
 
         try:
@@ -151,7 +151,7 @@ class ScannerMixin(CloudQueueMixin):
                 if yara_label:
                     return yara_label
         except Exception:
-            log_exception("PYAS_Scanner.ScannerMixin.scan_engine:123")
+            log_exception("PYAS_Scanner.ScannerMixin.scan_engine")
             pass
 
         return False
@@ -280,21 +280,31 @@ class ScannerMixin(CloudQueueMixin):
         with self.lock_virus:
             return getattr(self, "scan_stop_requested", False)
 
-    def _finish_scan_cancelled(self, messages=None):
+    def _finish_scan(self, status):
         with self.lock_virus:
             count = len(getattr(self, "virus_results", []))
             scanned = getattr(self, "scan_count", 0)
             scan_start = getattr(self, "scan_start", time.time())
             elapsed = int(time.time() - scan_start)
+            if status == "completed" and getattr(self, "scan_stop_requested", False):
+                status = "cancelled"
+
             self.scan_running = False
             self.scan_preparing = False
             self.scan_finished = True
             self.scan_stop_requested = False
 
-        messages = messages or self._scan_result_messages(count, scanned, elapsed)
+            if getattr(self, "_window", None):
+                messages = self._scan_result_messages(count, scanned, elapsed)
+                self.ui_queue.put(("finishScan", messages, count, status))
 
-        if self._window:
-            self.ui_queue.put(("finishScan", messages, count))
+        if status == "completed":
+            log_detail = f"Found {count} viruses, scanned {scanned} files, time {elapsed}s"
+            self.write_log("INFO", "Scan Summary", detail=log_detail)
+        else:
+            self.write_log(
+                "WARN", "Scan Summary", detail=f"{status}: {scanned}, {elapsed}s", success=False
+            )
 
         return False
 
@@ -318,10 +328,7 @@ class ScannerMixin(CloudQueueMixin):
             ):
                 return False
 
-            if getattr(self, "scan_stop_requested", False):
-                self.scan_running = False
-                self.scan_preparing = False
-                self.scan_finished = True
+            if from_preparing and getattr(self, "scan_stop_requested", False):
                 return False
 
             self.scan_preparing = False
@@ -338,12 +345,10 @@ class ScannerMixin(CloudQueueMixin):
             )
             return True
         except Exception:
-            log_exception("PYAS_Scanner.ScannerMixin.start_scan:253")
+            log_exception("PYAS_Scanner.ScannerMixin.start_scan")
 
-            with self.lock_virus:
-                self.scan_running = False
-                self.scan_preparing = False
-                self.scan_finished = True
+            if not from_preparing:
+                self._finish_scan("failed")
 
             return False
 
@@ -377,6 +382,7 @@ class ScannerMixin(CloudQueueMixin):
     def scan_worker(self, targets):
         last_update = 0.0
         background_state = self._begin_background_scan_priority()
+        status = "completed"
 
         try:
             for file_path, is_explicit in self.yield_files(targets):
@@ -412,8 +418,6 @@ class ScannerMixin(CloudQueueMixin):
                         if not self.scan_running or getattr(self, "scan_stop_requested", False):
                             break
 
-                        self.scan_count += 1
-
                     with self.lock_config:
                         ext_filter = self.pyas_config.get("suffix_switch", True)
                         suffix = self.pyas_config.get("suffix", [])
@@ -425,7 +429,10 @@ class ScannerMixin(CloudQueueMixin):
                     ):
                         continue
 
+                    self.scan_count += 1
                     result = self.safe_scan_engine(norm_path)
+                    if result is None:
+                        status = "failed"
 
                     with self.lock_virus:
                         if not self.scan_running or getattr(self, "scan_stop_requested", False):
@@ -447,7 +454,8 @@ class ScannerMixin(CloudQueueMixin):
 
                     self.cloud_check(norm_path)
                 except Exception as e:
-                    log_exception("PYAS_Scanner.ScannerMixin.scan_worker:318")
+                    status = "failed"
+                    log_exception("PYAS_Scanner.ScannerMixin.scan_worker")
                     self.write_log(
                         "WARN", "Scan Engine", source=norm_path, detail=str(e), success=False
                     )
@@ -456,27 +464,14 @@ class ScannerMixin(CloudQueueMixin):
                     if was_locked:
                         self._lock_file(norm_path, True)
 
+        except Exception:
+            status = "failed"
+            raise
         finally:
-            self._end_background_scan_priority(background_state)
-            with self.lock_virus:
-                cancelled = getattr(self, "scan_stop_requested", False)
-                self.scan_running = False
-                self.scan_preparing = False
-                self.scan_finished = True
-                self.scan_stop_requested = False
-                count, scanned, elapsed = (
-                    len(self.virus_results),
-                    self.scan_count,
-                    int(time.time() - self.scan_start),
-                )
-
-            messages = self._scan_result_messages(count, scanned, elapsed)
-            log_detail = f"Found {count} viruses, scanned {scanned} files, time {elapsed}s"
-
-            if self._window:
-                self.ui_queue.put(("finishScan", messages, count))
-
-            self.write_log("INFO", "Scan Summary", detail=log_detail)
+            try:
+                self._end_background_scan_priority(background_state)
+            finally:
+                self._finish_scan(status)
 
     def stop_scan(self):
         with self.lock_virus:
@@ -484,7 +479,6 @@ class ScannerMixin(CloudQueueMixin):
 
             if active:
                 self.scan_stop_requested = True
-                self.scan_running = False
 
             return active
 
@@ -511,21 +505,10 @@ class ScannerMixin(CloudQueueMixin):
         if self._is_scan_cancel_requested():
             return
 
-        try:
-            startup = self.get_startup_list()
-        except Exception:
-            log_exception("PYAS_Scanner.ScannerMixin._smart_scan_targets")
-            startup = []
-
-        for item in startup:
+        for path in self._startup_scan_paths():
             if self._is_scan_cancel_requested():
                 return
-
-            path = item.get("path")
-            if item.get("status") == "enabled" and isinstance(path, str) and path:
-                path = os.path.expandvars(path.strip().strip('"'))
-                if os.path.isabs(path) and os.path.isfile(path):
-                    yield path
+            yield path
 
         for folder in ("Desktop", "Downloads", "AppData"):
             yield os.path.join(self.path_user, folder)
@@ -551,62 +534,32 @@ class ScannerMixin(CloudQueueMixin):
                 yield path, explicit
 
     def trigger_scan(self, method):
-        targets = []
-
         if not self._begin_scan_preparation():
             return False
 
         try:
             if method == "smart":
-                if not self.start_scan(self._smart_scan_files(), from_preparing=True):
-                    return self._finish_scan_cancelled()
-
-                return True
-
+                targets = self._smart_scan_files()
             elif method == "file":
                 targets = self.select_files()
-
-                if self._is_scan_cancel_requested():
-                    return self._finish_scan_cancelled()
-
-                if targets:
-                    if not self.start_scan(targets, from_preparing=True):
-                        return self._finish_scan_cancelled()
-
-                    return True
-
-                return self._finish_scan_cancelled()
-
             elif method == "path":
                 targets = self.select_folder()
-
-                if self._is_scan_cancel_requested():
-                    return self._finish_scan_cancelled()
-
-                if targets:
-                    if not self.start_scan(targets, from_preparing=True):
-                        return self._finish_scan_cancelled()
-
-                    return True
-
-                return self._finish_scan_cancelled()
-
             elif method == "full":
                 targets = [f"{chr(d)}:/" for d in range(65, 91) if os.path.exists(f"{chr(d)}:/")]
+            else:
+                return self._finish_scan("cancelled")
 
-                if self._is_scan_cancel_requested() or not self.start_scan(
-                    targets, from_preparing=True
-                ):
-                    return self._finish_scan_cancelled()
-
+            if not targets or self._is_scan_cancel_requested():
+                return self._finish_scan("cancelled")
+            if self.start_scan(targets, from_preparing=True):
                 return True
 
-            return self._finish_scan_cancelled()
+            return self._finish_scan("cancelled" if self._is_scan_cancel_requested() else "failed")
 
         except Exception as e:
-            log_exception("PYAS_Scanner.ScannerMixin.trigger_scan:453")
+            log_exception("PYAS_Scanner.ScannerMixin.trigger_scan")
             self.write_log("WARN", "trigger_scan", detail=str(e), success=False)
-            return self._finish_scan_cancelled()
+            return self._finish_scan("failed")
 
     def _queue_virus_delete(self, file_path, on_result=None):
         callback = self._retry_virus_delete if on_result is None else (
@@ -642,7 +595,7 @@ class ScannerMixin(CloudQueueMixin):
             try:
                 os.chmod(file_path, stat.S_IWRITE)
             except Exception:
-                log_exception("PYAS_Scanner.ScannerMixin._retry_virus_delete:480")
+                log_exception("PYAS_Scanner.ScannerMixin._retry_virus_delete")
                 pass
 
             os.remove(file_path)
@@ -650,7 +603,7 @@ class ScannerMixin(CloudQueueMixin):
         except FileNotFoundError:
             pass
         except Exception as e:
-            log_exception("PYAS_Scanner.ScannerMixin._retry_virus_delete:486")
+            log_exception("PYAS_Scanner.ScannerMixin._retry_virus_delete")
             self._lock_file(file_path, True, quiet=True)
             queued = self._queue_virus_delete(file_path, on_result)
             self.write_log("INFO", "Virus Delete Deferred", source=file_path, detail=str(e))
@@ -746,7 +699,7 @@ class ScannerMixin(CloudQueueMixin):
                     try:
                         os.chmod(path, stat.S_IWRITE)
                     except Exception:
-                        log_exception("PYAS_Scanner.ScannerMixin.solve_scan:538")
+                        log_exception("PYAS_Scanner.ScannerMixin.solve_scan")
                         pass
 
                     file_hash = self.calc_file_hash(path)
@@ -756,7 +709,7 @@ class ScannerMixin(CloudQueueMixin):
                     except FileNotFoundError:
                         pass
                     except Exception as e:
-                        log_exception("PYAS_Scanner.ScannerMixin.solve_scan:544")
+                        log_exception("PYAS_Scanner.ScannerMixin.solve_scan")
                         self._lock_file(path, True, quiet=True)
                         retry_paths.append((path, raw_path))
                         self.write_log("INFO", "Virus Delete Deferred", source=path, detail=str(e))
@@ -774,7 +727,7 @@ class ScannerMixin(CloudQueueMixin):
                     )
 
                 except Exception as e:
-                    log_exception("PYAS_Scanner.ScannerMixin.solve_scan:555")
+                    log_exception("PYAS_Scanner.ScannerMixin.solve_scan")
                     self._lock_file(path, True)
                     self.write_log(
                         "SCAN",

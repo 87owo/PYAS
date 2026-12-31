@@ -90,7 +90,7 @@ class ConfigMixin:
                     if whitelist_metadata_updated:
                         self.save_config()
                 except Exception as e:
-                    log_exception("PYAS_Config.ConfigMixin.load_config:40")
+                    log_exception("PYAS_Config.ConfigMixin.load_config")
                     self.pyas_config = copy.deepcopy(self.pyas_default)
                     self._write_config_log("WARN", "load_config", detail=str(e), success=False)
 
@@ -115,7 +115,7 @@ class ConfigMixin:
                     atomic_write_json(self._config_storage_path(), config)
                 return True
             except Exception as error:
-                log_exception("PYAS_Config.ConfigMixin.save_config:49")
+                log_exception("PYAS_Config.ConfigMixin.save_config")
                 self._write_config_log("WARN", "save_config", detail=str(error), success=False)
                 return False
 
@@ -232,12 +232,12 @@ class ConfigMixin:
                     try:
                         self.tray_icon.update_menu()
                     except Exception:
-                        log_exception("PYAS_Config.ConfigMixin.update_config:116")
+                        log_exception("PYAS_Config.ConfigMixin.update_config")
                         pass
 
                 return value
             except Exception as error:
-                log_exception("PYAS_Config.ConfigMixin.update_config:119")
+                log_exception("PYAS_Config.ConfigMixin.update_config")
                 self._write_config_log("WARN", "Config Update", detail=f"[{key}] {error}", success=False)
 
                 with self.lock_config:
@@ -251,7 +251,7 @@ class ConfigMixin:
                         if apply_switch(old_value) is False:
                             raise RuntimeError(f"Could not roll back {key}")
                     except Exception as rollback_error:
-                        log_exception("PYAS_Config.ConfigMixin.update_config:127")
+                        log_exception("PYAS_Config.ConfigMixin.update_config")
                         self._write_config_log(
                             "WARN",
                             "Config Rollback",
@@ -269,7 +269,7 @@ class ConfigMixin:
                             f"if(window.revertSwitch) window.revertSwitch({json.dumps(key)});"
                         )
                     except Exception:
-                        log_exception("PYAS_Config.ConfigMixin.update_config:135")
+                        log_exception("PYAS_Config.ConfigMixin.update_config")
                         pass
 
                 return self.pyas_config.get(key, old_value)

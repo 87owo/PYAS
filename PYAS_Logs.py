@@ -121,7 +121,7 @@ class LogMixin:
                     atomic_write_json(self.file_log, self.logs_data)
 
             except Exception:
-                log_exception("PYAS_Logs.LogMixin.clear_logs:73")
+                log_exception("PYAS_Logs.LogMixin.clear_logs")
                 self.logs_dirty = True
                 return False
 
@@ -149,7 +149,7 @@ class LogMixin:
 
                         return True
                     except Exception:
-                        log_exception("PYAS_Logs.LogMixin.export_logs:95")
+                        log_exception("PYAS_Logs.LogMixin.export_logs")
                         pass
 
         return False
@@ -224,5 +224,5 @@ class LogMixin:
                 self.logs_dirty = False
                 return True
             except Exception:
-                log_exception("PYAS_Logs.LogMixin.flush_logs_now:107")
+                log_exception("PYAS_Logs.LogMixin.flush_logs_now")
                 return False

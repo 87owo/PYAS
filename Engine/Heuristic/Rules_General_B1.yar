@@ -2239,8 +2239,11 @@ rule Trojan_VBS_DecodedShellStage
         $hide5 = "\x2C 0\x3A" ascii wide nocase
         $hide6 = "\x2C0)" ascii wide nocase
         $hide7 = "\x2C 0\x29" ascii wide nocase
+        $dispatch = /\bExecute[ (]/ ascii wide nocase
     condition:
         Script_Text_Reasonable and
+        (any of ($decode3, $decode4, $decode7, $chr1, $chr2) or
+         #chr0 + #chr3 >= 12 or #decode5 >= 3 or $dispatch) and
         $host0 and $create0 and any of ($chr*) and any of ($run*) and any of ($hide*) and
         any of ($stage*) and ((#chr0 + #chr1 >= 15 and any of ($decode*)) or
         ($mask0 and 3 of ($decode*) and (#chr0 + #chr1 >= 3 or $chr1)))
@@ -2760,8 +2763,14 @@ rule Trojan_VBS_RebuiltDynamicStage
         $low5 = "\x47et\x53pe\x63ia\x6CFo\x6Cde\x72" ascii wide nocase
         $low6 = "\x2ERe\x61dA\x6Cl" ascii wide nocase
         $low7 = "\x47et\x4Fbj\x65ct\x28" ascii wide nocase
+        $dispatch = /\bExecute[ (]/ ascii wide nocase
+        $concat = "\x26 C\x68r(" ascii wide nocase
     condition:
         Script_Text_Reasonable and
+        (any of ($ev0, $chr1, $chr3, $mid2, $mid6) or
+         ($ev2 and ($mid3 or $low6 or ($mid5 and $low4) or ($low7 and #mid1 >= 2) or $dispatch)) or
+         ($ev1 and ($dispatch or $mid3 or #mid1 >= 3 or #mid7 >= 12 or #concat >= 5)) or
+         ($ev3 and (any of ($low0, $low1, $low2, $low3, $low4) or #chr0 >= 12))) and
         any of ($chr*) and any of ($mid*) and any of ($ev*) and any of ($env*) and any of ($ob*) and
         ((2 of ($mid*) and any of ($host*) and (any of ($low*) or #chr0 >= 20 or #chr1 >= 12)) or (3 of ($mid*) and #chr0 >= 40 and any of ($low*)))
 }
@@ -2833,8 +2842,12 @@ rule Trojan_VBS_HiddenSecondaryScript
         $vb4 = "\x45nd\x20Su\x62" ascii wide nocase
         $vb5 = "\x45nd\x20Fu\x6Ect\x69on" ascii wide nocase
         $vb6 = "\x44im\x20" ascii wide nocase
+        $dispatch = /\bExecute[ (]/ ascii wide nocase
     condition:
         Script_Text_Reasonable and
+        (any of ($data0, $data1, $data2, $data3, $data4, $data5, $data6, $data7, $data8, $data10, $data11, $data12) or
+         #data9 >= 12 or any of ($stage2, $stage3, $stage4, $stage7) or
+         any of ($self3, $self4, $self5, $self6) or #stage0 >= 2 or $dispatch) and
         any of ($run*) and any of ($host*) and any of ($obj*) and any of ($mask*) and any of ($data*) and any of ($stage*) and any of ($self*) and any of ($vb*) and
         (any of ($run0,$run1,$run2,$run3) and (2 of ($data*) or 2 of ($self*) or 2 of ($vb*) or #data9 >= 6))
 }
@@ -3341,8 +3354,11 @@ rule Trojan_VBS_ReassembledInterpreter
         $vb6 = "\x45xp\x61nd\x45nv\x69ro\x6Eme\x6EtS\x74ri\x6Egs" ascii wide nocase
         $vb7 = "\x2ERe\x61dA\x6Cl" ascii wide nocase
         $vb8 = "\x4Fpe\x6ETe\x78tF\x69le" ascii wide nocase
+        $dispatch = /\bExecute[ (]/ ascii wide nocase
     condition:
         Script_Text_Reasonable and
+        (any of ($chr1, $chr3, $convert0, $convert2, $convert3, $convert11) or
+         #chr0 + #chr2 >= 12 or #convert1 >= 3 or $dispatch) and
         any of ($w*) and any of ($obj*) and any of ($apply*) and any of ($vb*) and any of ($convert*) and
         ((#chr0 + #chr1 + #chr2 + #chr3 >= 12 and (any of ($quiet*) or any of ($stage*))) or
          (3 of ($convert*) and #chr0 + #chr1 + #chr2 + #chr3 >= 4 and any of ($stage*) and any of ($quiet*)))
@@ -3509,8 +3525,11 @@ rule Trojan_VBS_TransientPersistence
         $run3 = "\x2EEx\x65c(" ascii wide nocase
         $run4 = "\x2EEx\x65c " ascii wide nocase
         $run5 = "\x2EEx\x65cu\x74e(" ascii wide nocase
+        $dispatch = /\bExecute[ (]/ ascii wide nocase
     condition:
         Script_Text_Reasonable and
+        (any of ($dest*) or any of ($ob0, $ob1, $ob2, $ob3, $ob4, $ob6, $ob8, $ob9, $ob10, $ob11, $ob12, $ob13, $ob14, $ob16) or
+         #ob5 >= 12 or $copy5 or $copy6 or $dispatch) and
         $shell0 and any of ($obj*) and any of ($user*) and any of ($copy*) and any of ($self*) and any of ($script*) and
         ((any of ($dest*) and (any of ($quiet*) or any of ($ob*))) or (any of ($quiet*) and any of ($run*) and 2 of ($stage*) and 2 of ($ob*)))
 }

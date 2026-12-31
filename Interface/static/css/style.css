@@ -402,6 +402,10 @@ body {
     height: 28px;
 }
 .toggle-switch input { opacity: 0; width: 0; height: 0; }
+input[data-config-key="security_center_switch"]:disabled + .slider {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
 .slider {
     position: absolute;
     cursor: pointer;

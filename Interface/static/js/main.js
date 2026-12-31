@@ -140,15 +140,19 @@ document.addEventListener('DOMContentLoaded', () => {
         confirmedSwitches.set(key, enabled);
         if (!protectionStatus || !protectionSwitches.includes(key)) return;
         let status = 'status_protection_partial';
-        if (gameActive) {
+        if (protectionSwitches.every(key => confirmedSwitches.get(key) === false)) {
+            status = 'status_protection_off';
+        } else if (confirmedSwitches.get('process_switch') === false) {
+            status = 'status_core_protection_off';
+        } else if (gameActive) {
             status = 'status_game_mode';
         } else if (protectionSwitches.every(key => confirmedSwitches.get(key) === true)) {
             status = 'status_protected';
-        } else if (protectionSwitches.every(key => confirmedSwitches.get(key) === false)) {
-            status = 'status_protection_off';
         }
+
         if (protectionStatus.getAttribute('data-i18n') === status) return;
-        protectionIcon.classList.toggle('is-off', status === 'status_protection_off');
+        const showCross = status === 'status_protection_off' || status === 'status_core_protection_off';
+        protectionIcon.classList.toggle('is-off', showCross);
         protectionStatus.setAttribute('data-i18n', status);
         protectionStatus.textContent = getMsg(status);
     };

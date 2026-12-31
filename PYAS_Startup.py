@@ -18,6 +18,70 @@ def configure_startup_logging():
     return configure_report_logging()
 
 
+def show_startup_spinner(window, document_loaded):
+    import math
+    import time
+    from System.Drawing import Color, Pen, Rectangle
+    from System.Drawing.Drawing2D import LineCap, SmoothingMode
+    from System.Windows.Forms import DockStyle, PictureBox, Timer
+
+    native = window.native
+    overlay = PictureBox()
+    overlay.BackColor = Color.FromArgb(224, 224, 224)
+    overlay.Dock = DockStyle.Fill
+    clock = Timer()
+    clock.Interval = 33
+    started = time.monotonic()
+
+    def paint(sender, event):
+        elapsed = time.monotonic() - started
+        phase = (elapsed % 1.5) / 1.5
+        length = (1 - math.cos(phase * math.tau)) / 2
+        angle = elapsed * 180 + phase * 355
+        scale = getattr(native, "DeviceDpi", 96) / 96.0
+        radius = round(20 * scale)
+        rect = Rectangle(
+            sender.ClientSize.Width // 2 - radius,
+            sender.ClientSize.Height // 2 - radius,
+            radius * 2,
+            radius * 2,
+        )
+        pen = Pen(Color.FromArgb(134, 134, 139), 5.0 * scale)
+        try:
+            pen.StartCap = pen.EndCap = LineCap.Round
+            event.Graphics.SmoothingMode = SmoothingMode.AntiAlias
+            event.Graphics.DrawArc(pen, rect, float(angle % 360), float(3 + 254 * length))
+        finally:
+            pen.Dispose()
+
+    def release(sender, event):
+        clock.Stop()
+        clock.Tick -= tick
+        clock.Dispose()
+
+    def tick(sender, event):
+        if document_loaded.is_set() or time.monotonic() - started >= 20:
+            overlay.Dispose()
+            return
+
+        size = overlay.ClientSize
+        extent = round(28 * getattr(native, "DeviceDpi", 96) / 96.0)
+        overlay.Invalidate(Rectangle(
+            size.Width // 2 - extent, size.Height // 2 - extent, extent * 2, extent * 2
+        ))
+
+    clock.Tick += tick
+    overlay.Paint += paint
+    overlay.Disposed += release
+    try:
+        native.Controls.Add(overlay)
+        overlay.BringToFront()
+        clock.Start()
+    except Exception:
+        overlay.Dispose()
+        raise
+
+
 def bootstrap_startup():
     log_path = configure_startup_logging()
     logger = logging.getLogger("PYAS.Startup")

@@ -18,6 +18,7 @@ import threading
 import logging
 from PYAS_Startup import (
     bootstrap_startup,
+    show_startup_spinner,
     check_webview_dependencies,
     configure_webview_environment,
     is_web_url,
@@ -1471,6 +1472,7 @@ def start_ui():
         pos_x = (user32.GetSystemMetrics(0) - init_width) // 2
         pos_y = (user32.GetSystemMetrics(1) - init_height) // 2
         startup_url = f"http://127.0.0.1:{port_container[0]}/"
+        webview_loaded_event = threading.Event()
         window = webview.create_window(
             title=PYAS_WINDOW_TITLE,
             url=startup_url,
@@ -1498,13 +1500,21 @@ def start_ui():
 
             window.events.before_show += install_window_hook
 
+            if not hide_on_start:
+                def install_startup_spinner():
+                    try:
+                        show_startup_spinner(window, webview_loaded_event)
+                    except Exception:
+                        logger.exception("Native startup spinner unavailable")
+
+                window.events.before_show += install_startup_spinner
+
         js_api.set_window(window)
         logger.info("Native window configured; hidden=%s", hide_on_start)
 
         stage = "tray"
         js_api.show_tray()
         logger.info("Tray startup requested; registration is confirmed separately")
-        webview_loaded_event = threading.Event()
         dnd_state = {"bound": False}
 
         def bind_dnd():

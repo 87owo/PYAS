@@ -172,9 +172,11 @@ rule Trojan_PS_MemoryLoader
         $stealth_1 = "WindowStyle\x20Hidden" ascii wide nocase
         $stealth_2 = "ExecutionPolicy Bypass" ascii wide nocase
         $stealth_3 = "CreateNoWindow" ascii wide nocase
+        $literal_entry = /EntryPoint\x2eInvoke['"]/ ascii wide nocase
+        $literal_eval = /Invoke\x2dExpression([ \t]+\$[a-zA-Z0-9_]+|\(\$[a-zA-Z0-9_]+\))?['"]/ ascii wide nocase
     condition:
         Script_Text_Reasonable and $decode and 1 of ($load_*) and 1 of ($transform_*) and
-        ($invoke_1 or #invoke_2 > #glob) and 1 of ($stealth_*)
+        (#invoke_1 > #literal_entry or #invoke_2 > #glob + #literal_eval) and 1 of ($stealth_*)
 }
 
 rule Trojan_PS_AmsiBypass
@@ -255,9 +257,28 @@ rule Trojan_BAT_LOLDownloader
         $cleanup_1 = "\x20del " ascii wide nocase
         $cleanup_2 = "attrib \x2Bh" ascii wide nocase
         $cleanup_3 = "WindowStyle\x20Hidden" ascii wide nocase
+        $operation5 = "\x42ypass" ascii wide nocase
+        $operation1 = "\x2Durlcache" ascii wide nocase
+        $operation2 = "\x2Ftransfer " ascii wide nocase
+        $operation3 = "\x2Ddecode" ascii wide nocase
+        $operation4 = "\x2DEncodedCommand " ascii wide nocase
     condition:
         Script_Text_Reasonable and 1 of ($fetch_*) and 1 of ($uri_*) and
-        1 of ($stage_*) and 1 of ($exec_*) and 1 of ($cleanup_*)
+        1 of ($stage_*) and 1 of ($exec_*) and 1 of ($cleanup_*) and
+        (
+            for any of ($fetch_*) : (
+                for any i in (1..#) : (any of ($uri_*) in (@[i] - 4096..@[i] + 4096))
+            ) or
+            for any of ($fetch_*) : (
+                for any i in (1..#) : (
+                    any of ($exec_*) in (@[i] - 4096..@[i] + 4096) and
+                    any of ($cleanup_*) in (@[i] - 4096..@[i] + 4096)
+                )
+            )
+        )
+        and ($cleanup_2 or $cleanup_3 or $exec_4 or
+             ($fetch_1 and ($operation1 or $operation3)) or ($fetch_2 and $operation2) or
+             (($fetch_3 or $fetch_4) and ($exec_2 or $operation4 or $operation5)))
 }
 
 rule Trojan_Linux_MultiArch
@@ -907,7 +928,7 @@ rule Obfuscated_Script_CharDictionary
         $set_chain = /&&[ \t]*set[ \t]+[a-zA-Z0-9_]{4,}=[!-~]/ nocase
         $expand = /%[a-zA-Z0-9_]{4,}%/
         $js_dict = /[a-zA-Z0-9_]{4,}\[['\"][a-zA-Z0-9_]{4,}['\"]\][ \t]*=[ \t]*['\"][!-~]['\"]/ nocase
-        $junk = /[\r\n][a-z]{4,}( [a-z]{3,}){6,}[\r\n]/ nocase
+        $junk = /(\r|\n)[a-z]{4,}( [a-z]{3,}){6,}[\r\n]/ nocase
     condition:
         Script_Text_Reasonable and
         ((#set_chain >= 20 and #expand >= 35) or
@@ -1158,7 +1179,10 @@ rule TrojanDownloader_PS_StagedExecution
     condition:
         Script_Text_Reasonable and 1 of ($client_*) and 1 of ($download_*) and
         1 of ($remote_*) and 1 of ($context_*) and
-        (($exec_2 or $exec_3) or ($exec_1 and 1 of ($evasion_*)))
+        (($exec_2 or $exec_3) or ($exec_1 and 1 of ($evasion_*))) and
+        for any of ($client_*) : (
+            for any i in (1..#) : (any of ($remote_*) in (@[i] - 8192..@[i] + 8192))
+        )
 }
 
 rule TrojanDownloader_JS_MalBehav
@@ -2325,7 +2349,13 @@ rule Trojan_PS_ConcealedNetworkEval
         $ctx8 = "\x20-w\x69n \x68 " ascii wide nocase
     condition:
         Script_Text_Reasonable and
-        any of ($ctx*) and any of ($ps*) and any of ($hide*) and any of ($web*) and any of ($link*) and any of ($do*) and any of ($x*)
+        any of ($ctx*) and any of ($ps*) and any of ($hide*) and any of ($web*) and any of ($link*) and any of ($do*) and any of ($x*) and
+        for any of ($web*) : (
+            for any i in (1..#) : (any of ($link*) in (@[i] - 8192..@[i] + 8192))
+        ) and
+        for any of ($web*) : (
+            for any i in (1..#) : (any of ($do*) in (@[i] - 8192..@[i] + 8192))
+        )
 }
 
 rule Trojan_LNK_CommandStager
@@ -2884,7 +2914,10 @@ rule Trojan_HTA_ConcealedHost
     condition:
         Script_Text_Reasonable and
         any of ($html*) and any of ($w*) and any of ($obj*) and any of ($exec*) and any of ($stage*) and any of ($hide*) and
-        (any of ($exec0,$exec1,$exec2,$exec3) and (any of ($flag*) or (any of ($url*) and any of ($decode*))))
+        (any of ($exec0,$exec1,$exec2,$exec3) and (any of ($flag*) or (any of ($url*) and any of ($decode*)))) and
+        for any of ($obj*) : (
+            for any i in (1..#) : (any of ($exec*) in (@[i] - 6144..@[i] + 6144))
+        )
 }
 
 rule Trojan_PS_CompressedDynamicEvaluation
@@ -2971,7 +3004,10 @@ rule Trojan_PS_TransformedEval
     condition:
         Script_Text_Reasonable and
         any of ($cast*) and any of ($decode*) and any of ($run*) and any of ($veil*) and any of ($obj*) and
-        (2 of ($decode*) and 2 of ($veil*) and (2 of ($obj*) or 2 of ($cast*)))
+        (2 of ($decode*) and 2 of ($veil*) and (2 of ($obj*) or 2 of ($cast*))) and
+        for any of ($run*) : (
+            for any i in (1..#) : (any of ($decode*) in (@[i] - 12288..@[i] + 12288))
+        )
 }
 
 rule Trojan_LNK_StagedCommand
@@ -3567,7 +3603,17 @@ rule Trojan_PS_IndirectByteEvaluation
     condition:
         Script_Text_Reasonable and
         any of ($ctx*) and (#cast0 + #cast1 + #cast2 + #cast3 + #cast4 >= 3) and any of ($run*) and 2 of ($cast*) and any of ($host*) and
-        ((any of ($hide*) and any of ($cloak*) and any of ($ob*)) or (2 of ($ob*) and 2 of ($host*) and any of ($zip*)))
+        ((any of ($hide*) and any of ($cloak*) and any of ($ob*)) or (2 of ($ob*) and 2 of ($host*) and any of ($zip*))) and
+        (
+            for any of ($run*) : (
+                for any i in (1..#) : (any of ($cast*) in (@[i] - 12288..@[i] + 12288))
+            ) or
+            ($cast0 and 4 of ($cast*) and
+             for any i in (1..#cast0) : (
+                 any of ($host*) in (@cast0[i] - 2048..@cast0[i] + 2048) and
+                 2 of ($cast1,$cast2,$cast3,$cast4) in (@cast0[i] - 1024..@cast0[i] + 1024)
+             ))
+        )
 }
 
 rule Trojan_BAT_ExpandedCommandRunner
@@ -4258,4 +4304,88 @@ rule Trojan_JS_CommandFileAutomation
         ((2 of ($web*) and any of ($stage*) and (any of ($wipe*) or any of ($hold*))) or
          (2 of ($file*) and any of ($hold*) and 2 of ($wipe*) and any of ($do*)) or
          (2 of ($stage*) and any of ($hold*) and (any of ($do*) or 2 of ($web*))))
+}
+
+
+rule Trojan_VBS_ScriptHostTransform
+{
+    meta:
+        description = "Shell automation combined with repeated hexadecimal character assembly, formatted number conversion and indirect control"
+    strings:
+        $create = "C\x72eateObject" ascii wide nocase
+        $shell = "W\x53cript.Shell" ascii wide nocase
+        $run = ".\x52un" ascii wide nocase
+        $a = "C\x68r\x28" ascii wide nocase
+        $b = "C\x68rW\x28" ascii wide nocase
+        $swap = "R\x65place\x28" ascii wide nocase
+        $hex = "&H" ascii wide nocase
+        $call = "C\x61ll " ascii wide nocase
+        $fmt1 = "F\x6FrmatCurrency" ascii wide nocase
+        $fmt2 = "F\x6FrmatDateTime" ascii wide nocase
+        $fmt3 = "F\x6FrmatNumber" ascii wide nocase
+        $fmt4 = "F\x6FrmatPercent" ascii wide nocase
+        $err = "O\x6E Error Resume Next" ascii wide nocase
+        $late = "G\x65tObject\x28" ascii wide nocase
+        $read = "R\x65adAll" ascii wide nocase
+        $decode = "U\x6Eicode.GetString" ascii wide nocase
+        $loop = "W\x68ile " ascii wide nocase
+    condition:
+        Script_Text_Reasonable and $create and $shell and $run and $loop and
+        #a + #b >= 4 and #hex >= 4 and
+        ((2 of ($fmt*) and (#call >= 6 or #swap >= 4)) or
+         ($decode and ($swap or $read) and #call >= 6) or
+         ($err and $late and #call >= 15 and #swap >= 4 and $b))
+}
+
+
+rule Trojan_JS_ConditionalArrayEvaluator
+{
+    meta:
+        description = "Conditional compilation in WSH with array reversal followed by runtime evaluation"
+    strings:
+        $legacy = "c\x63_on" ascii wide nocase
+        $host = "W\x53cript" ascii wide nocase
+        $rev = ".\x72everse\x28\x29" ascii wide nocase
+        $run = "e\x76al\x28" ascii wide nocase
+        $merge = ".\x6Aoin\x28" ascii wide nocase
+        $count = ".\x6Cength" ascii wide nocase
+        $test = "@if" ascii wide nocase
+        $end = "@end" ascii wide nocase
+        $flip = ".\x73plit\x28" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and $legacy and $host and $rev and $run and
+        (($merge and $count) or ($test and $end) or ($flip and #rev >= 2))
+}
+
+rule Trojan_VBS_ShellDecoderChain
+{
+    meta:
+        description = "Script automation combining indirect evaluation, shell launch and multi-stage text decoding"
+    strings:
+        $create = "C\x72eateObject" ascii wide nocase
+        $shell = "W\x53cript.Shell" ascii wide nocase
+        $run = ".\x52un" ascii wide nocase
+        $call = "C\x61ll " ascii wide nocase
+        $w = "C\x68rW\x28" ascii wide nocase
+        $a = "C\x68r\x28" ascii wide nocase
+        $convert = "&H" ascii wide nocase
+        $rep = "R\x65place" ascii wide nocase
+        $split = "S\x70lit" ascii wide nocase
+        $mid = "M\x69d\x28" ascii wide nocase
+        $eval = "E\x76al\x28" ascii wide nocase
+        $eval2 = "E\x76al " ascii wide nocase
+        $exec = "E\x78ecuteGlobal" ascii wide nocase
+        $err = "O\x6E Error" ascii wide nocase
+        $loop = "W\x68ile" ascii wide nocase
+        $rng = "R\x61ndomize" ascii wide nocase
+        $ob1 = "F\x6FrmatCurrency" ascii wide nocase
+        $ob2 = "F\x6FrmatDateTime" ascii wide nocase
+        $ob3 = "F\x6FrmatPercent" ascii wide nocase
+        $ob4 = "F\x6FrmatNumber" ascii wide nocase
+    condition:
+        Script_Text_Reasonable and $create and $shell and $run and #call >= 3 and
+        $loop and $convert and ($w or $a) and
+        ((($eval or $eval2 or $exec) and
+          (($rep and ($split or $mid or $rng)) or ($w and $a and $err))) or
+         (#call >= 12 and 2 of ($ob*) and $rep and $w and $a))
 }

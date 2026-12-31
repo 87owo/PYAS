@@ -110,11 +110,25 @@ document.addEventListener('DOMContentLoaded', () => {
         const messages = dict[appState.lang] || dict["english_switch"];
         const labelKey = logActionAliases.get(key) || key;
         if (Object.prototype.hasOwnProperty.call(messages, labelKey)) return messages[labelKey];
-        return String(labelKey).startsWith("threat_") ? dict.english_switch[labelKey] ?? key : key;
+        if (String(labelKey).startsWith('threat_') || String(labelKey).startsWith('shredder_')) {
+            return dict.english_switch[labelKey] ?? key;
+        }
+        return key;
     };
 
     const protectionSwitches = ["process_switch", "suspend_switch", "load_switch", "document_switch", "system_switch", "network_switch", "driver_switch"];
-    const switchMap = [...protectionSwitches, "sensitive_switch", "extension_switch", "cloud_switch", "suffix_switch", "autostart_switch", "context_switch"];
+    const switchMap = [
+        ...protectionSwitches,
+        "sensitive_switch",
+        "extension_switch",
+        "cloud_switch",
+        "suffix_switch",
+        "autostart_switch",
+        "context_switch"
+    ];
+    const switchByKey = new Map();
+    const keyedInputs = Array.from(document.querySelectorAll('.toggle-switch input'))
+        .some(toggle => toggle.dataset?.configKey);
     const confirmedSwitches = new Map();
     const protectionStatus = document.getElementById('home_protection_status');
     const protectionIcon = document.getElementById('home_protection_icon');
@@ -141,9 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.onGameMode = (active) => {
         gameActive = active === true;
-        const toggles = document.querySelectorAll('.toggle-switch input');
-        toggles.forEach((toggle, index) => {
-            const key = switchMap[index];
+        switchByKey.forEach((toggle, key) => {
             if (!gameSwitches.has(key)) return;
             setConfigSwitch(toggle, key, confirmedSwitches.get(key));
             toggle.disabled = gameActive || appState.firstLaunch;
@@ -648,8 +660,10 @@ document.addEventListener('DOMContentLoaded', () => {
         deferredRemovalFrame = null;
     };
 
-    const triggerScan = (method) => {
-        if (!window.pywebview || appState.deletion?.running) return;
+    let scanRequest = 0;
+    const triggerScan = async (method, paths) => {
+        if (appState.scanning || !window.pywebview || appState.deletion?.running) return;
+        const request = ++scanRequest;
         resetDeletionState();
         appState.scanning = true;
         appState.virusMap.clear();
@@ -666,9 +680,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const title = document.querySelector('#scan_window .section-title');
         const text = document.getElementById('progress_text');
-        if (title) { title.setAttribute('data-i18n', 'status_scanning'); title.textContent = getMsg('status_scanning'); }
-        if (text) { text.setAttribute('data-i18n', 'msg_init'); text.removeAttribute('data-dynamic-msg'); text.textContent = getMsg('msg_init'); }
-        window.pywebview.api.trigger_scan(method);
+        if (title) {
+            title.setAttribute('data-i18n', 'status_scanning');
+            title.textContent = getMsg('status_scanning');
+        }
+        if (text) {
+            text.setAttribute('data-i18n', 'msg_init');
+            text.removeAttribute('data-dynamic-msg');
+            text.textContent = getMsg('msg_init');
+        }
+        try {
+            const api = window.pywebview.api;
+            const accepted = await (paths ? api.start_scan(paths) : api.trigger_scan(method));
+            if (accepted === false && request === scanRequest && appState.scanning) {
+                window.finishScan('scan_virus_desc', appState.virusResults.length);
+            }
+        } catch (error) {
+            console.error(error);
+            if (request === scanRequest && appState.scanning) {
+                window.finishScan('scan_virus_desc', appState.virusResults.length);
+            }
+        }
     };
 
     const requireCheckedItems = (selectId, count) => {
@@ -737,6 +769,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const actionSummary = (done, failed) => getMsg('shredder_result')
+        .replace('{done}', done)
+        .replace('{failed}', failed);
+
+    const addSelectedFiles = async (action, paths) => {
+        const listKey = action === 'quarantine' ? 'quarantine' : 'white_list';
+        const api = window.pywebview.api;
+        const results = await api.add_list_files(listKey, [...new Set(paths)]);
+        return paths.filter(path => results?.[path] === 'applied');
+    };
+
     const handleVirusActions = async (action) => {
         if (!window.pywebview) return;
         const paths = Array.from(appState.virusMap.entries()).filter(([_, checked]) => checked).map(([p]) => p);
@@ -757,10 +800,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 await window.pywebview.api.remove_virus_result(paths);
                 removeVirusItems(paths);
             } else if (action === 'quarantine' || action === 'whitelist') {
-                const listKey = action === 'quarantine' ? 'quarantine' : 'white_list';
-                await window.pywebview.api.manage_named_list(listKey, paths, 'add');
-                await window.pywebview.api.remove_virus_result(paths);
-                removeVirusItems(paths);
+                const applied = await addSelectedFiles(action, paths);
+                if (applied.length) {
+                    await window.pywebview.api.remove_virus_result(applied);
+                    removeVirusItems(applied);
+                }
             }
         } catch (error) {
             console.error('Scan result action failed:', error);
@@ -1163,28 +1207,8 @@ document.addEventListener('DOMContentLoaded', () => {
     window.triggerContextScan = (targets) => {
         if (appState.scanning || appState.deletion?.running) return;
         switchPage('scan_window');
-        if (window.pywebview) {
-            resetDeletionState();
-            appState.scanning = true;
-            appState.virusMap.clear();
-            appState.virusResults = [];
-            renderDataGrid('#scan_window', appState.virusResults, cols.virus, 'path', true);
-            document.getElementById('scan_method_select')?.classList.add('hidden');
-            const stopBtn = document.getElementById('stop_btn');
-            if (stopBtn) { stopBtn.classList.remove('hidden'); stopBtn.disabled = false; delete stopBtn.dataset.stopping; }
-            changeScanSelectMode('scan');
-            
-            const title = document.querySelector('#scan_window .section-title');
-            const text = document.getElementById('progress_text');
-            if (title) { title.setAttribute('data-i18n', 'status_scanning'); title.textContent = getMsg('status_scanning'); }
-            if (text) { text.setAttribute('data-i18n', 'msg_init'); text.removeAttribute('data-dynamic-msg'); text.textContent = getMsg('msg_init'); }
-            
-            const paths = Array.isArray(targets) ? targets : [targets];
-            window.pywebview.api.start_scan(paths);
-        }
+        triggerScan(null, Array.isArray(targets) ? targets : [targets]);
     };
-
-    window.revertSwitch = () => {}; 
 
     document.querySelectorAll('[data-target]').forEach(btn => btn.addEventListener('click', (e) => switchPage(e.currentTarget.getAttribute('data-target'))));
     document.getElementById('quick_scan_btn')?.addEventListener('click', () => { if (!appState.scanning) { switchPage('scan_window'); triggerScan('smart'); }});
@@ -1198,8 +1222,37 @@ document.addEventListener('DOMContentLoaded', () => {
             delete stopBtn.dataset.stopping;
         }
     });
-    document.getElementById('theme_select')?.addEventListener('change', (e) => { applyTheme(e.target.value); window.pywebview?.api.update_config('theme', e.target.value); });
-    document.getElementById('lang_select')?.addEventListener('change', (e) => { translateText(e.target.value); window.pywebview?.api.update_config('language', e.target.value); });
+    window.revertSwitch = key => {
+        const toggle = switchByKey.get(key);
+        if (toggle && confirmedSwitches.has(key)) {
+            setConfigSwitch(toggle, key, confirmedSwitches.get(key));
+        }
+    };
+
+    const bindPreference = (id, key, current, apply) => {
+        const select = document.getElementById(id);
+        select?.addEventListener('change', async () => {
+            if (select.dataset.saving) {
+                updateCustomSelectUI(id, current());
+                return;
+            }
+            const previous = current();
+            const value = select.value;
+            select.dataset.saving = '1';
+            try {
+                const saved = await window.pywebview.api.update_config(key, value);
+                apply(saved === value ? value : previous);
+            } catch (error) {
+                console.error(error);
+                apply(previous);
+            } finally {
+                delete select.dataset.saving;
+                updateCustomSelectUI(id, current());
+            }
+        });
+    };
+    bindPreference('theme_select', 'theme', () => appState.theme, applyTheme);
+    bindPreference('lang_select', 'language', () => appState.lang, translateText);
     
     document.getElementById('scan_method_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
@@ -1209,8 +1262,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.querySelectorAll('.toggle-switch input').forEach((toggle, index) => {
-        const key = switchMap[index];
-        if (!key) return;
+        const key = keyedInputs ? toggle.dataset.configKey : switchMap[index];
+        if (!switchMap.includes(key) || switchByKey.has(key)) return;
+        switchByKey.set(key, toggle);
         toggle.addEventListener('change', async () => {
             const previous = confirmedSwitches.get(key) ?? !toggle.checked;
             toggle.disabled = true;
@@ -1218,7 +1272,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const result = await window.pywebview?.api.update_config(key, toggle.checked);
                 setConfigSwitch(toggle, key, typeof result === 'boolean' ? result : previous);
             } catch {
-                toggle.checked = previous;
+                setConfigSwitch(toggle, key, previous);
             } finally {
                 toggle.disabled = gameActive && gameSwitches.has(key);
             }
@@ -1240,28 +1294,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderDataGrid('#shredder_window', result.items, cols.shredder, 'id', false);
             }
             if (result.failure_count || ['shred', 'unlock'].includes(action)) {
-                const summary = getMsg('shredder_result')
-                    .replace('{done}', result.completed).replace('{failed}', result.failure_count);
+                const summary = actionSummary(result.completed, result.failure_count);
                 const failures = result.failures.slice(0, 5);
-                const diagnostic = key => dict[appState.lang]?.[key] ?? dict.english_switch[key];
                 const details = failures.map(item => {
                     const stageKey = {
                         add: 'shredder_stage_add', open: 'shredder_stage_open',
                         streams: 'shredder_stage_streams', overwrite: 'shredder_stage_overwrite',
                         delete: 'shredder_stage_delete', unlock: 'btn_unlock_item'
                     }[item.stage];
-                    const stage = stageKey ? diagnostic(stageKey) : '';
-                    const hint = item.winerror === 5 ? diagnostic('shredder_access_denied') :
-                        [32, 33, 1224].includes(item.winerror) ? diagnostic('shredder_file_busy') : '';
-                    const partial = item.overwriting ? diagnostic('shredder_partial') : '';
+                    const stage = stageKey ? getMsg(stageKey) : '';
+                    const hint = item.winerror === 5 ? getMsg('shredder_access_denied') :
+                        [32, 33, 1224].includes(item.winerror) ? getMsg('shredder_file_busy') : '';
+                    const partial = item.overwriting ? getMsg('shredder_partial') : '';
                     const restore = item.restore_error ?
-                        diagnostic('shredder_restore_failed').replace('{error}', item.restore_error) : '';
-                    const message = item.file_changed ? diagnostic('shredder_file_changed') : item.message;
+                        getMsg('shredder_restore_failed').replace('{error}', item.restore_error) : '';
+                    const message = item.file_changed ? getMsg('shredder_file_changed') : item.message;
                     return [item.path, [stage, message].filter(Boolean).join(' - '), hint, partial, restore]
                         .filter(Boolean).join('\n');
                 });
                 if (result.failure_count > failures.length) {
-                    details.push(diagnostic('shredder_more_failures').replace('{count}', result.failure_count - failures.length));
+                    details.push(getMsg('shredder_more_failures').replace('{count}', result.failure_count - failures.length));
                 }
                 await api.show_alert(getMsg('manage_shredder'), [summary, ...details].join('\n\n'),
                     result.failure_count ? 'warning' : 'info');
@@ -1303,45 +1355,59 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    document.getElementById('taskmgr_select')?.addEventListener('change', (e) => {
-        const val = e.target.value;
-        const checkedCbs = document.querySelectorAll('#taskmgr_window .manage-list-item input[type="checkbox"]:checked');
-        if (val === 'none' || !window.pywebview || !requireCheckedItems('taskmgr_select', checkedCbs.length)) return;
+    const bindProcessActions = (page, allowListActions = false) => {
+        const selectId = page + '_select';
+        const select = document.getElementById(selectId);
+        select?.addEventListener('change', async () => {
+            const action = select.value;
+            const api = window.pywebview?.api;
+            if (!api || action === 'none' || select.dataset.busy) return;
+            const rows = document.querySelectorAll(
+                '#' + page + '_window .manage-list-item input[type="checkbox"]:checked'
+            );
+            if (!requireCheckedItems(selectId, rows.length)) return;
 
-        if (val === 'view') {
-            const paths = Array.from(checkedCbs).map(cb => cb.dataset.path).filter(p => p && p !== "path_unknown");
-            viewSelectedItems(paths, checkedCbs.length);
-        } else if (val === 'end') {
-            window.pywebview.api.show_confirm(getMsg("msg_end_proc_title"), getMsg("msg_end_proc_confirm")).then(res => {
-                if (res) Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(refreshActiveList);
-            });
-        } else if (val === 'quarantine' || val === 'whitelist') {
-            const paths = Array.from(checkedCbs).map(cb => cb.dataset.path).filter(p => p && p !== "path_unknown");
-            if (paths.length > 0) {
-                const listKey = val === 'quarantine' ? 'quarantine' : 'white_list';
-                window.pywebview.api.manage_named_list(listKey, paths, 'add').then(() => {
-                    Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(refreshActiveList);
-                });
+            const items = Array.from(rows, cb => ({
+                pid: Number(cb.value),
+                created: cb.dataset.created,
+                path: cb.dataset.path
+            }));
+            const known = items.filter(item => item.path && item.path !== "path_unknown");
+            const paths = known.map(item => item.path);
+            select.dataset.busy = '1';
+            updateCustomSelectUI(selectId, 'none');
+            try {
+                if (action === 'view') {
+                    await viewSelectedItems(paths, items.length);
+                    return;
+                }
+
+                let selected = items;
+                if (action === 'end') {
+                    if (!await api.show_confirm(getMsg("msg_end_proc_title"), getMsg("msg_end_proc_confirm"))) return;
+                } else if (allowListActions && ['quarantine', 'whitelist'].includes(action)) {
+                    const applied = new Set(paths.length ? await addSelectedFiles(action, paths) : []);
+                    selected = known.filter(item => applied.has(item.path));
+                } else {
+                    return;
+                }
+
+                const results = await Promise.allSettled(
+                    selected.map(({pid, created}) => api.kill_process(pid, created))
+                );
+                for (const result of results) {
+                    if (result.status === 'rejected') console.error(result.reason);
+                }
+            } catch (error) {
+                console.error(error);
+            } finally {
+                delete select.dataset.busy;
+                refreshActiveList();
             }
-        }
-        updateCustomSelectUI('taskmgr_select', 'none');
-    });
-    
-    document.getElementById('netmon_select')?.addEventListener('change', (e) => {
-        const val = e.target.value;
-        const checkedCbs = document.querySelectorAll('#netmon_window .manage-list-item input[type="checkbox"]:checked');
-        if (val === 'none' || !window.pywebview || !requireCheckedItems('netmon_select', checkedCbs.length)) return;
-
-        if (val === 'view') {
-            const paths = Array.from(checkedCbs).map(cb => cb.dataset.path).filter(p => p && p !== "path_unknown");
-            viewSelectedItems(paths, checkedCbs.length);
-        } else if (val === 'end') {
-            window.pywebview.api.show_confirm(getMsg("msg_end_proc_title"), getMsg("msg_end_proc_confirm")).then(res => {
-                if (res) Promise.all(Array.from(checkedCbs).map(cb => window.pywebview.api.kill_process(Number(cb.value), cb.dataset.created))).then(refreshActiveList);
-            });
-        }
-        updateCustomSelectUI('netmon_select', 'none');
-    });
+        });
+    };
+    bindProcessActions('taskmgr', true);
+    bindProcessActions('netmon');
 
     document.getElementById('startup_select')?.addEventListener('change', async (e) => {
         const val = e.target.value;
@@ -1357,22 +1423,32 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    document.getElementById('junk_select')?.addEventListener('change', (e) => {
+    document.getElementById('junk_select')?.addEventListener('change', async (e) => {
         const val = e.target.value;
         const checked = getCheckedValues('#junk_window');
         if (val === 'none' || !window.pywebview || !requireCheckedItems('junk_select', checked.length)) return;
 
-        if (val === 'view') {
-            viewSelectedItems(checked, checked.length);
-        } else if (val === 'delete') {
-            window.pywebview.api.clean_system_junk(checked).then(size => {
-                window.pywebview.api.show_alert(getMsg("title_prompt"), `${getMsg("msg_cleaned")}${formatSize(size)}`, "info");
-                appState.junkList = appState.junkList.filter(item => !checked.includes(item.path));
-                renderDataGrid('#junk_window', appState.junkList, cols.junk, 'path', true);
-            });
-        }
+        const select = e.target;
         updateCustomSelectUI('junk_select', 'none');
+        if (select.dataset.busy) return;
+        if (val === 'view') {
+            return viewSelectedItems(checked, checked.length);
+        }
+        if (val !== 'delete') return;
+
+        select.dataset.busy = '1';
+        try {
+            const size = await window.pywebview.api.clean_system_junk(checked);
+            if (!Number.isFinite(size) || size < 0) throw new TypeError();
+            await window.pywebview.api.show_alert(getMsg("title_prompt"), `${getMsg("msg_cleaned")}${formatSize(size)}`, "info");
+        } catch (error) {
+            console.error(error);
+        } finally {
+            delete select.dataset.busy;
+            await fetchJunk();
+        }
     });
+
 
     document.getElementById('repair_select')?.addEventListener('change', (e) => {
         const val = e.target.value;
@@ -1699,9 +1775,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 translateText(lang);
                 updateCustomSelectUI('theme_select', theme);
                 updateCustomSelectUI('lang_select', lang);
-                document.querySelectorAll('.toggle-switch input').forEach((toggle, index) => {
-                    const key = switchMap[index];
-                    if (!key) return;
+                switchByKey.forEach((toggle, key) => {
                     setConfigSwitch(toggle, key, cfg[key]);
                     if (appState.firstLaunch) toggle.disabled = true;
                 });
@@ -1733,9 +1807,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.onEngineReady = async (ready) => {
         const api = window.pywebview.api;
-        const toggles = Array.from(document.querySelectorAll('.toggle-switch input'));
+        const toggles = switchByKey;
         if (ready !== true) {
-            toggles.forEach((toggle, index) => toggle.disabled = gameActive && gameSwitches.has(switchMap[index]));
+            toggles.forEach((toggle, key) => toggle.disabled = gameActive && gameSwitches.has(key));
             if (!engineFailureShown) {
                 engineFailureShown = true;
                 await api.show_alert(getMsg("title_error"), getMsg("msg_engine_init_failed"), "error");
@@ -1748,7 +1822,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let complete = true;
         try {
             for (const key of sequence) {
-                const toggle = toggles[switchMap.indexOf(key)];
+                const toggle = toggles.get(key);
                 let enabled = false;
                 try {
                     enabled = await api.update_config(key, true) === true;
@@ -1770,7 +1844,7 @@ document.addEventListener('DOMContentLoaded', () => {
             complete = false;
             console.error("PYAS first launch:", error);
         } finally {
-            toggles.forEach((toggle, index) => toggle.disabled = gameActive && gameSwitches.has(switchMap[index]));
+            toggles.forEach((toggle, key) => toggle.disabled = gameActive && gameSwitches.has(key));
         }
         if (!complete) {
             await api.show_alert(getMsg("title_error"), getMsg("msg_first_launch_incomplete"), "error");
